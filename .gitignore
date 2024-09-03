@@ -1,0 +1,5 @@
+# ignore virtual environment
+chartbot/
+
+# ignore python cache
+__pycache__/
