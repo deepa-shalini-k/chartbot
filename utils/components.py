@@ -1,0 +1,39 @@
+import dash_mantine_components as dmc
+
+def summary_card(
+        title: str,
+        description: str,
+        isButtonMenu: bool = False
+    ) -> dmc.Card:
+    if isButtonMenu:
+        return dmc.Card([
+            dmc.CardSection([
+                dmc.Text(title, size="xl", fw=500),
+                dmc.Divider(variant="solid"),
+                dmc.Space(h="sm"),
+                dmc.Text(description, size="sm"),
+                dmc.Space(h="md"),
+                dmc.Menu([
+                    dmc.MenuTarget(dmc.Button("Get Started", color="#E71316", className="float-end")),
+                    dmc.MenuDropdown([
+                        dmc.MenuItem("English Women's Football Matches (2011 - 2024)", href="/chartbot/football"),
+                        dmc.MenuItem("US Presidential Elections (1976-2020)", href="/chartbot/us-elections"),
+                        dmc.MenuItem("Space Missions (2000 - 2022)", href="/chartbot/space-missions"),
+                        dmc.MenuItem("Amazon Purchases 2021 Sample", href="/chartbot/amazon-purchases"),
+                        dmc.MenuItem("Upload your data", href="/chartbot")
+                    ])
+                ])
+            ], style={"margin": 10})                    
+        ], withBorder=True, radius="md", w=320)
+    
+    else:
+        return dmc.Card([
+            dmc.CardSection([
+                dmc.Text(title, size="xl", fw=500),
+                dmc.Divider(variant="solid"),
+                dmc.Space(h="sm"),
+                dmc.Text(description, size="sm"),
+                dmc.Space(h="md"),
+                dmc.Button("Get Started", color="#E71316", className="float-end")
+            ], style={"margin": 10})                    
+        ], withBorder=True, radius="md", w=320)
