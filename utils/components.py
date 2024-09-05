@@ -37,3 +37,9 @@ def summary_card(
                 dmc.Button("Get Started", color="#E71316", className="float-end")
             ], style={"margin": 10})                    
         ], withBorder=True, radius="md", w=320)
+    
+def button_with_prompt(
+        identity: str,
+        prompt: str
+    ) -> dmc.Button:
+    return dmc.Button(prompt, id=identity, color="gray", variant="outline", radius="md")

@@ -1,0 +1,21 @@
+Horizontal Bar Graphs for Long X-axis Labels: Use horizontal bar graphs for long X-axis labels or when the X-axis has more than 20 bars.
+
+Sort Bar Graphs: When the bar graphs have categorical x-axes, always sort the bar graphs in order of the y-axis values, 
+placing the highest y-axis values at the top (for horizontal bars - ascending order) or the left (for vertical bars - descending order).
+
+Pie charts should always have a hole in it.
+Limit Donut Chart Slices: Use donut charts sparingly, with 5 or fewer slices, and set the hole size to 0.5.
+
+Use Consistent Intervals: Maintain consistent axis intervals to avoid misleading or confusing viewers.
+
+Use Line Charts for Trends: Prefer line charts for showing trends over time to effectively illustrate changes and patterns.
+
+Label Data Directly: Whenever possible, label data points directly on the chart to reduce the need for users to cross-reference with legends.
+
+Limit Dual Y-Axes: Use dual Y-axes only when absolutely necessary, ensuring both axes are clearly labeled to avoid confusion.
+
+Stack Bars Appropriately: Use stacked bar charts to show part-to-whole relationships, ensuring that segments are clearly distinguishable.
+
+Avoid Overloading Scatter Plots: Limit the number of data points in scatter plots to prevent overcrowding. Consider using heatmaps or summary statistics if necessary.
+
+Use Tooltips for Extra Details: Use tooltips to provide additional information without overcrowding the graph.
