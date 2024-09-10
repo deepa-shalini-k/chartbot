@@ -56,11 +56,11 @@ left_nav_bar = html.Div(
 
 aside = html.Div(
     [
-        dmc.Title("On this page", order=4, style={'padding-bottom': 10}),
+        dmc.Title("On this page", order=4, style={'padding-bottom': 10, "fontFamily": "Helvetica"}),
         dmc.NavLink(label="Dataset", href="#dataset", leftSection=DashIconify(icon="bx:data", height=20)),
         dmc.NavLink(label="Chart", href="#chart", leftSection=DashIconify(icon="healthicons:chart-line", height=20)),
         dmc.NavLink(label="Python code", href="#python-code", leftSection=DashIconify(icon="ph:code", height=20)),
-    ], style={"padding-top": 20, "margin-left": 10, 'fontFamily': 'Helvetica'}
+    ], style={"padding-top": 20, "margin-left": 10}
 )
 
 app_shell = dmc.AppShell(
