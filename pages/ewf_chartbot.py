@@ -3,10 +3,12 @@ from dash import callback, Input, Output, State, ctx
 
 from utils import chartbot_dataset_layout, prompt, helpers
 
-dash.register_page(__name__, path='/chartbot/football', name='EWF matches', order=2)
+dash.register_page(__name__, path='/chartbot/football', name="English Women's Football Matches (2011 - 2024)", order=2)
 
-BUTTON_PROMPT1_ID = "ewf_prompt1"
-BUTTON_PROMPT2_ID = "ewf_prompt2"
+DATA_FILE_PATH = helpers.get_app_file_path("data", "ewf_appearances.csv")
+
+BUTTON_PROMPT1_ID = "ewf-prompt1"
+BUTTON_PROMPT2_ID = "ewf-prompt2"
 
 STARTER_PROMPT1 = """Create a total of three visualizations: 
 1. The top 5 teams with the most wins 
@@ -21,7 +23,7 @@ STARTER_PROMPTS_DICTIONARY = {
 
 layout, df = chartbot_dataset_layout.chartbot_common(
     "English Women's Football Matches (2011 - 2024)",
-    helpers.get_app_file_path("data", "ewf_appearances.csv"),
+    DATA_FILE_PATH,
     BUTTON_PROMPT1_ID,
     STARTER_PROMPT1,
     BUTTON_PROMPT2_ID,
@@ -33,9 +35,9 @@ layout, df = chartbot_dataset_layout.chartbot_common(
 )
 
 @callback(
-    Output("ewf_textarea", "value"),
-    Input("ewf_prompt1", "n_clicks"),
-    Input("ewf_prompt2", "n_clicks")
+    Output("ewf-textarea", "value"),
+    Input("ewf-prompt1", "n_clicks"),
+    Input("ewf-prompt2", "n_clicks")
 )
 def update_prompt1_in_textarea(n_clicks1, n_clicks2):
     if n_clicks1 or n_clicks2:
@@ -53,6 +55,6 @@ def create_graph(_, user_prompt):
     df_5_rows = df.head(5)
     data_top5_csv_string = df_5_rows.to_csv(index=False)
 
-    result_output = prompt.get_response(user_prompt, data_top5_csv_string, helpers.get_app_file_path("data", "ewf_appearances.csv"))
+    result_output = prompt.get_response(user_prompt, data_top5_csv_string, DATA_FILE_PATH)
 
-    return helpers.display_response(result_output, helpers.get_app_file_path("data", "ewf_appearances.csv"))
+    return helpers.display_response(result_output, DATA_FILE_PATH)
