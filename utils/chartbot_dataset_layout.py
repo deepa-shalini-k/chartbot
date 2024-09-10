@@ -22,14 +22,15 @@ def chartbot_common(
     df = pd.read_csv(csv_file_path)
 
     layout = html.Div([
-        dmc.Title(page_title, id="dataset", order=1),
+        dmc.Title(page_title, id="dataset", order=1, style={'fontFamily': 'Helvetica'}),
 
         html.Br(),
 
         dag.AgGrid(
             rowData=df.to_dict("records"),
             columnDefs=[{"field": col} for col in df.columns],
-            defaultColDef={"filter": True, "sortable": True, "resizable": True}
+            defaultColDef={"filter": True, "sortable": True, "resizable": True},
+            style={'fontFamily': 'Helvetica'}
         ),
 
         html.Br(),
@@ -53,6 +54,6 @@ def chartbot_common(
             dcc.Markdown(id=python_content_id)
         ], color="#E71316")       
 
-    ], style={'fontFamily': 'Helvetica'})
+    ])
 
     return layout, df
