@@ -3,3 +3,6 @@ chartbot/
 
 # ignore python cache
 __pycache__/
+
+# ignore environment variables
+.env
