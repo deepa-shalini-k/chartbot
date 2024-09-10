@@ -1,12 +1,11 @@
-import dash
+import pandas as pd
+
+from dash import html, dcc
 import dash_ag_grid as dag
 import dash_mantine_components as dmc
 import dash_bootstrap_components as dbc
-from dash import html, dcc, callback, Input, Output, State
 
 from utils import components
-
-import pandas as pd
 
 def chartbot_common(
         page_title: str,
@@ -23,7 +22,7 @@ def chartbot_common(
     df = pd.read_csv(csv_file_path)
 
     layout = html.Div([
-        dmc.Title(page_title, order=1),
+        dmc.Title(page_title, id="dataset", order=1),
 
         html.Br(),
 
@@ -47,10 +46,12 @@ def chartbot_common(
             dmc.Button("Submit", id=submit_button_id, color="#E71316", className="float-end")
         ]),
 
-        dcc.Loading([
+        dbc.Spinner([
+            dmc.Text(id="chart", style={"scrollMarginTop": "60px"}),
             html.Div(id=chartbot_output_id),
+            dmc.Text(id="python-code", style={"scrollMarginTop": "80px"}),
             dcc.Markdown(id=python_content_id)
-        ], type="cube")       
+        ], color="#E71316")       
 
     ], style={'fontFamily': 'Helvetica'})
 

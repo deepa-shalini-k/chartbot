@@ -1,0 +1,57 @@
+import dash
+from dash import callback, Input, Output, State, ctx
+
+from utils import chartbot_dataset_layout, prompt, helpers
+
+dash.register_page(__name__, path='/chartbot/us-elections', name="USA Presidential Elections (1976-2020)", order=3)
+
+DATA_FILE_PATH = helpers.get_app_file_path("data", "1976-2020_president.csv")
+
+BUTTON_PROMPT1_ID = "us-elections-prompt1"
+BUTTON_PROMPT2_ID = "us-elections-prompt2"
+
+STARTER_PROMPT1 = "Create a choropleth map of the USA which displays the percentage of votes per state for DEMOCRAT in all the years given in the dataset, by adding a year frame."
+STARTER_PROMPT2 = "Display the percentage of total votes received by each candidate in the DEMOCRAT (blue) and REPUBLICAN (red) parties in the year 1980 in a pie chart."
+
+STARTER_PROMPTS_DICTIONARY = {
+    BUTTON_PROMPT1_ID: STARTER_PROMPT1,
+    BUTTON_PROMPT2_ID: STARTER_PROMPT2
+}
+
+layout, df = chartbot_dataset_layout.chartbot_common(
+    "USA Presidential Elections (1976 - 2020)",
+    DATA_FILE_PATH,
+    BUTTON_PROMPT1_ID,
+    STARTER_PROMPT1,
+    BUTTON_PROMPT2_ID,
+    STARTER_PROMPT2,
+    "us-elections-textarea",
+    "us-elections-submit-button",
+    "us-elections-chartbot-output",
+    "us-elections-python-content-output"
+)
+
+@callback(
+    Output("us-elections-textarea", "value"),
+    Input("us-elections-prompt1", "n_clicks"),
+    Input("us-elections-prompt2", "n_clicks")
+)
+def update_prompt1_in_textarea(n_clicks1, n_clicks2):
+    if n_clicks1 or n_clicks2:
+        button_clicked = ctx.triggered_id
+        return STARTER_PROMPTS_DICTIONARY[button_clicked]
+    
+@callback(
+    Output("us-elections-chartbot-output", "children"),
+    Output("us-elections-python-content-output", "children"),
+    Input("us-elections-submit-button", "n_clicks"),
+    State("us-elections-textarea", "value"),
+    prevent_initial_call=True
+)
+def create_graph(_, user_prompt):
+    df_5_rows = df.head(5)
+    data_top5_csv_string = df_5_rows.to_csv(index=False)
+
+    result_output = prompt.get_response(user_prompt, data_top5_csv_string, DATA_FILE_PATH)
+
+    return helpers.display_response(result_output, DATA_FILE_PATH)
