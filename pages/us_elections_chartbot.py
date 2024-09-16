@@ -9,22 +9,22 @@ DATA_FILE_PATH = helpers.get_app_file_path("data", "1976-2020_president.csv")
 
 BUTTON_PROMPT1_ID = "us-elections-prompt1"
 BUTTON_PROMPT2_ID = "us-elections-prompt2"
+BUTTON_PROMPT3_ID = "us-elections-prompt3" 
 
 STARTER_PROMPT1 = "Create a choropleth map of the USA which displays the percentage of votes per state for DEMOCRAT in all the years given in the dataset, by adding a year frame."
 STARTER_PROMPT2 = "Display the percentage of total votes received by each candidate in the DEMOCRAT (blue) and REPUBLICAN (red) parties in the year 1980 in a pie chart."
+STARTER_PROMPT3 = "Create a choropleth map of only the USA for the year 2008 which colours the states based on which candidate won in them, either Democrat (blue) or Republican (red). Add the candidate name in the tooltip."
 
 STARTER_PROMPTS_DICTIONARY = {
     BUTTON_PROMPT1_ID: STARTER_PROMPT1,
-    BUTTON_PROMPT2_ID: STARTER_PROMPT2
+    BUTTON_PROMPT2_ID: STARTER_PROMPT2,
+    BUTTON_PROMPT3_ID: STARTER_PROMPT3
 }
 
 layout, df = chartbot_dataset_layout.chartbot_common(
     "USA Presidential Elections (1976 - 2020)",
     DATA_FILE_PATH,
-    BUTTON_PROMPT1_ID,
-    STARTER_PROMPT1,
-    BUTTON_PROMPT2_ID,
-    STARTER_PROMPT2,
+    STARTER_PROMPTS_DICTIONARY,
     "us-elections-textarea",
     "us-elections-submit-button",
     "us-elections-chartbot-output",
@@ -34,10 +34,11 @@ layout, df = chartbot_dataset_layout.chartbot_common(
 @callback(
     Output("us-elections-textarea", "value"),
     Input("us-elections-prompt1", "n_clicks"),
-    Input("us-elections-prompt2", "n_clicks")
+    Input("us-elections-prompt2", "n_clicks"),
+    Input("us-elections-prompt3", "n_clicks")
 )
-def update_prompt1_in_textarea(n_clicks1, n_clicks2):
-    if n_clicks1 or n_clicks2:
+def update_prompt1_in_textarea(n_clicks1, n_clicks2, n_clicks3):
+    if n_clicks1 or n_clicks2 or n_clicks3:
         button_clicked = ctx.triggered_id
         return STARTER_PROMPTS_DICTIONARY[button_clicked]
     

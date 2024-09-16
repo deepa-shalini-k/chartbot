@@ -24,10 +24,7 @@ STARTER_PROMPTS_DICTIONARY = {
 layout, df = chartbot_dataset_layout.chartbot_common(
     "English Women's Football Matches (2011 - 2024)",
     DATA_FILE_PATH,
-    BUTTON_PROMPT1_ID,
-    STARTER_PROMPT1,
-    BUTTON_PROMPT2_ID,
-    STARTER_PROMPT2,
+    STARTER_PROMPTS_DICTIONARY,
     "ewf-textarea",
     "ewf-submit-button",
     "ewf-chartbot-output",

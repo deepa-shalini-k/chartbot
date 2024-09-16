@@ -10,16 +10,18 @@ from utils import components
 def chartbot_common(
         page_title: str,
         csv_file_path: str,
-        starter_prompt_1_id: str,
-        starter_prompt_1: str,
-        starter_prompt_2_id: str,
-        starter_prompt_2: str,
+        starter_prompts: dict,
         prompt_textarea_id: str,
         submit_button_id: str,
         chartbot_output_id: str,
-        python_content_id: str      
+        python_content_id: str              
     ) -> tuple:
     df = pd.read_csv(csv_file_path)
+
+    starter_prompts_list = list()
+
+    for key, value in starter_prompts.items():
+        starter_prompts_list.append(components.button_with_prompt(key, value))
 
     layout = html.Div([
         dmc.Title(page_title, id="dataset", order=1, style={'fontFamily': 'Helvetica'}),
@@ -35,10 +37,7 @@ def chartbot_common(
 
         html.Br(),
 
-        dmc.Group([
-            components.button_with_prompt(starter_prompt_1_id, starter_prompt_1),
-            components.button_with_prompt(starter_prompt_2_id, starter_prompt_2),
-        ], justify="center"),
+        dmc.Group(starter_prompts_list, justify="center"),
 
         html.Br(),
 
