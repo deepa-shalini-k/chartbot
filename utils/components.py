@@ -1,4 +1,18 @@
+from dash import html
+from dash_iconify import DashIconify
 import dash_mantine_components as dmc
+
+def aside_link(
+        label: str,
+        href: str,
+        icon: str
+    ) -> html.Div:
+    return html.Div(
+        dmc.Group([
+            DashIconify(icon=icon, color=dmc.DEFAULT_THEME["colors"]["gray"][5], height=20),
+            html.A(label, href=href, style={"text-decoration": "none", "color": "gray", "font-weight": "bold"})
+        ])
+    )
 
 def summary_card(
         title: str,

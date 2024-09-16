@@ -1,5 +1,4 @@
 import dash
-from dash_iconify import DashIconify
 from dash import html, _dash_renderer
 import dash_mantine_components as dmc
 import dash_bootstrap_components as dbc
@@ -7,12 +6,16 @@ from dash import dcc, callback, Output, Input
  
 _dash_renderer._set_react_version("18.2.0")
 
+from utils import components
+
 app = dash.Dash(__name__, use_pages=True, external_stylesheets=[dbc.themes.BOOTSTRAP])
 
 header = dmc.Flex(
     [
-        dmc.Image(src="http://geneaipilot.thermofisher.com/assets/tfs.png",
-            h=35, w=185, className="ps-3 position-absolute top-50 start-0 translate-middle-y"),
+        dmc.Image(
+            src="http://geneaipilot.thermofisher.com/assets/tfs.png",
+            h=35, w=185, className="ps-3 position-absolute top-50 start-0 translate-middle-y"
+        ),
         dmc.Anchor("EmPower.AI", size="xl", fw=530, 
                                     href="/", underline="never", c="black",
                                     style={"margin-left": 210},
@@ -31,7 +34,6 @@ left_nav_bar = html.Div(
         ),
         dmc.NavLink(
             label="ChaRtBot",
-            #leftSection=get_icon(icon="tabler:fingerprint"),
             childrenOffset=28,
             opened=True,
             children=[
@@ -57,10 +59,10 @@ left_nav_bar = html.Div(
 aside = html.Div(
     [
         dmc.Title("On this page", order=4, style={'padding-bottom': 10, "fontFamily": "Helvetica"}),
-        dmc.NavLink(label="Dataset", href="#dataset", leftSection=DashIconify(icon="bx:data", height=20)),
-        dmc.NavLink(label="Chart", href="#chart", leftSection=DashIconify(icon="healthicons:chart-line", height=20)),
-        dmc.NavLink(label="Python code", href="#python-code", leftSection=DashIconify(icon="ph:code", height=20)),
-    ], style={"padding-top": 20, "margin-left": 10}
+        components.aside_link("Dataset", "#dataset", "bx:data"),
+        components.aside_link("Chart", "#chart", "healthicons:chart-line"),
+        components.aside_link("Python code", "#python-code", "ph:code")
+    ], style={"padding-top": 100, "margin-left": 50}
 )
 
 app_shell = dmc.AppShell(
