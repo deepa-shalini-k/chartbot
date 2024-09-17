@@ -3,7 +3,7 @@ from dash import callback, Input, Output, State, ctx
 
 from utils import chartbot_dataset_layout, prompt, helpers
 
-dash.register_page(__name__, path='/chartbot/football', name="English Women's Football Matches (2011 - 2024)", order=2)
+dash.register_page(__name__, path='/chartbot/football', name="English Women's Football Matches (2011-2024)", order=3)
 
 DATA_FILE_PATH = helpers.get_app_file_path("data", "ewf_appearances.csv")
 

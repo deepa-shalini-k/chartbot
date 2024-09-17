@@ -6,6 +6,7 @@ from dash import dcc, callback, Output, Input
  
 _dash_renderer._set_react_version("18.2.0")
 
+from utils import helpers
 from utils import components
 
 app = dash.Dash(__name__, use_pages=True, external_stylesheets=[dbc.themes.BOOTSTRAP])
@@ -14,6 +15,7 @@ header = dmc.Flex(
     [
         dmc.Image(
             src="http://geneaipilot.thermofisher.com/assets/tfs.png",
+            #src=helpers.get_app_file_path("assets", "tfs.png"),
             h=35, w=185, className="ps-3 position-absolute top-50 start-0 translate-middle-y"
         ),
         dmc.Anchor("EmPower.AI", size="xl", fw=530, 
@@ -37,10 +39,10 @@ left_nav_bar = html.Div(
             childrenOffset=28,
             opened=True,
             children=[
-                dmc.NavLink(label="English Women's Football Matches (2011 - 2024)", description="Demo data", href="/chartbot/football"),
                 dmc.NavLink(label="USA Presidential Elections (1976-2020)", description="Demo data", href="/chartbot/us-elections"),
-                dmc.NavLink(label="Space Missions (2000 - 2022)", description="Demo data", href="/chartbot/space-missions"),
-                dmc.NavLink(label="Amazon Purchases 2021 Sample", description="Demo data", href="/chartbot/amazon-purchases"),
+                dmc.NavLink(label="English Women's Football Matches (2011-2024)", description="Demo data", href="/chartbot/football"),
+                dmc.NavLink(label="Amazon Purchases 2021 Sample", description="Demo data", href="/chartbot/amazon-purchases"),                
+                dmc.NavLink(label="Space Missions (2000-2022)", description="Demo data", href="/chartbot/space-missions"),                
                 dmc.NavLink(label="Upload your data", href="/chartbot")
             ],
         ),
@@ -99,4 +101,4 @@ def toggle_aside(pathname):
     return {"width": 300}
 
 if __name__ == "__main__":
-    app.run_server(debug=True)
+    app.run_server(debug=False)
