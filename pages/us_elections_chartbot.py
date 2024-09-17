@@ -3,7 +3,7 @@ from dash import callback, Input, Output, State, ctx
 
 from utils import chartbot_dataset_layout, prompt, helpers
 
-dash.register_page(__name__, path='/chartbot/us-elections', name="USA Presidential Elections (1976-2020)", order=3)
+dash.register_page(__name__, path='/chartbot/us-elections', name="USA Presidential Elections (1976-2020)", order=2)
 
 DATA_FILE_PATH = helpers.get_app_file_path("data", "1976-2020_president.csv")
 
