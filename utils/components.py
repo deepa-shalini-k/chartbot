@@ -9,8 +9,8 @@ def aside_link(
     ) -> html.Div:
     return html.Div(
         dmc.Group([
-            DashIconify(icon=icon, color=dmc.DEFAULT_THEME["colors"]["gray"][5], height=20),
-            html.A(label, href=href, style={"text-decoration": "none", "color": "gray", "font-weight": "bold"})
+            DashIconify(icon=icon, color="#A5A5AE", height=20),
+            html.A(label, href=href, style={"text-decoration": "none", "color": "#A5A5AE", "font-weight": "bold"})
         ])
     )
 
