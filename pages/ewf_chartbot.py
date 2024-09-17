@@ -28,7 +28,9 @@ layout, df = chartbot_dataset_layout.chartbot_common(
     "ewf-textarea",
     "ewf-submit-button",
     "ewf-chartbot-output",
-    "ewf-python-content-output"
+    "ewf-python-content-output",
+    "ewf-download-html",
+    "ewf-html-buffer"
 )
 
 @callback(
@@ -44,6 +46,8 @@ def update_prompt1_in_textarea(n_clicks1, n_clicks2):
 @callback(
     Output("ewf-chartbot-output", "children"),
     Output("ewf-python-content-output", "children"),
+    Output("ewf-download-html", "style"),
+    Output("ewf-html-buffer", "data"),
     Input("ewf-submit-button", "n_clicks"),
     State("ewf-textarea", "value"),
     prevent_initial_call=True
@@ -55,3 +59,12 @@ def create_graph(_, user_prompt):
     result_output = prompt.get_response(user_prompt, data_top5_csv_string, DATA_FILE_PATH)
 
     return helpers.display_response(result_output, DATA_FILE_PATH)
+
+@callback(
+    Output("ewf-download-html", "href"),
+    Input("ewf-html-buffer", "data")
+)
+def download_html(encoded):
+    if encoded:
+        return f"data:text/html;base64,{encoded}"
+    return None
