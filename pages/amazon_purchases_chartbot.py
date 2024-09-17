@@ -1,0 +1,72 @@
+import dash
+from dash import callback, Input, Output, State, ctx
+
+from utils import chartbot_dataset_layout, prompt, helpers
+
+dash.register_page(__name__, path='/chartbot/amazon-purchases', name="Amazon Purchases 2021 (Sample)", order=4)
+
+DATA_FILE_PATH = helpers.get_app_file_path("data", "amazon-purchases-2021-sample-5k.csv")
+
+BUTTON_PROMPT1_ID = "amazon-purchases-prompt1"
+BUTTON_PROMPT2_ID = "amazon-purchases-prompt2"
+
+STARTER_PROMPT1 = """Depict the sum of the purchase amount per day of the week using a heatmap. The X-axis should represent the months, labeled with month names, and the Y-axis should represent the days of the week. Use color to depict the purchase amounts, with the X-axis ordered chronologically by both days and months."""
+STARTER_PROMPT2 = """Create a total of four visualizations, (2 rows, 2 columns) which display:
+1. Top 5 Categories by Quantity
+2. Top 5 Categories by Price
+3. Average Purchase Price per State
+4. State-wise Quantity Distribution
+"""
+
+STARTER_PROMPTS_DICTIONARY = {
+    BUTTON_PROMPT1_ID: STARTER_PROMPT1,
+    BUTTON_PROMPT2_ID: STARTER_PROMPT2
+}
+
+layout, df = chartbot_dataset_layout.chartbot_common(
+    "Amazon Purchases 2021 (Sample)",
+    DATA_FILE_PATH,
+    STARTER_PROMPTS_DICTIONARY,
+    "amazon-purchases-textarea",
+    "amazon-purchases-submit-button",
+    "amazon-purchases-chartbot-output",
+    "amazon-purchases-python-content-output",
+    "amazon-purchases-download-html",
+    "amazon-purchases-html-buffer"
+)
+
+@callback(
+    Output("amazon-purchases-textarea", "value"),
+    Input("amazon-purchases-prompt1", "n_clicks"),
+    Input("amazon-purchases-prompt2", "n_clicks")
+)
+def update_prompt1_in_textarea(n_clicks1, n_clicks2):
+    if n_clicks1 or n_clicks2:
+        button_clicked = ctx.triggered_id
+        return STARTER_PROMPTS_DICTIONARY[button_clicked]
+    
+@callback(
+    Output("amazon-purchases-chartbot-output", "children"),
+    Output("amazon-purchases-python-content-output", "children"),
+    Output("amazon-purchases-download-html", "style"),
+    Output("amazon-purchases-html-buffer", "data"),
+    Input("amazon-purchases-submit-button", "n_clicks"),
+    State("amazon-purchases-textarea", "value"),
+    prevent_initial_call=True
+)
+def create_graph(_, user_prompt):
+    df_5_rows = df.head(5)
+    data_top5_csv_string = df_5_rows.to_csv(index=False)
+
+    result_output = prompt.get_response(user_prompt, data_top5_csv_string, DATA_FILE_PATH)
+
+    return helpers.display_response(result_output, DATA_FILE_PATH)
+
+@callback(
+    Output("amazon-purchases-download-html", "href"),
+    Input("amazon-purchases-html-buffer", "data")
+)
+def download_html(encoded):
+    if encoded:
+        return f"data:text/html;base64,{encoded}"
+    return None
