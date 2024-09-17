@@ -28,7 +28,9 @@ layout, df = chartbot_dataset_layout.chartbot_common(
     "us-elections-textarea",
     "us-elections-submit-button",
     "us-elections-chartbot-output",
-    "us-elections-python-content-output"
+    "us-elections-python-content-output",
+    "us-elections-download-html",
+    "us-elections-html-buffer"
 )
 
 @callback(
@@ -45,6 +47,8 @@ def update_prompt1_in_textarea(n_clicks1, n_clicks2, n_clicks3):
 @callback(
     Output("us-elections-chartbot-output", "children"),
     Output("us-elections-python-content-output", "children"),
+    Output("us-elections-download-html", "style"),
+    Output("us-elections-html-buffer", "data"),
     Input("us-elections-submit-button", "n_clicks"),
     State("us-elections-textarea", "value"),
     prevent_initial_call=True
@@ -56,3 +60,12 @@ def create_graph(_, user_prompt):
     result_output = prompt.get_response(user_prompt, data_top5_csv_string, DATA_FILE_PATH)
 
     return helpers.display_response(result_output, DATA_FILE_PATH)
+
+@callback(
+    Output("us-elections-download-html", "href"),
+    Input("us-elections-html-buffer", "data")
+)
+def download_html(encoded):
+    if encoded:
+        return f"data:text/html;base64,{encoded}"
+    return None
