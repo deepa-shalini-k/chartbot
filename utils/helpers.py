@@ -6,6 +6,7 @@ from dash import html, dcc
 import io
 import re
 import base64
+from base64 import b64encode
 
 # libraries to help with the Dash app, layout, and callbacks
 import dash_ag_grid as dag
@@ -46,10 +47,17 @@ def display_response(response, file_name):
         cleaned_code = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', code_block)
         fig = get_fig_from_code(cleaned_code, file_name)
 
-        return dcc.Graph(figure=fig), response
+        buffer = io.StringIO()
+        fig.write_html(buffer)
+        html_bytes = buffer.getvalue().encode()
+        encoded = b64encode(html_bytes).decode()
+        #print(fig)
+        #print(type(fig))
+
+        return dcc.Graph(figure=fig), response, {"display": "block"}, encoded
     
     else:
-        return "", response
+        return "", response, {"display": "none"}, None
 
 # Function to parse the contents of the uploaded file
 def parse_contents(contents, filename):

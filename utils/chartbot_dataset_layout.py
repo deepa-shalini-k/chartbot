@@ -14,7 +14,9 @@ def chartbot_common(
         prompt_textarea_id: str,
         submit_button_id: str,
         chartbot_output_id: str,
-        python_content_id: str              
+        python_content_id: str,
+        download_html_button_id: str,
+        html_buffer_id: str              
     ) -> tuple:
     df = pd.read_csv(csv_file_path)
 
@@ -24,6 +26,8 @@ def chartbot_common(
         starter_prompts_list.append(components.button_with_prompt(key, value))
 
     layout = html.Div([
+        dcc.Store(id=html_buffer_id),
+
         dmc.Title(page_title, id="dataset", order=1, style={'fontFamily': 'Helvetica'}),
 
         html.Br(),
@@ -42,13 +46,19 @@ def chartbot_common(
         html.Br(),
 
         dmc.Group([
-            dmc.Textarea(placeholder="Type the prompt here ...", id=prompt_textarea_id, size="lg", w=1470),
+            dmc.Textarea(placeholder="Type the prompt here ...", id=prompt_textarea_id, size="lg", w=1170),
             dmc.Button("Submit", id=submit_button_id, color="#E71316", className="float-end")
         ]),
 
         dbc.Spinner([
             dmc.Text(id="chart", style={"scrollMarginTop": "60px"}),
             html.Div(id=chartbot_output_id),
+            html.A(
+                dmc.Button("Download as HTML", color="#54545C", className="float-end"), 
+                id=download_html_button_id,
+                download="plotly_graph.html",
+                style={"display": "none"}
+            ),
             dmc.Text(id="python-code", style={"scrollMarginTop": "80px"}),
             dcc.Markdown(id=python_content_id)
         ], color="#E71316")       
