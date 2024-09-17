@@ -41,7 +41,7 @@ left_nav_bar = html.Div(
             children=[
                 dmc.NavLink(label="USA Presidential Elections (1976-2020)", description="Demo data", href="/chartbot/us-elections"),
                 dmc.NavLink(label="English Women's Football Matches (2011-2024)", description="Demo data", href="/chartbot/football"),
-                dmc.NavLink(label="Amazon Purchases 2021 Sample", description="Demo data", href="/chartbot/amazon-purchases"),                
+                dmc.NavLink(label="Amazon Purchases 2021 (Sample)", description="Demo data", href="/chartbot/amazon-purchases"),                
                 dmc.NavLink(label="Space Missions (2000-2022)", description="Demo data", href="/chartbot/space-missions"),                
                 dmc.NavLink(label="Upload your data", href="/chartbot")
             ],
