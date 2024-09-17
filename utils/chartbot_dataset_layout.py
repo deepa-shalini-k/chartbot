@@ -54,7 +54,18 @@ def chartbot_common(
             dmc.Text(id="chart", style={"scrollMarginTop": "60px"}),
             html.Div(id=chartbot_output_id),
             html.A(
-                dmc.Button("Download as HTML", color="#54545C", className="float-end"), 
+                dmc.Tooltip(
+                    multiline=True,
+                    w=200,
+                    label="""Download the visualization as an HTML file.
+                    The downloaded file can then be opened in a web browser to view the visualization.
+                    It can also be embedded in a SharePoint site and shared with others in your team.""",
+                    position="right",
+                    withArrow=True,
+                    arrowSize=6,
+                    children=[dmc.Button("Download as HTML", color="#54545C")],
+                    className="float-end"
+                ),
                 id=download_html_button_id,
                 download="plotly_graph.html",
                 style={"display": "none"}
