@@ -88,7 +88,7 @@ def parse_contents(contents, filename):
         dcc.Store(id='stored-data', data=df.to_dict("records")),
         dcc.Store(id='stored-file-name', data=filename),
 
-        html.Hr()
+        html.Br()
     ])
 
 # Function to save the dataframe to the current path

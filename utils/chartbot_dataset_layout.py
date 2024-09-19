@@ -73,7 +73,6 @@ def chartbot_common(
             dmc.Text(id="python-code", style={"scrollMarginTop": "80px"}),
             dcc.Markdown(id=python_content_id)
         ], color="#E71316")       
-
     ])
 
     return layout, df
