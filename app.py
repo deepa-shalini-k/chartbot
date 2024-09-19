@@ -6,7 +6,6 @@ from dash import dcc, callback, Output, Input
  
 _dash_renderer._set_react_version("18.2.0")
 
-from utils import helpers
 from utils import components
 
 app = dash.Dash(__name__, use_pages=True, external_stylesheets=[dbc.themes.BOOTSTRAP])
