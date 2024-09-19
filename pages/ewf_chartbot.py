@@ -9,6 +9,7 @@ DATA_FILE_PATH = helpers.get_app_file_path("data", "ewf_appearances.csv")
 
 BUTTON_PROMPT1_ID = "ewf-prompt1"
 BUTTON_PROMPT2_ID = "ewf-prompt2"
+SUBMIT_BUTTON_ID = "ewf-submit-button"
 
 STARTER_PROMPT1 = """Create a total of three visualizations: 
 1. The top 5 teams with the most wins 
@@ -26,7 +27,7 @@ layout, df = chartbot_dataset_layout.chartbot_common(
     DATA_FILE_PATH,
     STARTER_PROMPTS_DICTIONARY,
     "ewf-textarea",
-    "ewf-submit-button",
+    SUBMIT_BUTTON_ID,
     "ewf-chartbot-output",
     "ewf-python-content-output",
     "ewf-download-html",
@@ -44,11 +45,23 @@ def update_prompt1_in_textarea(n_clicks1, n_clicks2):
         return STARTER_PROMPTS_DICTIONARY[button_clicked]
     
 @callback(
+    Output(SUBMIT_BUTTON_ID, "loading", allow_duplicate=True),
+    Input(SUBMIT_BUTTON_ID, "n_clicks"),
+    prevent_initial_call=True
+)
+def update_submit_loading(n_clicks):
+    if n_clicks != None:
+        return True
+    else:
+        return False
+    
+@callback(
     Output("ewf-chartbot-output", "children"),
     Output("ewf-python-content-output", "children"),
     Output("ewf-download-html", "style"),
     Output("ewf-html-buffer", "data"),
-    Input("ewf-submit-button", "n_clicks"),
+    Output(SUBMIT_BUTTON_ID, "loading"),
+    Input(SUBMIT_BUTTON_ID, "n_clicks"),
     State("ewf-textarea", "value"),
     prevent_initial_call=True
 )

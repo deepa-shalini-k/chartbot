@@ -1,7 +1,6 @@
 import dash
 from dash_iconify import DashIconify
 import dash_mantine_components as dmc
-import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Input, Output, State
 
 import pandas as pd
@@ -48,29 +47,27 @@ layout = html.Div([
         dmc.Button("Submit", id="submit-button", color="#E71316", className="float-end")
     ]),
 
-    dbc.Spinner([
-        dmc.Text(id="chart", style={"scrollMarginTop": "60px"}),
-        html.Div(id="chartbot-output"),
-        html.A(
-            dmc.Tooltip(
-                multiline=True,
-                w=200,
-                label="""Download the visualization as an HTML file.
-                The downloaded file can then be opened in a web browser to view the visualization.
-                It can also be embedded in a SharePoint site and shared with others in your team.""",
-                position="right",
-                withArrow=True,
-                arrowSize=6,
-                children=[dmc.Button("Download as HTML", color="#54545C")],
-                className="float-end"
-            ),
-            id="download-html",
-            download="plotly_graph.html",
-            style={"display": "none"}
+    dmc.Text(id="chart", style={"scrollMarginTop": "60px"}),
+    html.Div(id="chartbot-output"),
+    html.A(
+        dmc.Tooltip(
+            multiline=True,
+            w=200,
+            label="""Download the visualization as an HTML file.
+            The downloaded file can then be opened in a web browser to view the visualization.
+            It can also be embedded in a SharePoint site and shared with others in your team.""",
+            position="right",
+            withArrow=True,
+            arrowSize=6,
+            children=[dmc.Button("Download as HTML", color="#54545C")],
+            className="float-end"
         ),
-        dmc.Text(id="python-code", style={"scrollMarginTop": "80px"}),
-        dcc.Markdown(id="python-content-output")
-    ], color="#E71316")
+        id="download-html",
+        download="plotly_graph.html",
+        style={"display": "none"}
+    ),
+    dmc.Text(id="python-code", style={"scrollMarginTop": "80px"}),
+    dcc.Markdown(id="python-content-output")
 ])
 
 @callback(
@@ -88,10 +85,22 @@ def update_grid(list_of_contents, list_of_names):
         return children
     
 @callback(
+    Output("submit-button", "loading", allow_duplicate=True),
+    Input("submit-button", "n_clicks"),
+    prevent_initial_call=True
+)
+def update_submit_loading(n_clicks):
+    if n_clicks != None:
+        return True
+    else:
+        return False
+    
+@callback(
     Output("chartbot-output", "children"),
     Output("python-content-output", "children"),
     Output("download-html", "style"),
     Output("html-buffer", "data"),
+    Output("submit-button", "loading"),
     Input("submit-button", "n_clicks"),
     State("textarea", "value"),
     State("stored-data", "data"),
@@ -100,7 +109,7 @@ def update_grid(list_of_contents, list_of_names):
 )
 def create_graph(n_clicks, user_prompt, file_data, file_name):
     if n_clicks is None:
-        return dash.no_update, dash.no_update, dash.no_update, dash.no_update
+        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
     
     else:
         df = pd.DataFrame(file_data)

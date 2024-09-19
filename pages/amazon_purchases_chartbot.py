@@ -9,6 +9,7 @@ DATA_FILE_PATH = helpers.get_app_file_path("data", "amazon-purchases-2021-sample
 
 BUTTON_PROMPT1_ID = "amazon-purchases-prompt1"
 BUTTON_PROMPT2_ID = "amazon-purchases-prompt2"
+SUBMIT_BUTTON_ID = "amazon-purchases-submit-button"
 
 STARTER_PROMPT1 = """Depict the sum of the purchase amount per day of the week using a heatmap. The X-axis should represent the months, labeled with month names, and the Y-axis should represent the days of the week. Use color to depict the purchase amounts, with the X-axis ordered chronologically by both days and months."""
 STARTER_PROMPT2 = """Create a total of four visualizations, (2 rows, 2 columns) which display:
@@ -28,7 +29,7 @@ layout, df = chartbot_dataset_layout.chartbot_common(
     DATA_FILE_PATH,
     STARTER_PROMPTS_DICTIONARY,
     "amazon-purchases-textarea",
-    "amazon-purchases-submit-button",
+    SUBMIT_BUTTON_ID,
     "amazon-purchases-chartbot-output",
     "amazon-purchases-python-content-output",
     "amazon-purchases-download-html",
@@ -46,11 +47,23 @@ def update_prompt1_in_textarea(n_clicks1, n_clicks2):
         return STARTER_PROMPTS_DICTIONARY[button_clicked]
     
 @callback(
+    Output(SUBMIT_BUTTON_ID, "loading", allow_duplicate=True),
+    Input(SUBMIT_BUTTON_ID, "n_clicks"),
+    prevent_initial_call=True
+)
+def update_submit_loading(n_clicks):
+    if n_clicks != None:
+        return True
+    else:
+        return False
+    
+@callback(
     Output("amazon-purchases-chartbot-output", "children"),
     Output("amazon-purchases-python-content-output", "children"),
     Output("amazon-purchases-download-html", "style"),
     Output("amazon-purchases-html-buffer", "data"),
-    Input("amazon-purchases-submit-button", "n_clicks"),
+    Output(SUBMIT_BUTTON_ID, "loading"),
+    Input(SUBMIT_BUTTON_ID, "n_clicks"),
     State("amazon-purchases-textarea", "value"),
     prevent_initial_call=True
 )

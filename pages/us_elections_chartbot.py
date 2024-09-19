@@ -9,7 +9,8 @@ DATA_FILE_PATH = helpers.get_app_file_path("data", "1976-2020_president.csv")
 
 BUTTON_PROMPT1_ID = "us-elections-prompt1"
 BUTTON_PROMPT2_ID = "us-elections-prompt2"
-BUTTON_PROMPT3_ID = "us-elections-prompt3" 
+BUTTON_PROMPT3_ID = "us-elections-prompt3"
+SUBMIT_BUTTON_ID = "us-elections-submit-button" 
 
 STARTER_PROMPT1 = "Create a choropleth map of the USA which displays the percentage of votes per state for DEMOCRAT in all the years given in the dataset, by adding a year frame."
 STARTER_PROMPT2 = "Display the percentage of total votes received by each candidate in the DEMOCRAT (blue) and REPUBLICAN (red) parties in the year 1980 in a pie chart."
@@ -26,7 +27,7 @@ layout, df = chartbot_dataset_layout.chartbot_common(
     DATA_FILE_PATH,
     STARTER_PROMPTS_DICTIONARY,
     "us-elections-textarea",
-    "us-elections-submit-button",
+    SUBMIT_BUTTON_ID,
     "us-elections-chartbot-output",
     "us-elections-python-content-output",
     "us-elections-download-html",
@@ -45,11 +46,23 @@ def update_prompt1_in_textarea(n_clicks1, n_clicks2, n_clicks3):
         return STARTER_PROMPTS_DICTIONARY[button_clicked]
     
 @callback(
+    Output(SUBMIT_BUTTON_ID, "loading", allow_duplicate=True),
+    Input(SUBMIT_BUTTON_ID, "n_clicks"),
+    prevent_initial_call=True
+)
+def update_submit_loading(n_clicks):
+    if n_clicks != None:
+        return True
+    else:
+        return False
+    
+@callback(
     Output("us-elections-chartbot-output", "children"),
     Output("us-elections-python-content-output", "children"),
     Output("us-elections-download-html", "style"),
     Output("us-elections-html-buffer", "data"),
-    Input("us-elections-submit-button", "n_clicks"),
+    Output(SUBMIT_BUTTON_ID, "loading"),
+    Input(SUBMIT_BUTTON_ID, "n_clicks"),
     State("us-elections-textarea", "value"),
     prevent_initial_call=True
 )

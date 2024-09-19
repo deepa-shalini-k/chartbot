@@ -46,18 +46,18 @@ def display_response(response, file_name):
         code_block = code_block_match.group(1).strip()
         cleaned_code = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', code_block)
         fig = get_fig_from_code(cleaned_code, file_name)
-        #print(fig)
-        #print(type(fig))
+        print(fig)
+        print(type(fig))
 
         buffer = io.StringIO()
         fig.write_html(buffer)
         html_bytes = buffer.getvalue().encode()
         encoded = b64encode(html_bytes).decode()
 
-        return dcc.Graph(figure=fig), response, {"display": "block"}, encoded
+        return dcc.Graph(figure=fig), response, {"display": "block"}, encoded, False
     
     else:
-        return "", response, {"display": "none"}, None
+        return "", response, {"display": "none"}, None, False
 
 # Function to parse the contents of the uploaded file
 def parse_contents(contents, filename):

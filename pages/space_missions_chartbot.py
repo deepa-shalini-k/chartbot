@@ -9,6 +9,7 @@ DATA_FILE_PATH = helpers.get_app_file_path("data", "space_missions_data.csv")
 
 BUTTON_PROMPT1_ID = "space-missions-prompt1"
 BUTTON_PROMPT2_ID = "space-missions-prompt2"
+SUBMIT_BUTTON_ID = "space-missions-submit-button"
 
 STARTER_PROMPT1 = """Create a total of three visualizations which display:
 1. Percentage of mission statuses
@@ -26,7 +27,7 @@ layout, df = chartbot_dataset_layout.chartbot_common(
     DATA_FILE_PATH,
     STARTER_PROMPTS_DICTIONARY,
     "space-missions-textarea",
-    "space-missions-submit-button",
+    SUBMIT_BUTTON_ID,
     "space-missions-chartbot-output",
     "space-missions-python-content-output",
     "space-missions-download-html",
@@ -42,13 +43,25 @@ def update_prompt1_in_textarea(n_clicks1, n_clicks2):
     if n_clicks1 or n_clicks2:
         button_clicked = ctx.triggered_id
         return STARTER_PROMPTS_DICTIONARY[button_clicked]
+
+@callback(
+    Output(SUBMIT_BUTTON_ID, "loading", allow_duplicate=True),
+    Input(SUBMIT_BUTTON_ID, "n_clicks"),
+    prevent_initial_call=True
+)
+def update_submit_loading(n_clicks):
+    if n_clicks != None:
+        return True
+    else:
+        return False
     
 @callback(
     Output("space-missions-chartbot-output", "children"),
     Output("space-missions-python-content-output", "children"),
     Output("space-missions-download-html", "style"),
     Output("space-missions-html-buffer", "data"),
-    Input("space-missions-submit-button", "n_clicks"),
+    Output(SUBMIT_BUTTON_ID, "loading"),
+    Input(SUBMIT_BUTTON_ID, "n_clicks"),
     State("space-missions-textarea", "value"),
     prevent_initial_call=True
 )
