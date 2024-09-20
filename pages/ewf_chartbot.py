@@ -11,21 +11,24 @@ BUTTON_PROMPT1_ID = "ewf-prompt1"
 BUTTON_PROMPT2_ID = "ewf-prompt2"
 SUBMIT_BUTTON_ID = "ewf-submit-button"
 
-STARTER_PROMPT1 = """Create a total of three visualizations: 
+STARTER_PROMPTS_DICTIONARY = {
+    BUTTON_PROMPT1_ID: {
+        "label": "Top 5 teams analysis",
+        "text": """Create a total of three visualizations: 
 1. The top 5 teams with the most wins 
 2. The top 5 teams with the most points 
 3. The top 5 teams with the highest attendance"""
-STARTER_PROMPT2 = "Scatter plot wherein the x-axis is team name, y-axis is opponent name and the size of each marker is the attendance"
-
-STARTER_PROMPTS_DICTIONARY = {
-    BUTTON_PROMPT1_ID: STARTER_PROMPT1,
-    BUTTON_PROMPT2_ID: STARTER_PROMPT2
+    },
+    BUTTON_PROMPT2_ID: {
+        "label": "Attendance trend",
+        "text": "Scatter plot wherein the x-axis is team name, y-axis is opponent name and the size of each marker is the attendance"
+    }
 }
 
 layout, df = chartbot_dataset_layout.chartbot_common(
     "English Women's Football Matches (2011 - 2024)",
     DATA_FILE_PATH,
-    STARTER_PROMPTS_DICTIONARY,
+    {key: value["label"] for key, value in STARTER_PROMPTS_DICTIONARY.items()},
     "ewf-textarea",
     SUBMIT_BUTTON_ID,
     "ewf-chartbot-output",
@@ -42,7 +45,7 @@ layout, df = chartbot_dataset_layout.chartbot_common(
 def update_prompt1_in_textarea(n_clicks1, n_clicks2):
     if n_clicks1 or n_clicks2:
         button_clicked = ctx.triggered_id
-        return STARTER_PROMPTS_DICTIONARY[button_clicked]
+        return STARTER_PROMPTS_DICTIONARY[button_clicked]["text"]
     
 @callback(
     Output(SUBMIT_BUTTON_ID, "loading", allow_duplicate=True),
