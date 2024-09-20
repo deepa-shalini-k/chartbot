@@ -38,7 +38,7 @@ def chartbot_common(
             style={'fontFamily': 'Helvetica'}
         ),
 
-        html.Br(),
+        dmc.Text("Choose a prompt to get started:", size="lg", fw=500, style={"textAlign": "center", "paddingTop": "25px", "paddingBottom": "15px"}),
 
         dmc.Group(starter_prompts_list, justify="center"),
 

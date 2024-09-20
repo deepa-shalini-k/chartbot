@@ -11,21 +11,24 @@ BUTTON_PROMPT1_ID = "space-missions-prompt1"
 BUTTON_PROMPT2_ID = "space-missions-prompt2"
 SUBMIT_BUTTON_ID = "space-missions-submit-button"
 
-STARTER_PROMPT1 = """Create a total of three visualizations which display:
+STARTER_PROMPTS_DICTIONARY = {
+    BUTTON_PROMPT1_ID: {
+        "label": "Top 5 companies analysis",
+        "text": """Create a total of three visualizations which display:
 1. Percentage of mission statuses
 2. The top 5 companies with the most missions
 3. The top 5 companies which have spent the most money on missions"""
-STARTER_PROMPT2 = "Create a graph to visualize the correlation between the Price and Mission status columns in a heatmap. The visualization should be grouped by Company"
-
-STARTER_PROMPTS_DICTIONARY = {
-    BUTTON_PROMPT1_ID: STARTER_PROMPT1,
-    BUTTON_PROMPT2_ID: STARTER_PROMPT2
+    },
+    BUTTON_PROMPT2_ID: {
+        "label": "Correlation between Price and Mission status",
+        "text": "Create a graph to visualize the correlation between the Price and Mission status columns in a heatmap. The visualization should be grouped by Company"
+    }
 }
 
 layout, df = chartbot_dataset_layout.chartbot_common(
     "Space Missions (2000 - 2022)",
     DATA_FILE_PATH,
-    STARTER_PROMPTS_DICTIONARY,
+    {key: value["label"] for key, value in STARTER_PROMPTS_DICTIONARY.items()},
     "space-missions-textarea",
     SUBMIT_BUTTON_ID,
     "space-missions-chartbot-output",
@@ -42,7 +45,7 @@ layout, df = chartbot_dataset_layout.chartbot_common(
 def update_prompt1_in_textarea(n_clicks1, n_clicks2):
     if n_clicks1 or n_clicks2:
         button_clicked = ctx.triggered_id
-        return STARTER_PROMPTS_DICTIONARY[button_clicked]
+        return STARTER_PROMPTS_DICTIONARY[button_clicked]["text"]
 
 @callback(
     Output(SUBMIT_BUTTON_ID, "loading", allow_duplicate=True),

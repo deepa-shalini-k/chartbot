@@ -11,23 +11,26 @@ BUTTON_PROMPT1_ID = "amazon-purchases-prompt1"
 BUTTON_PROMPT2_ID = "amazon-purchases-prompt2"
 SUBMIT_BUTTON_ID = "amazon-purchases-submit-button"
 
-STARTER_PROMPT1 = """Depict the sum of the purchase amount per day of the week using a heatmap. The X-axis should represent the months, labeled with month names, and the Y-axis should represent the days of the week. Use color to depict the purchase amounts, with the X-axis ordered chronologically by both days and months."""
-STARTER_PROMPT2 = """Create a total of four visualizations, (2 rows, 2 columns) which display:
+STARTER_PROMPTS_DICTIONARY = {
+    BUTTON_PROMPT1_ID: {
+        "label": "Purchase amount per day of the week",
+        "text": "Depict the sum of the purchase amount per day of the week using a heatmap. The X-axis should represent the months, labeled with month names, and the Y-axis should represent the days of the week. Use color to depict the purchase amounts, with the X-axis ordered chronologically by both days and months."
+    },
+    BUTTON_PROMPT2_ID: {
+        "label": "General trends",
+        "text": """Create a total of four visualizations, (2 rows, 2 columns) which display:
 1. Top 5 Categories by Quantity
 2. Top 5 Categories by Price
 3. Average Purchase Price per State
 4. State-wise Quantity Distribution
 """
-
-STARTER_PROMPTS_DICTIONARY = {
-    BUTTON_PROMPT1_ID: STARTER_PROMPT1,
-    BUTTON_PROMPT2_ID: STARTER_PROMPT2
+    }
 }
 
 layout, df = chartbot_dataset_layout.chartbot_common(
     "Amazon Purchases 2021 (Sample)",
     DATA_FILE_PATH,
-    STARTER_PROMPTS_DICTIONARY,
+    {key: value["label"] for key, value in STARTER_PROMPTS_DICTIONARY.items()},
     "amazon-purchases-textarea",
     SUBMIT_BUTTON_ID,
     "amazon-purchases-chartbot-output",
@@ -44,7 +47,7 @@ layout, df = chartbot_dataset_layout.chartbot_common(
 def update_prompt1_in_textarea(n_clicks1, n_clicks2):
     if n_clicks1 or n_clicks2:
         button_clicked = ctx.triggered_id
-        return STARTER_PROMPTS_DICTIONARY[button_clicked]
+        return STARTER_PROMPTS_DICTIONARY[button_clicked]["text"]
     
 @callback(
     Output(SUBMIT_BUTTON_ID, "loading", allow_duplicate=True),
