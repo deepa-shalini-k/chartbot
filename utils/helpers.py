@@ -1,6 +1,7 @@
 import os
 import pandas as pd
 from dash import html, dcc
+import dash_mantine_components as dmc
 
 # ilibraries to help upload files and parse the contents of the files
 import io
@@ -45,16 +46,22 @@ def display_response(response, file_name):
     if code_block_match:
         code_block = code_block_match.group(1).strip()
         cleaned_code = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', code_block)
-        fig = get_fig_from_code(cleaned_code, file_name)
-        print(fig)
-        print(type(fig))
 
-        buffer = io.StringIO()
-        fig.write_html(buffer)
-        html_bytes = buffer.getvalue().encode()
-        encoded = b64encode(html_bytes).decode()
+        try:
+            fig = get_fig_from_code(cleaned_code, file_name)
 
-        return dcc.Graph(figure=fig), response, {"display": "block"}, encoded, False
+            buffer = io.StringIO()
+            fig.write_html(buffer)
+            html_bytes = buffer.getvalue().encode()
+            encoded = b64encode(html_bytes).decode()
+
+            return dcc.Graph(figure=fig), response, {"display": "block"}, encoded, False
+
+        except AttributeError as e:
+            return html.Div([
+                html.Br(),
+                dmc.Alert("The code generated has errors, please try again.", title="Error", color="red")
+            ]), None, {"display": "none"}, None, False
     
     else:
         return "", response, {"display": "none"}, None, False
