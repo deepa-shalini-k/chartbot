@@ -33,7 +33,7 @@ def summary_card(
                         dmc.MenuItem("USA Presidential Elections (1976-2020)", href="/chartbot/us-elections"),
                         dmc.MenuItem("English Women's Football Matches (2011-2024)", href="/chartbot/football"),
                         dmc.MenuItem("Amazon Purchases 2021 (Sample)", href="/chartbot/amazon-purchases"),
-                        dmc.MenuItem("Space Missions (2000-2022)", href="/chartbot/space-missions"),                        
+                        #dmc.MenuItem("Space Missions (2000-2022)", href="/chartbot/space-missions"),                        
                         dmc.MenuItem("Upload your data", href="/chartbot")
                     ])
                 ])
