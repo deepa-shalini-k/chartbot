@@ -16,7 +16,7 @@ from utils import prompt
 
 # Function to get the path of a file in the app source code
 def get_app_file_path(directory_name: str, file_name: str) -> str:
-    return os.path.join(os.path.dirname(__file__), "..\\{}".format(directory_name), file_name)
+    return os.path.join(os.path.dirname(__file__), "..", directory_name, file_name)
 
 # Function to read the content of a file
 def read_doc(file_path: str) -> str:
@@ -34,37 +34,50 @@ def get_fig_from_code(code, file_name):
         exec(code, {}, local_variables)
 
     except Exception as e:
-        result_output = prompt.get_python_exception_response(code, str(e))
-        return display_response(result_output, file_name)
+        try:
+            result_output = prompt.get_python_exception_response(code, str(e))
+            return display_response(result_output, file_name)
+        except Exception as api_error:
+            # If the API call fails, raise the error to be handled by display_response
+            raise api_error
 
     return local_variables["fig"]
 
 def display_response(response, file_name):
-    code_block_match = re.search(r"```(?:[Pp]ython)?(.*?)```", response, re.DOTALL)
-    #print(code_block_match)
+    try:
+        code_block_match = re.search(r"```(?:[Pp]ython)?(.*?)```", response, re.DOTALL)
+        #print(code_block_match)
 
-    if code_block_match:
-        code_block = code_block_match.group(1).strip()
-        cleaned_code = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', code_block)
+        if code_block_match:
+            code_block = code_block_match.group(1).strip()
+            cleaned_code = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', code_block)
 
-        try:
-            fig = get_fig_from_code(cleaned_code, file_name)
+            try:
+                fig = get_fig_from_code(cleaned_code, file_name)
 
-            buffer = io.StringIO()
-            fig.write_html(buffer)
-            html_bytes = buffer.getvalue().encode()
-            encoded = b64encode(html_bytes).decode()
+                buffer = io.StringIO()
+                fig.write_html(buffer)
+                html_bytes = buffer.getvalue().encode()
+                encoded = b64encode(html_bytes).decode()
 
-            return dcc.Graph(figure=fig), response, {"display": "block"}, encoded, False
+                return dcc.Graph(figure=fig), response, {"display": "block"}, encoded, False
 
-        except AttributeError as e:
-            return html.Div([
-                html.Br(),
-                dmc.Alert("The code generated has errors, please try again.", title="Error", color="red")
-            ]), None, {"display": "none"}, None, False
-    
-    else:
-        return "", response, {"display": "none"}, None, False
+            except AttributeError as e:
+                return html.Div([
+                    html.Br(),
+                    dmc.Alert("The code generated has errors, please try again.", title="Error", color="red")
+                ]), None, {"display": "none"}, None, False
+        
+        else:
+            return "", response, {"display": "none"}, None, False
+            
+    except Exception as e:
+        # Handle API errors gracefully
+        error_message = str(e)
+        return html.Div([
+            html.Br(),
+            dmc.Alert(error_message, title="API Error", color="red")
+        ]), None, {"display": "none"}, None, False
 
 # Function to parse the contents of the uploaded file
 def parse_contents(contents, filename):

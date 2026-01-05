@@ -1,5 +1,6 @@
 import dash
-from dash import callback, Input, Output, State, ctx
+from dash import callback, Input, Output, State, ctx, html
+import dash_mantine_components as dmc
 
 from utils import chartbot_dataset_layout, prompt, helpers
 
@@ -69,12 +70,20 @@ def update_submit_loading(n_clicks):
     prevent_initial_call=True
 )
 def create_graph(_, user_prompt):
-    df_5_rows = df.head(5)
-    data_top5_csv_string = df_5_rows.to_csv(index=False)
+    try:
+        df_5_rows = df.head(5)
+        data_top5_csv_string = df_5_rows.to_csv(index=False)
 
-    result_output = prompt.get_response(user_prompt, data_top5_csv_string, DATA_FILE_PATH)
+        result_output = prompt.get_response(user_prompt, data_top5_csv_string, DATA_FILE_PATH)
 
-    return helpers.display_response(result_output, DATA_FILE_PATH)
+        return helpers.display_response(result_output, DATA_FILE_PATH)
+    
+    except Exception as e:
+        error_message = str(e)
+        return html.Div([
+            html.Br(),
+            dmc.Alert(error_message, title="Error", color="red")
+        ]), None, {"display": "none"}, None, False
 
 @callback(
     Output("space-missions-download-html", "href"),
