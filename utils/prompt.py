@@ -3,26 +3,32 @@ import os
 from dotenv import load_dotenv
 
 # libraries to help with the AI model
-from langchain_openai import AzureChatOpenAI
+from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage
-from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from utils import helpers
 
 # get the credentials from .env
 load_dotenv()
-AZURE_KEY = os.getenv('KEY')
-AZURE_ENDPOINT = os.getenv('LLM_ENDPOINT')
-AZURE_NAME = os.getenv('LLM_DEPLOYMENT_NAME')
-AZURE_VERSION = os.getenv('VERSION')
+GROQ_API_KEY = os.getenv('GROQ_API_KEY')
+
+# Validate that the API key is present and not a placeholder
+if not GROQ_API_KEY or GROQ_API_KEY == 'your_groq_api_key_here':
+    raise ValueError(
+        "GROQ_API_KEY environment variable is not set or is still the placeholder. "
+        "Please update the .env file with your actual Groq API key."
+    )
 
 # define connectivity to the llm
-llm = AzureChatOpenAI(
-    deployment_name=AZURE_NAME, 
-    openai_api_version=AZURE_VERSION, 
-    openai_api_key=AZURE_KEY, 
-    azure_endpoint=AZURE_ENDPOINT
-)
+try:
+    llm = ChatGroq(
+        model="groq/compound-mini",
+        api_key=GROQ_API_KEY,
+        temperature=0
+    )
+except Exception as e:
+    raise ValueError(f"Failed to initialize ChatGroq: {str(e)}")
 
 '''Before creating any visualizations, ensure that any rows with NaN or missing values in the relevant columns are removed. Additionally, 
             handle missing values appropriately based on the context, ensuring cleaner visualizations.
@@ -68,55 +74,106 @@ def get_prompt_text() -> str:
             Here are the first 5 rows of the data set: {data}. Follow the user's indications when creating the graph.
             There should be no natural language text in the python code block."""
 
-def get_response(user_input: str, data_top5_csv_string: str, file_name: str) -> None:
-    prompt = ChatPromptTemplate.from_messages(
-            [
-                (
-                    "system",
-                    get_prompt_text()
-                ),
-                MessagesPlaceholder(variable_name="messages")
-            ]
+def get_response(user_input: str, data_top5_csv_string: str, file_name: str) -> str:
+    """
+    Get a response from the LLM for creating data visualizations.
+    
+    Args:
+        user_input: User's request for visualization
+        data_top5_csv_string: CSV string of first 5 rows of data
+        file_name: Name of the data file
+        
+    Returns:
+        LLM response content
+        
+    Raises:
+        Exception: If API call fails
+    """
+    try:
+        prompt = ChatPromptTemplate.from_messages(
+                [
+                    (
+                        "system",
+                        get_prompt_text()
+                    ),
+                    MessagesPlaceholder(variable_name="messages")
+                ]
+            )
+
+        chain = prompt | llm
+
+        response = chain.invoke(
+            {
+                "messages": [HumanMessage(content=user_input)],
+                "data_visualization_best_practices": helpers.read_doc(helpers.get_app_file_path("assets", "data_viz_best_practices.txt")),
+                "example_subplots1": helpers.read_doc(helpers.get_app_file_path("assets", "example_subplots1.txt")),
+                "example_subplots2": helpers.read_doc(helpers.get_app_file_path("assets", "example_subplots2.txt")),
+                "example_subplots3": helpers.read_doc(helpers.get_app_file_path("assets", "example_subplots3.txt")),
+                "data": data_top5_csv_string,
+                "name_of_file": file_name
+            }
         )
 
-    chain = prompt | llm
-
-    response = chain.invoke(
-        {
-            "messages": [HumanMessage(content=user_input)],
-            "data_visualization_best_practices": helpers.read_doc(helpers.get_app_file_path("assets", "data_viz_best_practices.txt")),
-            "example_subplots1": helpers.read_doc(helpers.get_app_file_path("assets", "example_subplots1.txt")),
-            "example_subplots2": helpers.read_doc(helpers.get_app_file_path("assets", "example_subplots2.txt")),
-            "example_subplots3": helpers.read_doc(helpers.get_app_file_path("assets", "example_subplots3.txt")),
-            "data": data_top5_csv_string,
-            "name_of_file": file_name
-        }
-    )
-
-    return response.content
+        return response.content
+    
+    except Exception as e:
+        error_msg = str(e)
+        if "rate_limit" in error_msg.lower() or "429" in error_msg:
+            raise Exception("Rate limit exceeded. Please wait a moment and try again.")
+        elif "authentication" in error_msg.lower() or "401" in error_msg or "api_key" in error_msg.lower():
+            raise Exception("Authentication failed. Please check your GROQ_API_KEY in the .env file.")
+        elif "timeout" in error_msg.lower():
+            raise Exception("Request timed out. Please try again.")
+        else:
+            raise Exception(f"Error communicating with Groq API: {error_msg}")
 
 def get_python_exception_prompt_text() -> str:
     return """The Python code you provided {code} has an error {exception}"""
 
-def get_python_exception_response(code: str, exception: str) -> None:
-    prompt = ChatPromptTemplate.from_messages(
-            [
-                (
-                    "system",
-                    get_python_exception_prompt_text()
-                ),
-                MessagesPlaceholder(variable_name="messages")
-            ]
+def get_python_exception_response(code: str, exception: str) -> str:
+    """
+    Get a response from the LLM to fix Python code errors.
+    
+    Args:
+        code: The Python code that has errors
+        exception: The exception message
+        
+    Returns:
+        LLM response with fixed code
+        
+    Raises:
+        Exception: If API call fails
+    """
+    try:
+        prompt = ChatPromptTemplate.from_messages(
+                [
+                    (
+                        "system",
+                        get_python_exception_prompt_text()
+                    ),
+                    MessagesPlaceholder(variable_name="messages")
+                ]
+            )
+
+        chain = prompt | llm
+
+        response = chain.invoke(
+            {
+                "messages": [HumanMessage(content="Rewrite the entire Python code so that it does not contain any errors. The code should be able to run without any errors.")],
+                "code": code,
+                "exception": exception
+            }
         )
 
-    chain = prompt | llm
-
-    response = chain.invoke(
-        {
-            "messages": [HumanMessage(content="Rewrite the entire Python code so that it does not contain any errors. The code should be able to run without any errors.")],
-            "code": code,
-            "exception": exception
-        }
-    )
-
-    return response.content
+        return response.content
+    
+    except Exception as e:
+        error_msg = str(e)
+        if "rate_limit" in error_msg.lower() or "429" in error_msg:
+            raise Exception("Rate limit exceeded. Please wait a moment and try again.")
+        elif "authentication" in error_msg.lower() or "401" in error_msg or "api_key" in error_msg.lower():
+            raise Exception("Authentication failed. Please check your GROQ_API_KEY in the .env file.")
+        elif "timeout" in error_msg.lower():
+            raise Exception("Request timed out. Please try again.")
+        else:
+            raise Exception(f"Error communicating with Groq API: {error_msg}")

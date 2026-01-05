@@ -112,15 +112,23 @@ def create_graph(n_clicks, user_prompt, file_data, file_name):
         return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
     
     else:
-        df = pd.DataFrame(file_data)
-        df_5_rows = df.head(5)
-        data_top5_csv_string = df_5_rows.to_csv(index=False)
+        try:
+            df = pd.DataFrame(file_data)
+            df_5_rows = df.head(5)
+            data_top5_csv_string = df_5_rows.to_csv(index=False)
 
-        helpers.save_dataframe_to_current_path(df, file_name)
+            helpers.save_dataframe_to_current_path(df, file_name)
 
-        result_output = prompt.get_response(user_prompt, data_top5_csv_string, file_name)
+            result_output = prompt.get_response(user_prompt, data_top5_csv_string, file_name)
 
-        return helpers.display_response(result_output, file_name)
+            return helpers.display_response(result_output, file_name)
+        
+        except Exception as e:
+            error_message = str(e)
+            return html.Div([
+                html.Br(),
+                dmc.Alert(error_message, title="Error", color="red")
+            ]), None, {"display": "none"}, None, False
 
 @callback(
     Output("download-html", "href"),
