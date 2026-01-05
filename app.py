@@ -35,7 +35,13 @@ app.layout = html.Div(
                                     ],
                                     className="brand"
                                 ),
-                                html.Div("Memorable, Light", className="pill")
+                                html.Button(
+                                    "New Chat",
+                                    id="new-chat-button",
+                                    className="pill",
+                                    n_clicks=0,
+                                    style={"cursor": "pointer", "border": "none"}
+                                )
                             ]
                         ),
                         
@@ -244,6 +250,27 @@ def download_html(encoded):
     if encoded:
         return f"data:text/html;base64,{encoded}"
     return ""
+
+# Callback for New Chat button to reset everything
+@callback(
+    Output("prompt-textarea", "value"),
+    Output("stored-data", "data", allow_duplicate=True),
+    Output("stored-file-name", "data", allow_duplicate=True),
+    Output("file-name-display", "children", allow_duplicate=True),
+    Output("chartbot-output", "children", allow_duplicate=True),
+    Output("python-content-output", "children", allow_duplicate=True),
+    Output("download-html", "style", allow_duplicate=True),
+    Output("html-buffer", "data", allow_duplicate=True),
+    Output("submit-button", "disabled", allow_duplicate=True),
+    Output("upload-data", "contents"),
+    Input("new-chat-button", "n_clicks"),
+    prevent_initial_call=True
+)
+def reset_chat(n_clicks):
+    """Reset all inputs and outputs to start a new chat."""
+    if n_clicks > 0:
+        return "", None, None, None, None, None, {"display": "none"}, None, True, None
+    return dash.no_update
 
 if __name__ == "__main__":
     app.run(debug=True)
