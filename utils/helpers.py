@@ -34,12 +34,9 @@ def get_fig_from_code(code, file_name):
         exec(code, {}, local_variables)
 
     except Exception as e:
-        try:
-            result_output = prompt.get_python_exception_response(code, str(e))
-            return display_response(result_output, file_name)
-        except Exception as api_error:
-            # If the API call fails, raise the error to be handled by display_response
-            raise api_error
+        # Raise the exception to be handled by the caller
+        # Don't call display_response here as it would cause incorrect return value count
+        raise e
 
     return local_variables["fig"]
 
@@ -60,16 +57,39 @@ def display_response(response, file_name):
                 html_bytes = buffer.getvalue().encode()
                 encoded = b64encode(html_bytes).decode()
 
-                return dcc.Graph(figure=fig), response, {"display": "block"}, encoded, False
+                return dcc.Graph(figure=fig), None, {"display": "block"}, encoded, False
 
-            except AttributeError as e:
-                return html.Div([
-                    html.Br(),
-                    dmc.Alert("The code generated has errors, please try again.", title="Error", color="red")
-                ]), None, {"display": "none"}, None, False
+            except Exception as e:
+                # Try to get corrected code from LLM
+                try:
+                    result_output = prompt.get_python_exception_response(cleaned_code, str(e))
+                    # Parse the corrected code
+                    corrected_code_match = re.search(r"```(?:[Pp]ython)?(.*?)```", result_output, re.DOTALL)
+                    if corrected_code_match:
+                        corrected_code = corrected_code_match.group(1).strip()
+                        corrected_code_clean = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', corrected_code)
+                        
+                        # Try to execute corrected code
+                        fig = get_fig_from_code(corrected_code_clean, file_name)
+                        
+                        buffer = io.StringIO()
+                        fig.write_html(buffer)
+                        html_bytes = buffer.getvalue().encode()
+                        encoded = b64encode(html_bytes).decode()
+                        
+                        return dcc.Graph(figure=fig), None, {"display": "block"}, encoded, False
+                    else:
+                        raise ValueError("No code block found in corrected response")
+                        
+                except Exception as api_error:
+                    # If retry fails, show the original error
+                    return html.Div([
+                        html.Br(),
+                        dmc.Alert(f"Code execution error: {str(e)}", title="Error", color="red")
+                    ]), None, {"display": "none"}, None, False
         
         else:
-            return "", response, {"display": "none"}, None, False
+            return "", None, {"display": "none"}, None, False
             
     except Exception as e:
         # Handle API errors gracefully
