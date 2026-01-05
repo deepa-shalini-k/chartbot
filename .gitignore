@@ -3,6 +3,9 @@
 
 # ignore python cache
 __pycache__/
+.DS_Store
 
 # ignore environment variables
 .env
+
+design.html
