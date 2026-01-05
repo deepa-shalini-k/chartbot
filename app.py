@@ -83,22 +83,20 @@ app.layout = html.Div(
                                             ],
                                             style={"display": "flex", "alignItems": "center", "gap": "12px"}
                                         ),
-                                        html.Button(
-                                            "Submit",
-                                            id="submit-button",
-                                            className="submitBtn",
-                                            type="button",
-                                            n_clicks=0
+                                        dcc.Loading(
+                                            id="loading",
+                                            type="default",
+                                            children=html.Button(
+                                                "Submit",
+                                                id="submit-button",
+                                                className="submitBtn",
+                                                type="button",
+                                                n_clicks=0,
+                                                disabled=True
+                                            )
                                         )
                                     ],
                                     className="row"
-                                ),
-                                
-                                # Loading indicator
-                                dcc.Loading(
-                                    id="loading",
-                                    type="default",
-                                    children=html.Div(id="loading-output")
                                 ),
                                 
                                 # Output sections
@@ -163,13 +161,28 @@ def upload_file(contents, filename):
     except Exception as e:
         return None, None, html.Div(f"Error: {str(e)}", style={"color": "red"})
 
+# Callback to enable/disable submit button based on inputs
+@callback(
+    Output("submit-button", "disabled", allow_duplicate=True),
+    Input("prompt-textarea", "value"),
+    Input("stored-data", "data"),
+    Input("stored-file-name", "data"),
+    prevent_initial_call=True
+)
+def toggle_submit_button(user_prompt, stored_data, filename):
+    """Enable submit button only when both prompt and file are provided."""
+    # Disable button if prompt is empty or file is not uploaded
+    if not user_prompt or not user_prompt.strip() or not stored_data or not filename:
+        return True
+    return False
+
 # Callback for submit button with validation
 @callback(
     Output("chartbot-output", "children"),
     Output("python-content-output", "children"),
     Output("download-html", "style"),
     Output("html-buffer", "data"),
-    Output("loading-output", "children"),
+    Output("submit-button", "disabled"),
     Input("submit-button", "n_clicks"),
     State("prompt-textarea", "value"),
     State("stored-data", "data"),
@@ -179,7 +192,7 @@ def upload_file(contents, filename):
 def create_graph(n_clicks, user_prompt, stored_data, filename):
     """Create visualization based on user prompt and uploaded CSV data."""
     if n_clicks == 0:
-        return None, None, {"display": "none"}, None, None
+        return None, None, {"display": "none"}, None, False
     
     try:
         # Validate inputs
@@ -187,13 +200,13 @@ def create_graph(n_clicks, user_prompt, stored_data, filename):
             return html.Div([
                 html.Br(),
                 dmc.Alert("Please enter a prompt for visualization.", title="Missing Prompt", color="red")
-            ]), None, {"display": "none"}, None, None
+            ]), None, {"display": "none"}, None, False
         
         if not stored_data or not filename:
             return html.Div([
                 html.Br(),
                 dmc.Alert("Please upload a CSV file before submitting.", title="Missing File", color="red")
-            ]), None, {"display": "none"}, None, None
+            ]), None, {"display": "none"}, None, False
         
         # Convert stored data back to DataFrame
         df = pd.DataFrame(stored_data)
@@ -211,14 +224,15 @@ def create_graph(n_clicks, user_prompt, stored_data, filename):
         result_output = prompt.get_response(user_prompt, data_top5_csv_string, temp_file_path)
         
         # Display the response - returns 5 values
-        return helpers.display_response(result_output, temp_file_path)
+        graph, code, download_style, html_buffer, _ = helpers.display_response(result_output, temp_file_path)
+        return graph, code, download_style, html_buffer, True
     
     except Exception as e:
         error_message = str(e)
         return html.Div([
             html.Br(),
             dmc.Alert(error_message, title="Error", color="red")
-        ]), None, {"display": "none"}, None, None
+        ]), None, {"display": "none"}, None, False
 
 # Callback for download HTML
 @callback(
