@@ -190,6 +190,22 @@ h1 {
   transform: translateY(1px);
 }
 
+.submitBtn:disabled {
+  background: linear-gradient(135deg, #94A3B8, #CBD5E1);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.submitBtn:disabled:hover {
+  filter: none;
+  transform: none;
+}
+
+.submitBtn:disabled:active {
+  transform: none;
+}
+
 .icon {
   width: 18px;
   height: 18px;
