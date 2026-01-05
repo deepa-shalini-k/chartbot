@@ -1,134 +1,235 @@
 import dash
-from dash import html, _dash_renderer
+from dash import html, dcc, callback, Output, Input, State
 import dash_mantine_components as dmc
-import dash_bootstrap_components as dbc
-from dash import dcc, callback, Output, Input
- 
-_dash_renderer._set_react_version("18.2.0")
+import pandas as pd
+from utils import prompt, helpers
 
-from utils import components
+# Initialize the Dash app
+app = dash.Dash(__name__, suppress_callback_exceptions=True)
 
-app = dash.Dash(__name__, use_pages=True, external_stylesheets=[dbc.themes.BOOTSTRAP])
-
-header = dmc.Flex(
+# Define the layout matching design.html
+app.layout = html.Div(
     [
-        dmc.Image(
-            src="http://geneaipilot.thermofisher.com/assets/tfs.png",
-            #src=helpers.get_app_file_path("assets", "tfs.png"),
-            h=35, w=185, className="ps-3 position-absolute top-50 start-0 translate-middle-y"
-        ),
-        dmc.Anchor("EmPower.AI", size="xl", fw=530, 
-                                    href="/", underline="never", c="black",
-                                    style={"margin-left": 210},
-                                    className="position-absolute top-50 start-0 translate-middle-y"),
-    ],
-    direction={"base": "column", "sm": "row"},
-    gap={"base": "sm", "sm": "lg"},
-    justify={"sm": "center"},
-)
-
-left_nav_bar = html.Div(
-    [        
-        dcc.Location(id='url', refresh=True),
-        dmc.NavLink(
-            label="Overview",
-            href="/",
-            id="nav-overview"
-        ),
-        dmc.NavLink(
-            label="ChaRtBot",
-            childrenOffset=28,
-            opened=True,
-            children=[
-                dmc.NavLink(label="USA Presidential Elections (1976-2020)", description="Sample dataset", href="/chartbot/us-elections", id="nav-us-elections"),
-                dmc.NavLink(label="English Women's Football Matches (2011-2024)", description="Sample dataset", href="/chartbot/football", id="nav-football"),
-                dmc.NavLink(label="Amazon Purchases 2021 (Sample)", description="Sample dataset", href="/chartbot/amazon-purchases", id="nav-amazon-purchases"),                
-                #dmc.NavLink(label="Space Missions (2000-2022)", description="Sample dataset", href="/chartbot/space-missions", id="nav-space-missions"),                
-                dmc.NavLink(label="Upload your data", href="/chartbot", id="nav-upload"),
+        html.Div(
+            [
+                html.Div(className="ribbon a", **{"aria-hidden": "true"}),
+                html.Div(className="ribbon b", **{"aria-hidden": "true"}),
+                
+                html.Main(
+                    [
+                        # Header section
+                        html.Header(
+                            [
+                                html.Div(
+                                    [
+                                        html.Div(className="mark", **{"aria-hidden": "true"}),
+                                        html.Div(
+                                            [
+                                                html.H1("ChaRtBot"),
+                                                html.Div(
+                                                    "Get to know your dataset better by visualizing them using prompts. Democratizing data visualizations.",
+                                                    className="sub"
+                                                )
+                                            ]
+                                        )
+                                    ],
+                                    className="brand"
+                                ),
+                                html.Div("Memorable, Light", className="pill")
+                            ]
+                        ),
+                        
+                        # Form section
+                        html.Div(
+                            [
+                                # Prompt textarea
+                                html.Div(
+                                    [
+                                        dcc.Textarea(
+                                            id="prompt-textarea",
+                                            placeholder='Example: "Create a bar chart showing the top 10 values"',
+                                            style={
+                                                "width": "100%",
+                                                "height": "120px",
+                                                "resize": "none",
+                                                "border": "none",
+                                                "outline": "none",
+                                                "background": "transparent",
+                                                "color": "var(--ink)",
+                                                "fontSize": "15px",
+                                                "lineHeight": "1.55"
+                                            }
+                                        )
+                                    ],
+                                    className="prompt"
+                                ),
+                                
+                                # File picker and submit button row
+                                html.Div(
+                                    [
+                                        html.Div(
+                                            [
+                                                dcc.Upload(
+                                                    id="upload-data",
+                                                    children=html.Button(
+                                                        "📁 Choose file",
+                                                        className="pickBtn",
+                                                        type="button"
+                                                    ),
+                                                    accept=".csv",
+                                                    multiple=False
+                                                ),
+                                                html.Div(id="file-name-display", style={"fontSize": "12px", "color": "#475467", "marginTop": "8px"})
+                                            ],
+                                            style={"display": "flex", "alignItems": "center", "gap": "12px"}
+                                        ),
+                                        html.Button(
+                                            "Submit",
+                                            id="submit-button",
+                                            className="submitBtn",
+                                            type="button",
+                                            n_clicks=0
+                                        )
+                                    ],
+                                    className="row"
+                                ),
+                                
+                                # Loading indicator
+                                dcc.Loading(
+                                    id="loading",
+                                    type="default",
+                                    children=html.Div(id="loading-output")
+                                ),
+                                
+                                # Output sections
+                                html.Div(id="chartbot-output", style={"marginTop": "20px"}),
+                                html.Div(id="python-content-output", style={"marginTop": "20px"}),
+                                html.A(
+                                    "Download Chart as HTML",
+                                    id="download-html",
+                                    download="chart.html",
+                                    href="",
+                                    target="_blank",
+                                    style={"display": "none", "marginTop": "10px"}
+                                ),
+                                
+                                # Hidden stores for data
+                                dcc.Store(id="stored-data"),
+                                dcc.Store(id="stored-file-name"),
+                                dcc.Store(id="html-buffer")
+                            ],
+                            style={"marginTop": "10px"}
+                        )
+                    ],
+                    className="card",
+                    role="main"
+                )
             ],
-        ),
-        dmc.NavLink(
-            label="Product roadmap",
-            href="/product-roadmap",
-            id="nav-roadmap",
-        ),
-        dmc.NavLink(
-            label="FAQs",
-            href="/faqs",
-            id="nav-faqs",
+            className="shell"
         )
-    ], 
-    id="navbar",
-    style={"width": 240, "margin-top": 10, "margin-left": 10, "font-weight": "bold"}
-)
-
-aside = html.Div(
-    [
-        dmc.Title("On this page", order=4, style={'padding-bottom': 10, "fontFamily": "Helvetica"}),
-        components.aside_link("Dataset", "#dataset", "bx:data"),
-        components.aside_link("Chart", "#chart", "healthicons:chart-line"),
-        components.aside_link("Python code", "#python-code", "ph:code")
-    ], style={"padding-top": 100, "margin-left": 50}
-)
-
-app_shell = dmc.AppShell(
-    [
-        dcc.Location(id='current-page'),
-        dmc.AppShellHeader(header),
-        dmc.AppShellNavbar(left_nav_bar),
-        dmc.AppShellAside(aside, id="shell-aside", withBorder=False),
-        dmc.AppShellMain([dash.page_container]),
     ],
-    header={"height": 70},
-    padding="xl",
-    navbar={
-        "width": 260,
-        "breakpoint": "sm",
-        "collapsed": {"mobile": True},
-    },
-    aside={
-        "width": 300,
-        "breakpoint": "xl",
-    },
-    id="app-shell"
+    className="viewport"
 )
 
-app.layout = dmc.MantineProvider([app_shell])
-
+# Callback for file upload
 @callback(
-    Output("app-shell", "aside"),
-    Input("current-page", "pathname")
+    Output("stored-data", "data"),
+    Output("stored-file-name", "data"),
+    Output("file-name-display", "children"),
+    Input("upload-data", "contents"),
+    State("upload-data", "filename")
 )
-def toggle_aside(pathname):
-    if pathname == "/":
-        return {"width": 0}
-    return {"width": 300}
+def upload_file(contents, filename):
+    """Handle CSV file upload and store the data."""
+    if contents is None:
+        return None, None, None
+    
+    try:
+        # Parse the uploaded file
+        content_type, content_string = contents.split(",")
+        import base64
+        import io
+        decoded = base64.b64decode(content_string)
+        
+        # Only accept CSV files
+        if not filename.endswith('.csv'):
+            return None, None, html.Div("Only CSV files are allowed", style={"color": "red"})
+        
+        # Read CSV file
+        df = pd.read_csv(io.StringIO(decoded.decode('utf-8')))
+        
+        return df.to_dict("records"), filename, html.Div(f"✓ {filename}", style={"color": "#067A55", "fontWeight": "600"})
+    
+    except Exception as e:
+        return None, None, html.Div(f"Error: {str(e)}", style={"color": "red"})
 
+# Callback for submit button with validation
 @callback(
-    Output("nav-overview", "style"),
-    Output("nav-us-elections", "style"),
-    Output("nav-football", "style"),
-    Output("nav-amazon-purchases", "style"),
-    #Output("nav-space-missions", "style"),
-    Output("nav-upload", "style"),
-    Output("nav-roadmap", "style"),
-    Output("nav-faqs", "style"),
-    Input("url", "pathname")
+    Output("chartbot-output", "children"),
+    Output("python-content-output", "children"),
+    Output("download-html", "style"),
+    Output("html-buffer", "data"),
+    Output("loading-output", "children"),
+    Input("submit-button", "n_clicks"),
+    State("prompt-textarea", "value"),
+    State("stored-data", "data"),
+    State("stored-file-name", "data"),
+    prevent_initial_call=True
 )
-def update_navlink_styles(pathname):
-    style = {"backgroundColor": "#FFFFFF"}
-    active_style = {"backgroundColor": "#EEEEEE"}
+def create_graph(n_clicks, user_prompt, stored_data, filename):
+    """Create visualization based on user prompt and uploaded CSV data."""
+    if n_clicks == 0:
+        return None, None, {"display": "none"}, None, None
+    
+    try:
+        # Validate inputs
+        if not user_prompt or not user_prompt.strip():
+            return html.Div([
+                html.Br(),
+                dmc.Alert("Please enter a prompt for visualization.", title="Missing Prompt", color="red")
+            ]), None, {"display": "none"}, None, None
+        
+        if not stored_data or not filename:
+            return html.Div([
+                html.Br(),
+                dmc.Alert("Please upload a CSV file before submitting.", title="Missing File", color="red")
+            ]), None, {"display": "none"}, None, None
+        
+        # Convert stored data back to DataFrame
+        df = pd.DataFrame(stored_data)
+        
+        # Save the dataframe temporarily for processing
+        import os
+        temp_file_path = os.path.join(os.getcwd(), "temp_uploaded_data.csv")
+        df.to_csv(temp_file_path, index=False)
+        
+        # Get first 5 rows as CSV string
+        df_5_rows = df.head(5)
+        data_top5_csv_string = df_5_rows.to_csv(index=False)
+        
+        # Get response from LLM
+        result_output = prompt.get_response(user_prompt, data_top5_csv_string, temp_file_path)
+        
+        # Display the response - returns 5 values
+        return helpers.display_response(result_output, temp_file_path)
+    
+    except Exception as e:
+        error_message = str(e)
+        return html.Div([
+            html.Br(),
+            dmc.Alert(error_message, title="Error", color="red")
+        ]), None, {"display": "none"}, None, None
 
-    return [
-        active_style if pathname == "/" else style,
-        active_style if pathname == "/chartbot/us-elections" else style,
-        active_style if pathname == "/chartbot/football" else style,
-        active_style if pathname == "/chartbot/amazon-purchases" else style,
-        #active_style if pathname == "/chartbot/space-missions" else style,
-        active_style if pathname == "/chartbot" else style,
-        active_style if pathname == "/product-roadmap" else style,
-        active_style if pathname == "/faqs" else style
-    ]
+# Callback for download HTML
+@callback(
+    Output("download-html", "href"),
+    Input("html-buffer", "data")
+)
+def download_html(encoded):
+    """Generate download link for the chart as HTML."""
+    if encoded:
+        return f"data:text/html;base64,{encoded}"
+    return ""
 
 if __name__ == "__main__":
-    app.run(debug=False)
+    app.run(debug=True)
