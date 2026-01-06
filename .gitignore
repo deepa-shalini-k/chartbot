@@ -15,3 +15,6 @@ utils/components.py
 
 # ignore design html file
 design.html
+
+# ignore temporary files created
+temp*

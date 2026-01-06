@@ -8,7 +8,8 @@ from utils import prompt, helpers
 app = dash.Dash(__name__, suppress_callback_exceptions=True)
 
 # Define the layout matching design.html
-app.layout = html.Div(
+app.layout = dmc.MantineProvider(
+    html.Div(
     [
         html.Div(
             [
@@ -133,6 +134,7 @@ app.layout = html.Div(
         )
     ],
     className="viewport"
+    )
 )
 
 # Callback for file upload
@@ -273,4 +275,4 @@ def reset_chat(n_clicks):
     return dash.no_update
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)
