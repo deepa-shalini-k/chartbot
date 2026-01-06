@@ -1,6 +1,7 @@
 # libraries to help with the environment variables
 import os
 from dotenv import load_dotenv
+import logging
 
 # libraries to help with the AI model
 from langchain_groq import ChatGroq
@@ -8,6 +9,10 @@ from langchain_core.messages import HumanMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from utils import helpers
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # get the credentials from .env
 load_dotenv()
@@ -157,9 +162,9 @@ def get_response(user_input: str, data_top5_csv_string: str, file_name: str) -> 
     except Exception as e:
         error_msg = str(e)
         
-        # DEBUG: Print the actual error to understand what's happening
-        print(f"DEBUG - Caught exception type: {type(e).__name__}")
-        print(f"DEBUG - Error message: {error_msg}")
+        # DEBUG: Log the actual error to understand what's happening
+        logger.info(f"DEBUG - Caught exception type: {type(e).__name__}")
+        logger.info(f"DEBUG - Error message: {error_msg}")
         
         # Check for specific API errors (these are real API issues, not validation errors)
         if "rate_limit" in error_msg.lower() or "429" in error_msg:
@@ -215,17 +220,14 @@ def get_python_exception_response(code: str, exception: str) -> str:
             }
         )
 
-        response_text = response.content.strip()
-        print(f"DEBUG - Fixed code response: {response_text[:200]}...")  # Print first 200 chars
-
         return response.content
     
     except Exception as e:
         error_msg = str(e)
 
-        # DEBUG: Print the actual error to understand what's happening
-        print(f"DEBUG - Exception fixing failed - Exception type: {type(e).__name__}")
-        print(f"DEBUG - Exception fixing failed - Error message: {error_msg}")
+        # Log the complete error message
+        logger.info(f"Exception fixing failed - Exception type: {type(e).__name__}")
+        logger.info(f"Exception fixing failed - Error message: {error_msg}")
 
         if "rate_limit" in error_msg.lower() or "429" in error_msg:
             raise Exception("Rate limit exceeded. Please wait a moment and try again.")
