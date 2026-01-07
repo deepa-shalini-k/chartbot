@@ -28,7 +28,7 @@ app.layout = dmc.MantineProvider(
                                             [
                                                 html.H1("ChaRtBot"),
                                                 html.Div(
-                                                    "Get to know your dataset better by visualizing them using prompts. Democratizing data visualizations.",
+                                                    "Turn datasets into beautiful, interactive visualizations using simple prompts.",
                                                     className="sub"
                                                 )
                                             ]
@@ -41,7 +41,11 @@ app.layout = dmc.MantineProvider(
                                     id="new-chat-button",
                                     className="pill",
                                     n_clicks=0,
-                                    style={"cursor": "pointer", "border": "none"}
+                                    style={
+                                        "cursor": "pointer", 
+                                        "border": "none",
+                                        "fontFamily": "inherit"
+                                    }
                                 )
                             ]
                         ),
@@ -79,9 +83,15 @@ app.layout = dmc.MantineProvider(
                                                 dcc.Upload(
                                                     id="upload-data",
                                                     children=html.Button(
-                                                        "📁 Choose file",
+                                                        "Choose file",
                                                         className="pickBtn",
-                                                        type="button"
+                                                        type="button",
+                                                        style={
+                                                            "height": "40px",
+                                                            "padding": "0 20px",
+                                                            "minWidth": "120px",
+                                                            "fontFamily": "inherit"
+                                                        }
                                                     ),
                                                     accept=".csv",
                                                     multiple=False
@@ -94,12 +104,18 @@ app.layout = dmc.MantineProvider(
                                             id="loading",
                                             type="default",
                                             children=html.Button(
-                                                "Submit",
+                                                "Visualize",
                                                 id="submit-button",
                                                 className="submitBtn",
                                                 type="button",
                                                 n_clicks=0,
-                                                disabled=True
+                                                disabled=True,
+                                                style={
+                                                    "height": "40px",
+                                                    "padding": "0 20px",
+                                                    "minWidth": "120px",
+                                                    "fontFamily": "inherit"
+                                                }
                                             )
                                         )
                                     ],
