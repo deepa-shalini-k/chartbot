@@ -43,10 +43,14 @@ def get_fig_from_code(code, file_name):
 def display_response(response, file_name):
     try:
         code_block_match = re.search(r"```(?:[Pp]ython)?(.*?)```", response, re.DOTALL)
-        #print(code_block_match)
 
         if code_block_match:
             code_block = code_block_match.group(1).strip()
+            
+            # Check if code ends with fig.show() and add it if missing
+            if not re.search(r'fig\.show\(\)\s*$', code_block, re.MULTILINE):
+                code_block = code_block + "\nfig.show()"
+            
             cleaned_code = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', code_block)
 
             try:

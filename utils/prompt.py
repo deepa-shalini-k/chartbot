@@ -61,6 +61,14 @@ def get_prompt_text() -> str:
             If any validation rule fails, return ONLY the error message in the format specified above. Do NOT generate any Python code.
             
             IF VALIDATION PASSES, PROCEED WITH CODE GENERATION:
+            
+            PANDAS DATA HANDLING BEST PRACTICES:
+            - Always use .copy() when creating a new dataframe from a subset or filtered view to avoid SettingWithCopyWarning.
+            - Example: df_filtered = df[df['column'] > 0].copy()
+            - When modifying data, always work on explicit copies, not chained indexing.
+            - Use .loc[] for setting values: df.loc[condition, 'column'] = value
+            - Avoid chained assignment like df[condition]['column'] = value
+            
             Ensure that before performing any data manipulation or plotting, the code checks for column data types and converts them if necessary. 
             For example, numeric columns should be converted to floats or integers using pd.to_numeric(), and non-numeric columns should be excluded from numeric operations. 
             Before creating any visualizations, ensure that any rows with NaN or missing values in the relevant columns are removed. Additionally, 
@@ -71,9 +79,28 @@ def get_prompt_text() -> str:
             {data_visualization_best_practices} 
             If the user requests a single visualization, figure height to 800.
             Ensure that the graph is clearly labeled with a title, x-axis label, y-axis label, and legend.
-            If the user has requested for a choropleth map of the United States of America (USA), ensure that the locations parameter in the px.choropleth() method is
-            set to the column which contains the two letter code state abbreviations, for example: AL, NY, TN, VT, UT (the column should not be determined by the name of the column, 
-            but by the values it contains) and the scope parameter is set to 'usa'.
+            
+            SPECIFIC CHART TYPE INSTRUCTIONS:
+            
+            CHOROPLETH MAPS:
+            CRITICAL: When creating a choropleth map of the United States, you MUST include ALL of the following parameters:
+            - locations: Set to the column containing two-letter state abbreviations (e.g., 'AL', 'NY', 'CA', 'TX')
+            - locationmode: MUST be set to 'USA-states' (this is CRITICAL - without it, the map will be blank)
+            - scope: Set to 'usa'
+            Example:
+            fig = px.choropleth(df, 
+                              locations='state_code_column',
+                              locationmode='USA-states',
+                              scope='usa',
+                              color='value_column',
+                              title='Map Title')
+            The locations parameter should reference the column with state codes, not the column with full state names.
+            Always verify that locationmode='USA-states' is present in the code.
+
+            {dumbbell_charts_section}
+            
+            {polar_charts_section}
+            
             If the user requests multiple visualizations, create a subplot for each visualization.  
             The libraries required for multiple visualizations are: import plotly.graph_objects as go and from plotly.subplots import make_subplots.
             Utilize the plotly.graph_objects library's make_subplots() method to create subplots, specifying the number of rows and columns, 
@@ -96,7 +123,44 @@ def get_prompt_text() -> str:
             The height of the figure (fig) should be set to 800. 
             Suppose that the data is provided as a {name_of_file} file.  
             Here are the first 5 rows of the data set: {data}. Follow the user's indications when creating the graph.
-            There should be no natural language text in the python code block."""
+            There should be no natural language text in the python code block.
+            
+            REMINDER: Your code MUST end with fig.show() to display the visualization."""
+
+def _should_include_dumbbell_examples(user_input: str) -> bool:
+    """
+    Check if user's request is about dumbbell charts or comparison visualizations.
+    
+    Args:
+        user_input: User's visualization request
+        
+    Returns:
+        bool: True if dumbbell chart examples should be included
+    """
+    dumbbell_keywords = [
+        'dumbbell', 'dumb bell', 'dumbell', 'dumbel', 'comparison', 'before and after', 'before after',
+        'start and end', 'start end', 'range', 'difference', 'gap', 'change over'
+    ]
+    
+    user_input_lower = user_input.lower()
+    return any(keyword in user_input_lower for keyword in dumbbell_keywords)
+
+def _should_include_polar_examples(user_input: str) -> bool:
+    """
+    Check if user's request is about polar charts, calendar views, or circular visualizations.
+    
+    Args:
+        user_input: User's visualization request
+        
+    Returns:
+        bool: True if polar chart examples should be included
+    """
+    polar_keywords = [
+        'polar', 'circular', 'radial', 'circular fashion', 'radar', 'rose'
+    ]
+    
+    user_input_lower = user_input.lower()
+    return any(keyword in user_input_lower for keyword in polar_keywords)
 
 def get_response(user_input: str, data_top5_csv_string: str, file_name: str) -> str:
     """
@@ -114,6 +178,54 @@ def get_response(user_input: str, data_top5_csv_string: str, file_name: str) -> 
         Exception: If API call fails or validation fails
     """
     try:
+        # Determine if dumbbell chart examples should be included
+        include_dumbbell = _should_include_dumbbell_examples(user_input)
+        
+        # Determine if polar chart examples should be included
+        include_polar = _should_include_polar_examples(user_input)
+        
+        # Build dumbbell charts section conditionally
+        dumbbell_charts_section = ""
+        if include_dumbbell:
+            dumbbell_example = helpers.read_doc(
+                helpers.get_app_file_path("assets", "example_dumbbell_chart.txt")
+            )
+            dumbbell_charts_section = f"""
+            DUMBBELL PLOTS:
+            When creating a dumbbell plot, use plotly.graph_objects (go) instead of plotly.express (px).
+            Use go.Figure() and add two go.Scatter traces for the two data points, and a go.Scatter trace for the lines connecting them.
+            Ensure proper labeling of axes and title for clarity.
+            Example: \n 
+            {dumbbell_example}
+            """
+        
+        # Build polar charts section conditionally
+        polar_charts_section = ""
+        if include_polar:
+            polar_bar_example = helpers.read_doc(
+                helpers.get_app_file_path("assets", "example_polar_bar.txt")
+            )
+            polar_scatter_example = helpers.read_doc(
+                helpers.get_app_file_path("assets", "example_polar_scatter.txt")
+            )
+            polar_charts_section = f"""
+            POLAR CHARTS (RADIAL/CIRCULAR VISUALIZATIONS):
+            Polar charts are effective for displaying calendar views, weekly patterns, or circular data distributions.
+            Use them for innovative visualizations of time-based or cyclical data.
+            
+            Example 1 - Polar Calendar with Cells (Barpolar):
+            {polar_bar_example}
+            
+            Example 2 - Polar Calendar with Scatter:
+            {polar_scatter_example}
+            
+            Use polar charts when the user requests:
+            - Calendar-like views
+            - Weekly or cyclical patterns
+            - Circular representations of data
+            - Radial visualizations
+            """
+            
         prompt = ChatPromptTemplate.from_messages(
             [
                 ("system", get_prompt_text()),
@@ -123,25 +235,27 @@ def get_response(user_input: str, data_top5_csv_string: str, file_name: str) -> 
 
         chain = prompt | llm
 
-        response = chain.invoke(
-            {
-                "messages": [HumanMessage(content=user_input)],
-                "data_visualization_best_practices": helpers.read_doc(
-                    helpers.get_app_file_path("assets", "data_viz_best_practices.txt")
-                ),
-                "example_subplots1": helpers.read_doc(
-                    helpers.get_app_file_path("assets", "example_subplots1.txt")
-                ),
-                "example_subplots2": helpers.read_doc(
-                    helpers.get_app_file_path("assets", "example_subplots2.txt")
-                ),
-                "example_subplots3": helpers.read_doc(
-                    helpers.get_app_file_path("assets", "example_subplots3.txt")
-                ),
-                "data": data_top5_csv_string,
-                "name_of_file": file_name
-            }
-        )
+        invoke_params = {
+            "messages": [HumanMessage(content=user_input)],
+            "data_visualization_best_practices": helpers.read_doc(
+                helpers.get_app_file_path("assets", "data_viz_best_practices.txt")
+            ),
+            "example_subplots1": helpers.read_doc(
+                helpers.get_app_file_path("assets", "example_subplots1.txt")
+            ),
+            "example_subplots2": helpers.read_doc(
+                helpers.get_app_file_path("assets", "example_subplots2.txt")
+            ),
+            "example_subplots3": helpers.read_doc(
+                helpers.get_app_file_path("assets", "example_subplots3.txt")
+            ),
+            "dumbbell_charts_section": dumbbell_charts_section,
+            "polar_charts_section": polar_charts_section,
+            "data": data_top5_csv_string,
+            "name_of_file": file_name
+        }
+
+        response = chain.invoke(invoke_params)
 
         # Check if the response is an error message instead of code
         response_text = response.content.strip()

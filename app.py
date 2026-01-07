@@ -37,8 +37,8 @@ app.layout = dmc.MantineProvider(
                                     className="brand"
                                 ),
                                 html.Button(
-                                    "New Chat",
-                                    id="new-chat-button",
+                                    "New Chart",
+                                    id="new-chart-button",
                                     className="pill",
                                     n_clicks=0,
                                     style={
@@ -281,7 +281,7 @@ def download_html(encoded):
     Output("html-buffer", "data", allow_duplicate=True),
     Output("submit-button", "disabled", allow_duplicate=True),
     Output("upload-data", "contents"),
-    Input("new-chat-button", "n_clicks"),
+    Input("new-chart-button", "n_clicks"),
     prevent_initial_call=True
 )
 def reset_chat(n_clicks):
