@@ -69,7 +69,7 @@ def get_prompt_text() -> str:
             The graphs you plot shall always have a white background and shall follow data visualization best practices. 
             Do not ignore any of the following visualization best practices:  
             {data_visualization_best_practices} 
-            If the user requests a single visualization, create the graph using the plotly.express library and set the fig height to 800.
+            If the user requests a single visualization, figure height to 800.
             Ensure that the graph is clearly labeled with a title, x-axis label, y-axis label, and legend.
             If the user has requested for a choropleth map of the United States of America (USA), ensure that the locations parameter in the px.choropleth() method is
             set to the column which contains the two letter code state abbreviations, for example: AL, NY, TN, VT, UT (the column should not be determined by the name of the column, 
@@ -86,7 +86,6 @@ def get_prompt_text() -> str:
             particularly ensuring that pie charts are in domain-type subplots. If an error is detected, correct the subplot type automatically. 
             Validate the layout before adding traces. 
             Ensure each subplot is clearly labeled and formatted according to best practices.  
-            All the labels in the graph should be of the font family Helvetica, be it title, x-axis, y-axis, or legend. 
             Here are examples of how to create multiple visualizations in a single figure: 
             Example 1: \n 
             {example_subplots1} 
