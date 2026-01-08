@@ -123,16 +123,16 @@ app.layout = dmc.MantineProvider(
                                 ),
                                 
                                 # Output sections
-                                html.Div(id="chartbot-output", style={"marginTop": "20px"}),
-                                html.Div(id="python-content-output", style={"marginTop": "20px"}),
                                 html.A(
                                     "Download Chart as HTML",
                                     id="download-html",
                                     download="chart.html",
                                     href="",
                                     target="_blank",
-                                    style={"display": "none", "marginTop": "10px"}
+                                    style={"display": "none", "marginTop": "20px", "textAlign": "right"}
                                 ),
+                                html.Div(id="chartbot-output", style={"marginTop": "10px"}),
+                                html.Div(id="python-content-output", style={"marginTop": "10px"}),
                                 
                                 # Hidden stores for data
                                 dcc.Store(id="stored-data"),
@@ -249,7 +249,47 @@ def create_graph(n_clicks, user_prompt, stored_data, filename):
         
         # Display the response - returns 5 values
         graph, code, download_style, html_buffer, _ = helpers.display_response(result_output, temp_file_path)
-        return graph, code, download_style, html_buffer, True
+        
+        # Extract the Python code from result_output for the accordion
+        import re
+        code_block_match = re.search(r"```(?:[Pp]ython)?(.*?)```", result_output, re.DOTALL)
+        python_code = code_block_match.group(1).strip() if code_block_match else "No code found"
+        
+        # Create accordion with the generated code
+        code_accordion = dmc.Accordion(
+            children=[
+                dmc.AccordionItem(
+                    [
+                        dmc.AccordionControl("Code Generated"),
+                        dmc.AccordionPanel(
+                            html.Pre(
+                                html.Code(
+                                    python_code,
+                                    style={
+                                        "fontSize": "13px",
+                                        "lineHeight": "1.6",
+                                        "fontFamily": "'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace",
+                                        "backgroundColor": "#f6f8fa",
+                                        "padding": "16px",
+                                        "borderRadius": "6px",
+                                        "display": "block",
+                                        "overflowX": "auto",
+                                        "color": "#24292f"
+                                    }
+                                ),
+                                style={"margin": "0"}
+                            )
+                        )
+                    ],
+                    value="code"
+                )
+            ],
+            chevronPosition="right",
+            variant="separated",
+            style={"marginTop": "10px"}
+        )
+        
+        return graph, code_accordion, {"display": "block", "textAlign": "right", "marginTop": "20px"}, html_buffer, True
     
     except Exception as e:
         error_message = str(e)
