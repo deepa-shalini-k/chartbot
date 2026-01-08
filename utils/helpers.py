@@ -12,7 +12,14 @@ from base64 import b64encode
 # libraries to help with the Dash app, layout, and callbacks
 import dash_ag_grid as dag
 
+# Add logging import
+import logging
+
 from utils import prompt
+
+# Configure logging
+logging.basicConfig(level=logging.ERROR)
+logger = logging.getLogger(__name__)
 
 # Function to get the path of a file in the app source code
 def get_app_file_path(directory_name: str, file_name: str) -> str:
@@ -64,6 +71,9 @@ def display_response(response, file_name):
                 return dcc.Graph(figure=fig), None, {"display": "block"}, encoded, False
 
             except Exception as e:
+                # Log the original error
+                logger.error(f"Code execution error for file '{file_name}': {str(e)}", exc_info=True)
+                
                 # Try to get corrected code from LLM
                 try:
                     result_output = prompt.get_python_exception_response(cleaned_code, str(e))
@@ -86,21 +96,34 @@ def display_response(response, file_name):
                         raise ValueError("No code block found in corrected response")
                         
                 except Exception as api_error:
-                    # If retry fails, show the original error
+                    # Log the retry error
+                    logger.error(f"Retry failed for file '{file_name}': {str(api_error)}", exc_info=True)
+                    
+                    # Show user-friendly error message
                     return html.Div([
                         html.Br(),
-                        dmc.Alert(f"Code execution error: {str(e)}", title="Error", color="red")
+                        dmc.Alert(
+                            "We couldn't process your request. Please try modifying your prompt or check your data format.",
+                            title="Unable to Generate Chart",
+                            color="red"
+                        )
                     ]), None, {"display": "none"}, None, False
         
         else:
             return "", None, {"display": "none"}, None, False
             
     except Exception as e:
-        # Handle API errors gracefully
-        error_message = str(e)
+        # Log API errors
+        logger.error(f"API error: {str(e)}", exc_info=True)
+        
+        # Handle API errors gracefully with user-friendly message
         return html.Div([
             html.Br(),
-            dmc.Alert(error_message, title="API Error", color="red")
+            dmc.Alert(
+                "We couldn't process your request. Please wait a moment and try again.",
+                title="Service Error",
+                color="red"
+            )
         ]), None, {"display": "none"}, None, False
 
 # Function to parse the contents of the uploaded file
