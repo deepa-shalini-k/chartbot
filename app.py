@@ -37,43 +37,61 @@ app.layout = dmc.MantineProvider(
                                     ],
                                     className="brand"
                                 ),
-                                # Tab switcher (added before New Chart button)
+                                # Container for tabs and button
                                 html.Div(
                                     [
                                         html.Button(
-                                            "VISUALIZER",
-                                            id="tab-visualizer",
-                                            className="tab active",
-                                            type="button",
-                                            **{
-                                                "role": "tab",
-                                                "aria-selected": "true"
+                                            "New Chart",
+                                            id="new-chart-button",
+                                            className="pill",
+                                            n_clicks=0,
+                                            style={
+                                                "cursor": "pointer", 
+                                                "border": "none",
+                                                "fontFamily": "inherit"
                                             }
                                         ),
-                                        html.Button(
-                                            "GALLERY",
-                                            id="tab-gallery",
-                                            className="tab",
-                                            type="button",
-                                            **{
-                                                "role": "tab",
-                                                "aria-selected": "false"
-                                            }
+                                        # Tab switcher
+                                        html.Div(
+                                            [
+                                                html.Button(
+                                                    "CREATE",
+                                                    id="tab-create",
+                                                    className="tab active",
+                                                    type="button",
+                                                    style={
+                                                        "height": "30px",
+                                                        "padding": "0 16px",
+                                                    },
+                                                    **{
+                                                        "role": "tab",
+                                                        "aria-selected": "true"
+                                                    }
+                                                ),
+                                                html.Button(
+                                                    "GALLERY",
+                                                    id="tab-gallery",
+                                                    className="tab",
+                                                    type="button",
+                                                    style={
+                                                        "height": "30px",
+                                                        "padding": "0 16px",
+                                                    },
+                                                    **{
+                                                        "role": "tab",
+                                                        "aria-selected": "false"
+                                                    }
+                                                )
+                                            ],
+                                            className="tabs",
+                                            role="tablist",
+                                            **{"aria-label": "ChaRtBot pages"}
                                         )
                                     ],
-                                    className="tabs",
-                                    role="tablist",
-                                    **{"aria-label": "ChaRtBot pages"}
-                                ),
-                                html.Button(
-                                    "New Chart",
-                                    id="new-chart-button",
-                                    className="pill",
-                                    n_clicks=0,
                                     style={
-                                        "cursor": "pointer", 
-                                        "border": "none",
-                                        "fontFamily": "inherit"
+                                        "display": "flex",
+                                        "alignItems": "center",
+                                        "gap": "12px"
                                     }
                                 )
                             ]
@@ -488,11 +506,12 @@ def reset_chat(n_clicks):
 
 # Callback for tab switching
 @callback(
-    Output("tab-visualizer", "className"),
+    Output("tab-create", "className"),
     Output("tab-gallery", "className"),
     Output("visualizer-page", "style"),
     Output("gallery-page", "style"),
-    Input("tab-visualizer", "n_clicks"),
+    Output("new-chart-button", "style"),
+    Input("tab-create", "n_clicks"),
     Input("tab-gallery", "n_clicks"),
     prevent_initial_call=True
 )
@@ -500,16 +519,16 @@ def switch_tabs(visualizer_clicks, gallery_clicks):
     """Handle tab switching between Visualizer and Gallery."""
     ctx = dash.callback_context
     if not ctx.triggered:
-        return "tab active", "tab", {"marginTop": "10px"}, {"display": "none"}
+        return "tab active", "tab", {"marginTop": "10px"}, {"display": "none"}, {"cursor": "pointer", "border": "none", "fontFamily": "inherit"}
     
     button_id = ctx.triggered[0]["prop_id"].split(".")[0]
     
-    if button_id == "tab-visualizer":
-        return "tab active", "tab", {"marginTop": "10px"}, {"display": "none"}
+    if button_id == "tab-create":
+        return "tab active", "tab", {"marginTop": "10px"}, {"display": "none"}, {"cursor": "pointer", "border": "none", "fontFamily": "inherit"}
     elif button_id == "tab-gallery":
-        return "tab", "tab active", {"display": "none"}, {"marginTop": "10px"}
+        return "tab", "tab active", {"display": "none"}, {"marginTop": "10px"}, {"display": "none"}
     
-    return "tab active", "tab", {"marginTop": "10px"}, {"display": "none"}
+    return "tab active", "tab", {"marginTop": "10px"}, {"display": "none"}, {"cursor": "pointer", "border": "none", "fontFamily": "inherit"}
 
 if __name__ == "__main__":
     app.run(debug=True)
