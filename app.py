@@ -182,6 +182,83 @@ app.layout = dmc.MantineProvider(
                                 html.Div(id="chartbot-output", style={"marginTop": "10px"}),
                                 html.Div(id="python-content-output", style={"marginTop": "10px"}),
                                 
+                                # Footer section with notes and disclaimers
+                                html.Div(
+                                    [
+                                        html.Div(
+                                            [
+                                                html.H3("Notes and Disclaimers", style={
+                                                    "fontSize": "12px",
+                                                    "fontWeight": "600",
+                                                    "color": "#667085",
+                                                    "marginBottom": "8px",
+                                                    "letterSpacing": "0.02em"
+                                                }),
+                                                html.Ul([
+                                                    html.Li("AI-generated outputs may contain errors. Users should review their data, prompts, and generated code to verify that visualizations accurately reflect their intended analysis. Human oversight is required before use in decision-making."),
+                                                    html.Li("ChaRtBot does not store, log, or retain user-provided datasets, prompts, generated code, or visualization outputs. All processing is performed transiently during the active session.")
+                                                ], style={
+                                                    "fontSize": "11px",
+                                                    "color": "#69707D",
+                                                    "lineHeight": "1.6",
+                                                    "margin": "0",
+                                                    "paddingLeft": "16px"
+                                                })
+                                            ],
+                                            style={"marginBottom": "20px"}
+                                        ),
+                                        html.Div(
+                                            [
+                                                html.H3("About this project", style={
+                                                    "fontSize": "12px",
+                                                    "fontWeight": "600",
+                                                    "color": "#667085",
+                                                    "marginBottom": "8px",
+                                                    "letterSpacing": "0.02em"
+                                                }),
+                                                html.P([
+                                                    "ChaRtBot is a personal project created by Deepa Shalini K to explore AI-assisted data visualization and user-centered analytical workflows."
+                                                ], style={
+                                                    "fontSize": "11px",
+                                                    "color": "#69707D",
+                                                    "lineHeight": "1.6",
+                                                    "margin": "0 0 8px 0"
+                                                }),
+                                                html.P([
+                                                    html.Strong("Contact: ", style={"fontWeight": "600"}),
+                                                    html.A("Email", href="mailto:shalini.jul97@gmail.com", target="_blank", style={
+                                                        "color": "#6941C6",
+                                                        "textDecoration": "none"
+                                                    }),
+                                                    " · ",
+                                                    html.A("LinkedIn", href="https://www.linkedin.com/in/deepa-shalini-273385193/", target="_blank", style={
+                                                        "color": "#6941C6",
+                                                        "textDecoration": "none"
+                                                    })
+                                                ], style={
+                                                    "fontSize": "11px",
+                                                    "color": "#98A2B3",
+                                                    "lineHeight": "1.6",
+                                                    "margin": "0"
+                                                })
+                                            ]
+                                        ),
+                                        html.P("© 2026 Deepa Shalini K. All rights reserved.", style={
+                                            "fontSize": "10px",
+                                            "color": "#434447",
+                                            "textAlign": "center",
+                                            "marginTop": "24px",
+                                            "marginBottom": "0",
+                                            "paddingTop": "20px",
+                                            "borderTop": "1px solid #F2F4F7"
+                                        })
+                                    ],
+                                    style={
+                                        "marginTop": "5px",
+                                        "padding": "10px 0 16px 0"
+                                    }
+                                ),
+                                
                                 # Hidden stores for data
                                 dcc.Store(id="stored-data"),
                                 dcc.Store(id="stored-file-name"),
