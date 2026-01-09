@@ -345,6 +345,23 @@ app.layout = dmc.MantineProvider(
                                     ],
                                     className="gallery-grid",
                                     **{"aria-label": "Gallery grid"}
+                                ),
+                                
+                                # Copyright footer for gallery page
+                                html.Div(
+                                    html.P("© 2026 Deepa Shalini K. All rights reserved.", style={
+                                        "fontSize": "10px",
+                                        "color": "#434447",
+                                        "textAlign": "center",
+                                        "marginTop": "20px",
+                                        "marginBottom": "0",
+                                        "paddingTop": "10px",
+                                        "borderTop": "1px solid #F2F4F7"
+                                    }),
+                                    style={
+                                        "marginTop": "10px",
+                                        "padding": "0 0 16px 0"
+                                    }
                                 )
                             ],
                             id="gallery-page",
