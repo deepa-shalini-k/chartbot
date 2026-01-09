@@ -305,7 +305,7 @@ app.layout = dmc.MantineProvider(
                                                     html.Div(
                                                         [
                                                             html.P(
-                                                                f"Prompt: {item['prompt']}",
+                                                                item["prompt"],
                                                                 className="gallery-prompt"
                                                             ),
                                                             html.Div(
@@ -324,12 +324,6 @@ app.layout = dmc.MantineProvider(
                                                                             ) if item.get("badge") else None
                                                                         ],
                                                                         className="links"
-                                                                    ),
-                                                                    html.Button(
-                                                                        "⋮",
-                                                                        className="kebab",
-                                                                        type="button",
-                                                                        **{"aria-label": "More actions"}
                                                                     )
                                                                 ],
                                                                 className="meta"
