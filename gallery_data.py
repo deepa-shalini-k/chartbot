@@ -6,7 +6,7 @@ Add new gallery items by appending to the GALLERY_DATA list
 GALLERY_DATA = [
     {
         "image": "/assets/gallery/1_image.png",
-        "prompt": "Build an Animated Choropleth map of the USA displaying state-wise percentage of votes for DEMOCRAT in all the years",
+        "prompt": "Create an Animated Choropleth map of the USA displaying state-wise percentage of votes for DEMOCRAT in all the years.",
         "csv_link": "/assets/gallery/datasets/1976-2020_president.csv",
         "badge": "Animated choropleth"
     },
@@ -42,13 +42,13 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/7_image.png",
-        "prompt": "Create a total of four visualizations, (2 rows, 2 columns) which display: 1. Top 5 Categories by Quantity 2. Top 5 Categories by Price 3. Average Purchase Price per State (USA choropleth map, don't display the colorbar) 4. State-wise Quantity Distribution (USA choropleth map, don't display the colorbar)",
+        "prompt": "Create a total of four visualizations, (2 rows, 2 columns) which display: 1. Top 5 Categories by Quantity 2. Top 5 Categories by Price 3. Average Purchase Price per State (USA choropleth map) 4. State-wise Quantity Distribution (USA choropleth map)",
         "csv_link": "/assets/gallery/datasets/amazon-purchases-2021-sample-5k.csv",
         "badge": "Subplots"
     },
     {
         "image": "/assets/gallery/8_image.png",
-        "prompt": "Candle-stick chart of gold prices in the year 2020, add a column named 'Ticker' and make sure all the values in this column are 'Gold'",
+        "prompt": "Create a candle-stick chart of gold prices in the year 2020, add a column named 'Ticker' and make sure all the values in this column are 'Gold'.",
         "csv_link": "/assets/gallery/datasets/gold prices.csv",
         "badge": "Financial"
     },
@@ -66,13 +66,13 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/11_image.png",
-        "prompt": "Create a calendar-like circular gold price chart for the year 2020, wherein going clock-wise on the chart will move from Jan -> Dec. Each month shall have a number of bars equal to the number of days in that month. Colour of each bar: Based on the price of gold on that day. Length of each bar: Equal to the day of the month",
+        "prompt": "Create a calendar-like circular gold price chart for the year 2020, wherein going clock-wise on the chart will move from Jan -> Dec. Each month shall have a number of bars equal to the number of days in that month. Colour of each bar: Based on the price of gold on that day. Length of each bar: Equal to the day of the month.",
         "csv_link": "/assets/gallery/datasets/gold prices.csv",
         "badge": "Circular"
     },
     {
         "image": "/assets/gallery/12_image.png",
-        "prompt": "Dumbbell chart showing the teams' scores over the years. Each team shall have only two data points in their dumbbells, the first point and the last. Each point must be a sum of goals scored by the team in the specific season. Use blue colour for the first point and red for the second point in the dumbbell. In the tooltips show the following information: - Team name - Score - Season - Year",
+        "prompt": "Create a dumbbell chart showing the teams' scores over the years. Each team shall have only two data points in their dumbbells, the first point and the last. Each point must be a sum of goals scored by the team in the specific season. Use blue colour for the first point and red for the second point in the dumbbell. In the tooltips show the following information: - Team name - Score - Season - Year",
         "csv_link": "/assets/gallery/datasets/ewf_appearances.csv",
         "badge": "Dumbbell"
     }
