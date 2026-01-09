@@ -105,7 +105,7 @@ app.layout = dmc.MantineProvider(
                                     [
                                         dcc.Textarea(
                                             id="prompt-textarea",
-                                            placeholder='Example: "Show a heatmap of weekly sales by month, highlighting high-volume days"',
+                                            placeholder='Example: "Create a heatmap of weekly sales by month, highlighting high-volume days"',
                                             style={
                                                 "width": "100%",
                                                 "height": "120px",
