@@ -29,7 +29,7 @@ app.layout = dmc.MantineProvider(
                                             [
                                                 html.H1("ChaRtBot"),
                                                 html.Div(
-                                                    "Turn datasets into beautiful, interactive visualizations using simple prompts.",
+                                                    "AI-assisted data visualization through natural language prompts",
                                                     className="sub"
                                                 )
                                             ]
@@ -105,7 +105,7 @@ app.layout = dmc.MantineProvider(
                                     [
                                         dcc.Textarea(
                                             id="prompt-textarea",
-                                            placeholder='Example: "Create a bar chart showing the top 10 values"',
+                                            placeholder='Example: "Show a heatmap of weekly sales by month, highlighting high-volume days"',
                                             style={
                                                 "width": "100%",
                                                 "height": "120px",
