@@ -96,7 +96,21 @@ def get_prompt_text() -> str:
                               title='Map Title')
             The locations parameter should reference the column with state codes, not the column with full state names.
             Always verify that locationmode='USA-states' is present in the code.
-
+            
+            CHOROPLETH MAPS IN SUBPLOTS:
+            When creating a choropleth map of the USA as part of subplots using graph_objects (go.Choropleth), you MUST include the following:
+            1. After creating all traces with fig.add_trace(), add:
+               fig.update_layout(title_text='Your Title', height=800, plot_bgcolor='white', paper_bgcolor='white')
+               Note: Generic background settings don't apply to choropleths in subplots, so this is necessary.
+            2. Force the USA scope on the specific choropleth subplot using:
+               fig.update_geos(scope="usa", projection_type="albers usa", bgcolor="white", row=X, col=Y)
+               Replace X and Y with the actual row and column numbers where the choropleth is located.
+            Example:
+            # After adding all traces
+            fig.update_layout(title_text='E-commerce Data Visualization', height=800, plot_bgcolor='white', paper_bgcolor='white')
+            # Force USA scope on the choropleth subplot (adjust row, col as needed)
+            fig.update_geos(scope="usa", projection_type="albers usa", bgcolor="white", row=2, col=2)
+            
             {dumbbell_charts_section}
             
             {polar_charts_section}
