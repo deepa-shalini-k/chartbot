@@ -12,7 +12,7 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/2_image.png",
-        "prompt": "Create a Manhattan-style plot where purchases are grouped along the x-axis by Category, with each point representing an Order_Value. Alternate colors by Category so each group forms its own block, highlighting large spending spikes.",
+        "prompt": "Create a Manhattan-style plot where purchases are grouped along the x-axis by Category, with each point representing an Order_Value. Alternate colours by Category so each group forms its own block, highlighting large spending spikes.",
         "csv_link": "/assets/gallery/datasets/amazon-purchases-2021-sample-5k.csv",
         "badge": "Manhattan"
     },
@@ -36,7 +36,7 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/6_image.png",
-        "prompt": "Depict the sum of the purchase amount per day of the week using a heatmap. The X-axis should represent the months, labeled with month names, and the Y-axis should represent the days of the week. Use color to depict the purchase amounts, with the X-axis ordered chronologically by both days and months.",
+        "prompt": "Depict the sum of the purchase amount per day of the week using a heatmap. The X-axis should represent the months, labeled with month names, and the Y-axis should represent the days of the week. Use colour to depict the purchase amounts, with the X-axis ordered chronologically by both days and months.",
         "csv_link": "/assets/gallery/datasets/amazon-purchases-2021-sample-5k.csv",
         "badge": "Heatmap"
     },
@@ -54,7 +54,7 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/9_image.png",
-        "prompt": "Create a bubble chart that visualizes rocket launch prices over the years Use Date on the x-axis and Price on the y-axis. Size each bubble by Price to reflect the relative cost of each mission. Color the bubbles by Company. Ensure bubbles are semi-transparent to avoid overlap issues. Add detailed hover tooltips showing Company, Rocket, Mission, Location, MissionStatus, and Price.",
+        "prompt": "Create a bubble chart that visualizes rocket launch prices over the years Use Date on the x-axis and Price on the y-axis. Size each bubble by Price to reflect the relative cost of each mission. colour the bubbles by Company. Ensure bubbles are semi-transparent to avoid overlap issues. Add detailed hover tooltips showing Company, Rocket, Mission, Location, MissionStatus, and Price.",
         "csv_link": "/assets/gallery/datasets/space_missions_data.csv",
         "badge": "Bubble"
     },
