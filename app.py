@@ -7,6 +7,7 @@ from gallery_data import GALLERY_DATA
 
 # Initialize the Dash app
 app = dash.Dash(__name__, suppress_callback_exceptions=True)
+server = app.server
 
 # Define the layout matching design.html
 app.layout = dmc.MantineProvider(
