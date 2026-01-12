@@ -747,4 +747,4 @@ def switch_tabs(visualizer_clicks, gallery_clicks):
     return "tab active", "tab", {"marginTop": "10px"}, {"display": "none"}, {"cursor": "pointer", "border": "none", "fontFamily": "inherit"}
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)
