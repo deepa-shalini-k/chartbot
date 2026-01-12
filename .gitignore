@@ -8,4 +8,13 @@ __pycache__/
 # ignore environment variables
 .env
 
+# ignore old multi-page files (no longer used)
+pages/
+utils/chartbot_dataset_layout.py
+utils/components.py
+
+# ignore design html file
 design.html
+
+# ignore temporary files created
+temp*

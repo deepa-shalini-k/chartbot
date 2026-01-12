@@ -1,0 +1,61 @@
+import plotly.graph_objects as go
+import pandas as pd
+
+# Sample data for dumbbell chart
+countries = ['Country A', 'Country B', 'Country C', 'Country D', 'Country E']
+year_1952 = [65, 68, 70, 72, 75]
+year_2002 = [72, 76, 78, 80, 82]
+
+# Prepare line coordinates for connecting dots
+line_x = []
+line_y = []
+for i, country in enumerate(countries):
+    line_x.extend([year_1952[i], year_2002[i], None])
+    line_y.extend([country, country, None])
+
+# Create dumbbell chart
+fig = go.Figure(
+    data=[
+        # Add connecting lines
+        go.Scatter(
+            x=line_x,
+            y=line_y,
+            mode='markers+lines',
+            showlegend=False,
+            marker=dict(
+                symbol="arrow",
+                color="black",
+                size=16,
+                angleref="previous",
+                standoff=8
+            )
+        ),
+        # Add first year markers
+        go.Scatter(
+            x=year_1952,
+            y=countries,
+            mode='markers',
+            name='1952',
+            marker=dict(color='green', size=10)
+        ),
+        # Add second year markers
+        go.Scatter(
+            x=year_2002,
+            y=countries,
+            mode='markers',
+            name='2002',
+            marker=dict(color='blue', size=10)
+        ),
+    ]
+)
+
+# Update layout
+fig.update_layout(
+    title='Comparison Between Two Years',
+    height=800,
+    plot_bgcolor='white',
+    legend_itemclick=False
+)
+
+# Show the figure
+fig.show()
