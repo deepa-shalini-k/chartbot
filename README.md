@@ -1,3 +1,11 @@
+---
+title: ChaRtBot
+emoji: 📊
+sdk: docker
+app_file: app.py
+pinned: true
+---
+
 # ChaRtBot 📊
 
 **AI-assisted data visualization through natural language prompts**
