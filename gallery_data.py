@@ -6,7 +6,7 @@ Add new gallery items by appending to the GALLERY_DATA list
 GALLERY_DATA = [
     {
         "image": "/assets/gallery/1_image.png",
-        "prompt": "Create an Animated Choropleth map of the USA displaying state-wise percentage of votes for DEMOCRAT in all the years.",
+        "prompt": "Create an Animated Choropleth map of the USA displaying state-wise percentage of votes (in a blue color scale) for DEMOCRAT over the years.",
         "csv_link": "/assets/gallery/datasets/1976-2020_president.csv",
         "badge": "Animated choropleth"
     },
