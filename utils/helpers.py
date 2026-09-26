@@ -15,8 +15,6 @@ import dash_ag_grid as dag
 # Add logging import
 import logging
 
-from utils import prompt
-
 # Configure logging
 logging.basicConfig(level=logging.ERROR)
 logger = logging.getLogger(__name__)
@@ -48,84 +46,29 @@ def get_fig_from_code(code, file_name):
 
     return local_variables["fig"]
 
-def display_response(response, file_name):
-    try:
-        code_block_match = re.search(r"```(?:[Pp]ython)?(.*?)```", response, re.DOTALL)
+def extract_code(response):
+    """Pull the Python code block out of an LLM response, without fig.show() calls.
 
-        if code_block_match:
-            code_block = code_block_match.group(1).strip()
-            
-            # Check if code ends with fig.show() and add it if missing
-            if not re.search(r'fig\.show\(\)\s*$', code_block, re.MULTILINE):
-                code_block = code_block + "\nfig.show()"
-            
-            cleaned_code = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', code_block)
+    Returns None when the response contains no code block.
+    """
+    code_block_match = re.search(r"```(?:[Pp]ython)?(.*?)```", response, re.DOTALL)
+    if not code_block_match:
+        return None
+    code_block = code_block_match.group(1).strip()
+    return re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', code_block).strip()
 
-            try:
-                fig = get_fig_from_code(cleaned_code, file_name)
+def render_figure(code, file_name):
+    """Execute generated code and return (dcc.Graph, base64-encoded standalone HTML).
 
-                buffer = io.StringIO()
-                fig.write_html(buffer)
-                html_bytes = buffer.getvalue().encode()
-                encoded = b64encode(html_bytes).decode()
+    Raises whatever the generated code raises, so the caller can ask for a correction.
+    """
+    fig = get_fig_from_code(code, file_name)
 
-                return dcc.Graph(figure=fig), None, {"display": "block"}, encoded, False
+    buffer = io.StringIO()
+    fig.write_html(buffer)
+    encoded = b64encode(buffer.getvalue().encode()).decode()
 
-            except Exception as e:
-                # Log the original error
-                logger.error(f"Code execution error for file '{file_name}': {str(e)}", exc_info=True)
-                
-                # Try to get corrected code from LLM
-                try:
-                    result_output = prompt.get_python_exception_response(cleaned_code, str(e))
-                    # Parse the corrected code
-                    corrected_code_match = re.search(r"```(?:[Pp]ython)?(.*?)```", result_output, re.DOTALL)
-                    if corrected_code_match:
-                        corrected_code = corrected_code_match.group(1).strip()
-                        corrected_code_clean = re.sub(r'(?m)^\s*fig\.show\(\)\s*$', '', corrected_code)
-                        
-                        # Try to execute corrected code
-                        fig = get_fig_from_code(corrected_code_clean, file_name)
-                        
-                        buffer = io.StringIO()
-                        fig.write_html(buffer)
-                        html_bytes = buffer.getvalue().encode()
-                        encoded = b64encode(html_bytes).decode()
-                        
-                        return dcc.Graph(figure=fig), None, {"display": "block"}, encoded, False
-                    else:
-                        raise ValueError("No code block found in corrected response")
-                        
-                except Exception as api_error:
-                    # Log the retry error
-                    logger.error(f"Retry failed for file '{file_name}': {str(api_error)}", exc_info=True)
-                    
-                    # Show user-friendly error message
-                    return html.Div([
-                        html.Br(),
-                        dmc.Alert(
-                            "We couldn't process your request. Please try modifying your prompt or check your data format.",
-                            title="Unable to Generate Chart",
-                            color="red"
-                        )
-                    ]), None, {"display": "none"}, None, False
-        
-        else:
-            return "", None, {"display": "none"}, None, False
-            
-    except Exception as e:
-        # Log API errors
-        logger.error(f"API error: {str(e)}", exc_info=True)
-        
-        # Handle API errors gracefully with user-friendly message
-        return html.Div([
-            html.Br(),
-            dmc.Alert(
-                "We couldn't process your request. Please wait a moment and try again.",
-                title="Service Error",
-                color="red"
-            )
-        ]), None, {"display": "none"}, None, False
+    return dcc.Graph(figure=fig), encoded
 
 # Function to parse the contents of the uploaded file
 def parse_contents(contents, filename):

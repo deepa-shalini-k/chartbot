@@ -82,7 +82,7 @@ def _raise_friendly_api_error(e: Exception, error_msg: str) -> None:
     if isinstance(e, anthropic.RateLimitError):
         raise Exception("Rate limit exceeded. Please wait a moment and try again.")
     elif isinstance(e, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
-        raise Exception("We're having trouble generating your visualization.")
+        raise Exception("We're having trouble generating your visualisation.")
     elif isinstance(e, anthropic.APITimeoutError):
         raise Exception("Request timed out. Please try again.")
     else:

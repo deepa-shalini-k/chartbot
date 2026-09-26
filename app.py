@@ -3,6 +3,8 @@ from dash import html, dcc, callback, Output, Input, State
 import dash_mantine_components as dmc
 import pandas as pd
 import os
+import json
+import logging
 import tempfile
 from utils import prompt, helpers
 from gallery_data import GALLERY_DATA
@@ -10,6 +12,11 @@ from gallery_data import GALLERY_DATA
 # Initialize the Dash app
 app = dash.Dash(__name__, suppress_callback_exceptions=True)
 server = app.server
+
+logger = logging.getLogger(__name__)
+
+SPINNER_HIDDEN = {"display": "none"}
+SPINNER_SHOWN = {"display": "inline-block", "flex": "0 0 auto"}
 
 # Define the layout matching design.html
 app.layout = dmc.MantineProvider(
@@ -32,7 +39,7 @@ app.layout = dmc.MantineProvider(
                                             [
                                                 html.H1("ChaRtBot"),
                                                 html.Div(
-                                                    "AI-assisted data visualization through natural language prompts",
+                                                    "Upload your data, describe the chart, and voila!",
                                                     className="sub"
                                                 )
                                             ]
@@ -162,7 +169,7 @@ app.layout = dmc.MantineProvider(
                                                 ], style={"marginBottom": "16px"}),
                                                 html.Li([
                                                     html.Strong("Describe your analytical goal:"),
-                                                    " Write a natural language prompt that clearly states what you want to analyze and visualize. Reference specific column names and describe how they should be used (e.g., grouping, aggregation, filtering)."
+                                                    " Write a natural language prompt that clearly states what you want to analyse and visualise. Reference specific column names and describe how they should be used (e.g., grouping, aggregation, filtering)."
                                                 ], style={"marginBottom": "16px"}),
                                                 html.Li([
                                                     html.Strong("Refine your prompt if needed:"),
@@ -170,11 +177,11 @@ app.layout = dmc.MantineProvider(
                                                 ], style={"marginBottom": "16px"}),
                                                 html.Li([
                                                     html.Strong("Review the generated code and chart:"),
-                                                    " Once the visualization is generated, review the underlying code to ensure it accurately reflects your analytical intent before using or sharing the results."
+                                                    " Once the visualisation is generated, review the underlying code to ensure it accurately reflects your analytical intent before using or sharing the results."
                                                 ], style={"marginBottom": "16px"}),
                                                 html.Li([
                                                     html.Strong("Share or export your results:"),
-                                                    " Download the visualization as an interactive HTML file to preserve interactivity, or export it as a static image for reports, presentations, or documentation."
+                                                    " Download the visualisation as an interactive HTML file to preserve interactivity, or export it as a static image for reports, presentations, or documentation."
                                                 ], style={"marginBottom": "0px"}),
                                             ], style={
                                                 "fontSize": "13px",
@@ -192,7 +199,7 @@ app.layout = dmc.MantineProvider(
                                                 }),
                                                 html.Ul([
                                                     html.Li("Mention specific column names from your dataset"),
-                                                    html.Li("Specify colors, themes, or styling preferences"),
+                                                    html.Li("Specify colours, themes, or styling preferences"),
                                                     html.Li("Include aggregations or transformations you need"),
                                                     html.Li("Be clear about labels, titles, and legends")
                                                 ], style={
@@ -219,7 +226,11 @@ app.layout = dmc.MantineProvider(
                                                         dcc.Upload(
                                                             id="upload-data",
                                                             children=html.Button(
-                                                                "Choose file",
+                                                                [
+                                                                    dmc.Loader(id="upload-spinner", type="oval", size=14, color="#1D4ED8", style=SPINNER_HIDDEN),
+                                                                    html.Span("Choose file", id="upload-label")
+                                                                ],
+                                                                id="upload-button",
                                                                 className="pickBtn",
                                                                 type="button",
                                                                 style={
@@ -230,7 +241,8 @@ app.layout = dmc.MantineProvider(
                                                                 }
                                                             ),
                                                             accept=".csv",
-                                                            multiple=False
+                                                            multiple=False,
+                                                            style_disabled={"cursor": "progress"}
                                                         )
                                                     ]
                                                 ),
@@ -238,23 +250,23 @@ app.layout = dmc.MantineProvider(
                                             ],
                                             style={"display": "flex", "alignItems": "center", "gap": "12px"}
                                         ),
-                                        dcc.Loading(
-                                            id="loading",
-                                            type="default",
-                                            children=html.Button(
-                                                "Visualize",
-                                                id="submit-button",
-                                                className="submitBtn",
-                                                type="button",
-                                                n_clicks=0,
-                                                disabled=True,
-                                                style={
-                                                    "height": "40px",
-                                                    "padding": "0 20px",
-                                                    "minWidth": "120px",
-                                                    "fontFamily": "inherit"
-                                                }
-                                            )
+                                        html.Button(
+                                            [
+                                                dmc.Loader(id="viz-spinner", type="oval", size=14, color="#FFFFFF", style=SPINNER_HIDDEN),
+                                                html.Span("Visualise", id="viz-label")
+                                            ],
+                                            id="submit-button",
+                                            className="submitBtn",
+                                            type="button",
+                                            n_clicks=0,
+                                            disabled=True,
+                                            style={
+                                                "height": "40px",
+                                                "padding": "0 20px",
+                                                "minWidth": "120px",
+                                                "fontFamily": "inherit"
+                                            },
+                                            **{"aria-live": "polite"}
                                         )
                                     ],
                                     className="row"
@@ -286,8 +298,8 @@ app.layout = dmc.MantineProvider(
                                                     "letterSpacing": "0.02em"
                                                 }),
                                                 html.Ul([
-                                                    html.Li("AI-generated outputs may contain errors. Users should review their data, prompts, and generated code to verify that visualizations accurately reflect their intended analysis. Human oversight is required before use in decision-making."),
-                                                    html.Li("ChaRtBot does not store, log, or retain user-provided datasets, prompts, generated code, or visualization outputs. All processing is performed transiently during the active session.")
+                                                    html.Li("AI-generated outputs may contain errors. Users should review their data, prompts, and generated code to verify that visualisations accurately reflect their intended analysis. Human oversight is required before use in decision-making."),
+                                                    html.Li("ChaRtBot does not store, log, or retain user-provided datasets, prompts, generated code, or visualisation outputs. All processing is performed transiently during the active session.")
                                                 ], style={
                                                     "fontSize": "11px",
                                                     "color": "#69707D",
@@ -308,7 +320,7 @@ app.layout = dmc.MantineProvider(
                                                     "letterSpacing": "0.02em"
                                                 }),
                                                 html.P([
-                                                    "ChaRtBot is a personal project created by Deepa Shalini K to explore AI-assisted data visualization and user-centered analytical workflows."
+                                                    "ChaRtBot is a personal project created by Deepa Shalini K to explore AI-assisted data visualisation and user-centred analytical workflows."
                                                 ], style={
                                                     "fontSize": "11px",
                                                     "color": "#69707D",
@@ -353,7 +365,13 @@ app.layout = dmc.MantineProvider(
                                 # Hidden stores for data
                                 dcc.Store(id="stored-data"),
                                 dcc.Store(id="stored-file-name"),
-                                dcc.Store(id="html-buffer")
+                                dcc.Store(id="html-buffer"),
+                                # Hand-offs between the stages of the Visualise pipeline
+                                dcc.Store(id="viz-start"),
+                                dcc.Store(id="viz-request"),
+                                dcc.Store(id="viz-code"),
+                                dcc.Store(id="viz-fix"),
+                                dcc.Store(id="viz-fixed-code")
                             ],
                             id="visualizer-page",
                             style={"marginTop": "10px"}
@@ -482,7 +500,13 @@ def toggle_drawer(n_clicks, opened):
     Output("file-name-display", "children"),
     Output("dataset-explorer", "children"),  # Add this output
     Input("upload-data", "contents"),
-    State("upload-data", "filename")
+    State("upload-data", "filename"),
+    running=[
+        (Output("upload-label", "children"), "Uploading", "Choose file"),
+        (Output("upload-spinner", "style"), SPINNER_SHOWN, SPINNER_HIDDEN),
+        (Output("upload-data", "disabled"), True, False),
+    ],
+    prevent_initial_call=True
 )
 def upload_file(contents, filename):
     """Handle CSV file upload and store the data."""
@@ -544,151 +568,242 @@ def upload_file(contents, filename):
     Input("prompt-textarea", "value"),
     Input("stored-data", "data"),
     Input("stored-file-name", "data"),
+    State("submit-button", "className"),
     prevent_initial_call=True
 )
-def toggle_submit_button(user_prompt, stored_data, filename):
+def toggle_submit_button(user_prompt, stored_data, filename, button_class):
     """Enable submit button only when both prompt and file are provided."""
+    # Keep the button locked while a visualisation is being generated
+    if "busy" in (button_class or ""):
+        return dash.no_update
     # Disable button if prompt is empty or file is not uploaded
     if not user_prompt or not user_prompt.strip() or not stored_data or not filename:
         return True
     return False
 
-# Callback for submit button with validation
-@callback(
-    Output("chartbot-output", "children"),
-    Output("python-content-output", "children"),
-    Output("download-html", "style"),
-    Output("html-buffer", "data"),
-    Output("submit-button", "disabled"),
+# The Visualise pipeline runs as a chain of callbacks so the button can say what is happening:
+# click -> read data -> generate code -> render -> (on failure) correct code -> render corrected code.
+# Each stage either hands off to the next one, putting that stage's label on the button,
+# or ends the run and restores the button.
+
+def _final_outputs():
+    """Outputs any stage may write when it ends the run, plus the button's status label."""
+    return [
+        Output("chartbot-output", "children", allow_duplicate=True),
+        Output("python-content-output", "children", allow_duplicate=True),
+        Output("download-html", "style", allow_duplicate=True),
+        Output("html-buffer", "data", allow_duplicate=True),
+        Output("submit-button", "disabled", allow_duplicate=True),
+        Output("submit-button", "className", allow_duplicate=True),
+        Output("viz-label", "children", allow_duplicate=True),
+        Output("viz-spinner", "style", allow_duplicate=True),
+    ]
+
+def _progress(next_stage_data, label):
+    """Hand off to the next stage and show its label next to the spinner."""
+    return (next_stage_data,) + (dash.no_update,) * 6 + (label, dash.no_update)
+
+def _finish(chart, code_output=None, html_buffer=None, keep_disabled=False):
+    """End the run: show the results and turn the button back into "Visualise"."""
+    download_style = {"display": "block", "textAlign": "right", "marginTop": "20px"} if html_buffer else {"display": "none"}
+    return (chart, code_output, download_style, html_buffer, keep_disabled, "submitBtn", "Visualise", SPINNER_HIDDEN)
+
+def _error(title, message):
+    return _finish(html.Div([html.Br(), dmc.Alert(message, title=title, color="red")]))
+
+def _render_failed():
+    return _error(
+        "Unable to Generate Chart",
+        "We couldn't process your request. Please try modifying your prompt or check your data format."
+    )
+
+def _code_accordion(python_code):
+    """Accordion showing the code that produced the chart."""
+    return html.Div([
+        dmc.Accordion(
+            children=[
+                dmc.AccordionItem(
+                    [
+                        dmc.AccordionControl(
+                            html.Div([
+                                html.Span("Code Generated", style={"fontWeight": "600", "fontSize": "15px"})
+                            ])
+                        ),
+                        dmc.AccordionPanel(
+                            html.Div([
+                                html.Div([
+                                    dcc.Clipboard(
+                                        target_id="code-display",
+                                        title="Copy code",
+                                        style={
+                                            "position": "absolute",
+                                            "top": "12px",
+                                            "right": "12px",
+                                            "fontSize": "18px",
+                                            "cursor": "pointer",
+                                            "padding": "8px",
+                                            "border": "1px solid #d0d5dd",
+                                            "borderRadius": "6px",
+                                            "display": "inline-flex",
+                                            "alignItems": "center",
+                                            "justifyContent": "center",
+                                            "color": "#475467",
+                                            "transition": "all 0.2s",
+                                            "zIndex": "10",
+                                            "width": "32px",
+                                            "height": "32px"
+                                        }
+                                    )
+                                ], style={"position": "relative"}),
+                                html.Pre(
+                                    html.Code(
+                                        python_code,
+                                        id="code-display",
+                                        style={
+                                            "fontSize": "13px",
+                                            "lineHeight": "1.6",
+                                            "fontFamily": "'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace",
+                                            "backgroundColor": "#f6f8fa",
+                                            "padding": "16px",
+                                            "paddingTop": "48px",
+                                            "borderRadius": "6px",
+                                            "display": "block",
+                                            "overflowX": "auto",
+                                            "color": "#24292f"
+                                        }
+                                    ),
+                                    style={"margin": "0", "position": "relative"}
+                                )
+                            ], style={"position": "relative"})
+                        )
+
+                    ],
+                    value="code"
+                )
+            ],
+            chevronPosition="right",
+            variant="filled",
+            style={
+                "border": "2px solid #E4E7EC",
+                "borderRadius": "8px",
+                "boxShadow": "0 1px 3px rgba(0, 0, 0, 0.1)"
+            }
+        )
+    ])
+
+# Clicking Visualise flips the button into its busy state instantly, then kicks off the server stages
+app.clientside_callback(
+    """
+    function(n_clicks) {
+        return [n_clicks, null, null, {display: "none"}, null, true, "submitBtn busy", "Reading", %s];
+    }
+    """ % json.dumps(SPINNER_SHOWN),
+    Output("viz-start", "data"),
+    *_final_outputs(),
     Input("submit-button", "n_clicks"),
+    prevent_initial_call=True
+)
+
+@callback(
+    Output("viz-request", "data"),
+    *_final_outputs(),
+    Input("viz-start", "data"),
     State("prompt-textarea", "value"),
     State("stored-data", "data"),
     State("stored-file-name", "data"),
     prevent_initial_call=True
 )
-def create_graph(n_clicks, user_prompt, stored_data, filename):
-    """Create visualization based on user prompt and uploaded CSV data."""
-    if n_clicks == 0:
-        return None, None, {"display": "none"}, None, False
-    
-    try:
-        # Validate inputs
-        if not user_prompt or not user_prompt.strip():
-            return html.Div([
-                html.Br(),
-                dmc.Alert("Please enter a prompt for visualization.", title="Missing Prompt", color="red")
-            ]), None, {"display": "none"}, None, False
-        
-        if not stored_data or not filename:
-            return html.Div([
-                html.Br(),
-                dmc.Alert("Please upload a CSV file before submitting.", title="Missing File", color="red")
-            ]), None, {"display": "none"}, None, False
-        
-        # Convert stored data back to DataFrame
-        df = pd.DataFrame(stored_data)
-        
-        # Save the dataframe temporarily for processing
-        temp_dir = tempfile.gettempdir()
-        temp_file_path = os.path.join(temp_dir, "temp_uploaded_data.csv")
-        df.to_csv(temp_file_path, index=False)
-        
-        # Get first 5 rows as CSV string
-        df_5_rows = df.head(5)
-        data_top5_csv_string = df_5_rows.to_csv(index=False)
-        
-        # Get response from LLM
-        result_output = prompt.get_response(user_prompt, data_top5_csv_string, temp_file_path)
-        
-        # Display the response - returns 5 values
-        graph, code, download_style, html_buffer, _ = helpers.display_response(result_output, temp_file_path)
-        
-        # Extract the Python code from result_output for the accordion
-        import re
-        code_block_match = re.search(r"```(?:[Pp]ython)?(.*?)```", result_output, re.DOTALL)
-        python_code = code_block_match.group(1).strip() if code_block_match else "No code found"
-        
-        # Create accordion with the generated code
-        code_accordion = html.Div([
-            dmc.Accordion(
-                children=[
-                    dmc.AccordionItem(
-                        [
-                            dmc.AccordionControl(
-                                html.Div([
-                                    html.Span("Code Generated", style={"fontWeight": "600", "fontSize": "15px"})
-                                ])
-                            ),
-                            dmc.AccordionPanel(
-                                html.Div([
-                                    html.Div([
-                                        dcc.Clipboard(
-                                            target_id="code-display",
-                                            title="Copy code",
-                                            style={
-                                                "position": "absolute",
-                                                "top": "12px",
-                                                "right": "12px",
-                                                "fontSize": "18px",
-                                                "cursor": "pointer",
-                                                "padding": "8px",
-                                                "border": "1px solid #d0d5dd",
-                                                "borderRadius": "6px",
-                                                "display": "inline-flex",
-                                                "alignItems": "center",
-                                                "justifyContent": "center",
-                                                "color": "#475467",
-                                                "transition": "all 0.2s",
-                                                "zIndex": "10",
-                                                "width": "32px",
-                                                "height": "32px"
-                                            }
-                                        )
-                                    ], style={"position": "relative"}),
-                                    html.Pre(
-                                        html.Code(
-                                            python_code,
-                                            id="code-display",
-                                            style={
-                                                "fontSize": "13px",
-                                                "lineHeight": "1.6",
-                                                "fontFamily": "'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace",
-                                                "backgroundColor": "#f6f8fa",
-                                                "padding": "16px",
-                                                "paddingTop": "48px",
-                                                "borderRadius": "6px",
-                                                "display": "block",
-                                                "overflowX": "auto",
-                                                "color": "#24292f"
-                                            }
-                                        ),
-                                        style={"margin": "0", "position": "relative"}
-                                    )
-                                ], style={"position": "relative"})
-                            )
+def read_data(_, user_prompt, stored_data, filename):
+    """Stage 1: validate inputs and save the uploaded data where the generated code will read it."""
+    if not user_prompt or not user_prompt.strip():
+        return (dash.no_update, *_error("Missing Prompt", "Please enter a prompt for visualisation."))
 
-                        ],
-                        value="code"
-                    )
-                ],
-                chevronPosition="right",
-                variant="filled",
-                style={
-                    "border": "2px solid #E4E7EC",
-                    "borderRadius": "8px",
-                    "boxShadow": "0 1px 3px rgba(0, 0, 0, 0.1)"
-                }
-            )
-        ])
-        
-        return graph, code_accordion, {"display": "block", "textAlign": "right", "marginTop": "20px"}, html_buffer, True
-    
+    if not stored_data or not filename:
+        return (dash.no_update, *_error("Missing File", "Please upload a CSV file before submitting."))
+
+    try:
+        df = pd.DataFrame(stored_data)
+        temp_file_path = os.path.join(tempfile.gettempdir(), "temp_uploaded_data.csv")
+        df.to_csv(temp_file_path, index=False)
     except Exception as e:
-        error_message = str(e)
-        return html.Div([
-            html.Br(),
-            dmc.Alert(error_message, title="Error", color="red")
-        ]), None, {"display": "none"}, None, False
+        return (dash.no_update, *_error("Error", str(e)))
+
+    request = {
+        "prompt": user_prompt,
+        "data_top5": df.head(5).to_csv(index=False),
+        "file_path": temp_file_path
+    }
+    return _progress(request, "Building")
+
+@callback(
+    Output("viz-code", "data"),
+    *_final_outputs(),
+    Input("viz-request", "data"),
+    prevent_initial_call=True
+)
+def generate_code(request):
+    """Stage 2: ask the LLM for Plotly code."""
+    try:
+        result_output = prompt.get_response(request["prompt"], request["data_top5"], request["file_path"])
+    except Exception as e:
+        return (dash.no_update, *_error("Error", str(e)))
+
+    code = helpers.extract_code(result_output)
+    if not code:
+        return (dash.no_update, *_error("Unable to Generate Chart", "No code was generated. Please try rephrasing your prompt."))
+
+    return _progress({"code": code, "file_path": request["file_path"]}, "Plotting")
+
+@callback(
+    Output("viz-fix", "data"),
+    *_final_outputs(),
+    Input("viz-code", "data"),
+    prevent_initial_call=True
+)
+def render_code(job):
+    """Stage 3: run the generated code; if it fails, send it for correction."""
+    try:
+        graph, html_buffer = helpers.render_figure(job["code"], job["file_path"])
+    except Exception as e:
+        logger.error(f"Code execution error for file '{job['file_path']}': {str(e)}", exc_info=True)
+        return _progress({**job, "error": str(e)}, "Refining")
+
+    return (dash.no_update, *_finish(graph, _code_accordion(job["code"]), html_buffer, keep_disabled=True))
+
+@callback(
+    Output("viz-fixed-code", "data"),
+    *_final_outputs(),
+    Input("viz-fix", "data"),
+    prevent_initial_call=True
+)
+def correct_code(job):
+    """Stage 4: ask the LLM to fix code that raised an error."""
+    try:
+        result_output = prompt.get_python_exception_response(job["code"], job["error"])
+    except Exception as e:
+        logger.error(f"Code correction failed for file '{job['file_path']}': {str(e)}", exc_info=True)
+        return (dash.no_update, *_render_failed())
+
+    corrected_code = helpers.extract_code(result_output)
+    if not corrected_code:
+        return (dash.no_update, *_render_failed())
+
+    return _progress({"code": corrected_code, "file_path": job["file_path"]}, "Plotting")
+
+@callback(
+    *_final_outputs(),
+    Input("viz-fixed-code", "data"),
+    prevent_initial_call=True
+)
+def render_corrected_code(job):
+    """Stage 5: run the corrected code. There is no second correction attempt."""
+    try:
+        graph, html_buffer = helpers.render_figure(job["code"], job["file_path"])
+    except Exception as e:
+        logger.error(f"Retry failed for file '{job['file_path']}': {str(e)}", exc_info=True)
+        return _render_failed()
+
+    return _finish(graph, _code_accordion(job["code"]), html_buffer, keep_disabled=True)
 
 # Callback for download HTML
 @callback(

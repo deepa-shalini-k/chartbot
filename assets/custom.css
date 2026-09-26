@@ -201,6 +201,7 @@ h1 {
   gap: 8px;
   transition: transform .12s ease, filter .12s ease;
   user-select: none;
+  white-space: nowrap;
 }
 
 .pickBtn:hover {
@@ -222,6 +223,20 @@ h1 {
   box-shadow: 0 14px 30px rgba(37, 99, 235, .22);
   transition: transform .12s ease, filter .12s ease;
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Visualize button while a chart is being generated: stays blue, shows spinner + status */
+.submitBtn.busy,
+.submitBtn.busy:disabled {
+  background: linear-gradient(135deg, var(--cobalt), #1D4ED8);
+  box-shadow: 0 14px 30px rgba(37, 99, 235, .22);
+  opacity: 1;
+  cursor: progress;
 }
 
 .submitBtn:hover {

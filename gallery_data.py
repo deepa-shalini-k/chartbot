@@ -6,7 +6,7 @@ Add new gallery items by appending to the GALLERY_DATA list
 GALLERY_DATA = [
     {
         "image": "/assets/gallery/1_image.png",
-        "prompt": "Create an Animated Choropleth map of the USA displaying state-wise percentage of votes (in a blue color scale) for DEMOCRAT over the years.",
+        "prompt": "Create an Animated Choropleth map of the USA displaying state-wise percentage of votes (in a blue colour scale) for DEMOCRAT over the years.",
         "csv_link": "/assets/gallery/datasets/1976-2020_president.csv",
         "badge": "Animated choropleth"
     },
@@ -24,7 +24,7 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/4_image.png",
-        "prompt": "Create a Sankey diagram where the flow goes from Team → Match Result where: - Source nodes are team_name - Target nodes are result Aggregate the number of matches for each team–opponent–result flow. For readability, limit the visualization to teams with the highest total match counts.",
+        "prompt": "Create a Sankey diagram where the flow goes from Team → Match Result where: - Source nodes are team_name - Target nodes are result Aggregate the number of matches for each team–opponent–result flow. For readability, limit the visualisation to teams with the highest total match counts.",
         "csv_link": "/assets/gallery/datasets/ewf_appearances.csv",
         "badge": "Flow"
     },
@@ -36,13 +36,13 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/6_image.png",
-        "prompt": "Depict the sum of the purchase amount per day of the week using a heatmap. The X-axis should represent the months, labeled with month names, and the Y-axis should represent the days of the week. Use colour to depict the purchase amounts, with the X-axis ordered chronologically by both days and months.",
+        "prompt": "Depict the sum of the purchase amount per day of the week using a heatmap. The X-axis should represent the months, labelled with month names, and the Y-axis should represent the days of the week. Use colour to depict the purchase amounts, with the X-axis ordered chronologically by both days and months.",
         "csv_link": "/assets/gallery/datasets/amazon-purchases-2021-sample-5k.csv",
         "badge": "Heatmap"
     },
     {
         "image": "/assets/gallery/7_image.png",
-        "prompt": "Create a total of four visualizations, (2 rows, 2 columns) which display: 1. Top 5 Categories by Quantity 2. Top 5 Categories by Price 3. Average Purchase Price per State (USA choropleth map) 4. State-wise Quantity Distribution (USA choropleth map)",
+        "prompt": "Create a total of four visualisations, (2 rows, 2 columns) which display: 1. Top 5 Categories by Quantity 2. Top 5 Categories by Price 3. Average Purchase Price per State (USA choropleth map) 4. State-wise Quantity Distribution (USA choropleth map)",
         "csv_link": "/assets/gallery/datasets/amazon-purchases-2021-sample-5k.csv",
         "badge": "Subplots"
     },
@@ -54,7 +54,7 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/9_image.png",
-        "prompt": "Create a bubble chart that visualizes rocket launch prices over the years Use Date on the x-axis and Price on the y-axis. Size each bubble by Price to reflect the relative cost of each mission. colour the bubbles by Company. Ensure bubbles are semi-transparent to avoid overlap issues. Add detailed hover tooltips showing Company, Rocket, Mission, Location, MissionStatus, and Price.",
+        "prompt": "Create a bubble chart that visualises rocket launch prices over the years Use Date on the x-axis and Price on the y-axis. Size each bubble by Price to reflect the relative cost of each mission. colour the bubbles by Company. Ensure bubbles are semi-transparent to avoid overlap issues. Add detailed hover tooltips showing Company, Rocket, Mission, Location, MissionStatus, and Price.",
         "csv_link": "/assets/gallery/datasets/space_missions_data.csv",
         "badge": "Bubble"
     },
