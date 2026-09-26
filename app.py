@@ -562,8 +562,19 @@ def upload_file(contents, filename):
     except Exception as e:
         return None, None, html.Div(f"Error: {str(e)}", style={"color": "red"}), None
 
-# Callback to enable/disable submit button based on inputs
-@callback(
+# Enable the submit button only when both prompt and file are provided.
+# Runs in the browser: as a server callback, every keystroke posted the whole stored dataset to the server.
+app.clientside_callback(
+    """
+    function(userPrompt, storedData, filename, buttonClass) {
+        // Keep the button locked while a visualisation is being generated
+        if ((buttonClass || "").includes("busy")) {
+            return window.dash_clientside.no_update;
+        }
+        const hasData = Array.isArray(storedData) ? storedData.length > 0 : !!storedData;
+        return !(userPrompt && userPrompt.trim() && hasData && filename);
+    }
+    """,
     Output("submit-button", "disabled", allow_duplicate=True),
     Input("prompt-textarea", "value"),
     Input("stored-data", "data"),
@@ -571,15 +582,6 @@ def upload_file(contents, filename):
     State("submit-button", "className"),
     prevent_initial_call=True
 )
-def toggle_submit_button(user_prompt, stored_data, filename, button_class):
-    """Enable submit button only when both prompt and file are provided."""
-    # Keep the button locked while a visualisation is being generated
-    if "busy" in (button_class or ""):
-        return dash.no_update
-    # Disable button if prompt is empty or file is not uploaded
-    if not user_prompt or not user_prompt.strip() or not stored_data or not filename:
-        return True
-    return False
 
 # The Visualise pipeline runs as a chain of callbacks so the button can say what is happening:
 # click -> read data -> generate code -> render -> (on failure) correct code -> render corrected code.
