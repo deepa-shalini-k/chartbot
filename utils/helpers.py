@@ -35,10 +35,11 @@ def read_doc(file_path: str) -> str:
 
 # Function to get the figure from the code
 def get_fig_from_code(code, file_name):
+    # a single namespace, so functions and lambdas in the code can see its top-level imports
     local_variables = {}
 
     try:
-        exec(code, {}, local_variables)
+        exec(code, local_variables)
 
     except Exception as e:
         # Raise the exception to be handled by the caller

@@ -38,6 +38,6 @@ ChaRtBot leverages large language models (LLMs) to generate Python code for crea
 
 - **Frontend**: Dash with Dash Mantine Components
 - **Visualization**: Plotly
-- **AI Model**: Llama 3.3 70B via Groq API (LangChain)
+- **AI Model**: Claude Opus 5 via the Claude API (Anthropic Python SDK)
 - **Data Processing**: Pandas, NumPy
 - **Deployment**: Docker-ready
