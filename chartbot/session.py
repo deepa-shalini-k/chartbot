@@ -47,17 +47,34 @@ def touch(session_id: str, root: str | None = None) -> None:
     os.utime(session_dir(session_id, root), None)
 
 
+def _retry(action, attempts: int = 20):
+    """Windows refuses to replace or open a file another process holds for an instant. Retry briefly."""
+    for attempt in range(attempts):
+        try:
+            return action()
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.01 * (attempt + 1))
+
+
 def save_json(session_id: str, name: str, payload, root: str | None = None) -> None:
     target = path(session_id, name, root)
-    tmp = target + ".tmp"
+    tmp = f"{target}.{uuid.uuid4().hex[:8]}.tmp"
     with open(tmp, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, default=str)
-    os.replace(tmp, target)
+    try:
+        _retry(lambda: os.replace(tmp, target))
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def load_json(session_id: str, name: str, root: str | None = None):
-    with open(path(session_id, name, root), encoding="utf-8") as handle:
-        return json.load(handle)
+    def read():
+        with open(path(session_id, name, root), encoding="utf-8") as handle:
+            return json.load(handle)
+    return _retry(read)
 
 
 def save_text(session_id: str, name: str, text: str, root: str | None = None) -> None:

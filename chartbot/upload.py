@@ -2,6 +2,7 @@
 import csv
 import os
 import re
+from urllib.parse import unquote
 
 import pandas as pd
 from flask import Blueprint, jsonify, request
@@ -196,7 +197,7 @@ def upload_route():
     """Stream the request body to disk (raw body, filename in a header), enforcing the size cap."""
     session.cleanup_expired()
     limit = config.MAX_UPLOAD_MB * 1024 * 1024
-    filename = os.path.basename(request.headers.get("X-Filename", "upload.csv"))
+    filename = os.path.basename(unquote(request.headers.get("X-Filename", "upload.csv")))
     if not filename.lower().endswith(".csv"):
         return jsonify(error="Only CSV files are supported."), 400
     declared = request.content_length

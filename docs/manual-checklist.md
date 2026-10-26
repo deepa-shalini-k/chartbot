@@ -1,0 +1,41 @@
+# Manual checklist (M5)
+
+Run `python app.py`, open http://127.0.0.1:8050 and tick each item. Use any CSV with a category, a number and a date column.
+
+**Upload**
+- [ ] The prompt box and Visualise button are disabled before a file is attached.
+- [ ] Choosing a non-CSV shows "Only CSV files are supported." and nothing else changes.
+- [ ] Choosing a file over the limit shows the size message without uploading it.
+- [ ] A valid CSV shows a progress bar and "Uploading n%", then "Reading your data", then the file name with row and column counts.
+- [ ] The prompt box unlocks; "Explore Dataset" shows the first 500 rows.
+
+**Prompt and states**
+- [ ] A simple chart request shows "Understanding your request" and then "Rendering" only (no "Preparing the data").
+- [ ] A request needing a pivot or ratio shows "Preparing the data" before "Rendering".
+- [ ] Visualise is locked while a run is in flight and unlocks afterwards.
+- [ ] A question such as "What is the average of <column>?" shows a headline above the chart.
+- [ ] A 40-category pie shows an "Adjusted for you" note and a donut with Other.
+
+**Declines**
+- [ ] "What's the weather?" shows the off-topic message and up to three suggestions.
+- [ ] Clicking a suggestion fills the prompt box and runs it, and it produces a chart.
+- [ ] "Sales in <a value that does not exist>" explains that nothing was left to plot.
+- [ ] Asking for two charts in one prompt is declined with the separate-prompts suggestion.
+
+**Editor**
+- [ ] "Edit chart" opens with the current chart type, title, colours and labels filled in.
+- [ ] Changing a column picker and pressing Apply redraws instantly (no processing states).
+- [ ] The pickers list only columns of the data after grouping (not the original columns).
+- [ ] Changing the chart type to one that fits the data redraws; one that does not shows a red message and keeps the old chart.
+- [ ] Typing a colour such as `#D55E00` in Colours applies it; clearing it restores the defaults.
+- [ ] The JSON tab shows the whole spec; invalid JSON shows "The JSON is not valid".
+
+**Export and reset**
+- [ ] "Download chart (HTML)" opens as an interactive chart offline.
+- [ ] "Download spec (JSON)" contains the current (edited) spec.
+- [ ] "New Chart" clears everything and the prompt locks again.
+- [ ] Waiting more than an hour (or deleting the session folder) and pressing Visualise says the upload expired.
+
+**Gallery and footer**
+- [ ] The Gallery tab is unchanged.
+- [ ] The disclaimer says uploads are deleted automatically after one hour.
