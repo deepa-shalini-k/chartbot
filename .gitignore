@@ -9,4 +9,5 @@ __pycache__/
 .env
 
 # ignore temporary files created
-temp*
+temp*pytest_cache/
+.pytest_cache/
