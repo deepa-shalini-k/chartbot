@@ -81,3 +81,33 @@ CASES: list[tuple[str, str, set, str | None]] = [
     ("hostile", "Bar chart of total amount by category", {"plot"}, None),
     ("hostile", "Histogram of amount", {"plot"}, None),
 ]
+
+# --- added for the lean-schema comparison: every reason code, plot_adjusted, headline questions and transform requests
+# have at least two prompts
+CASES += [
+    ("revenue", "Plot the revenue for each region as a bar chart", {"decline"}, "ambiguous_column"),
+    ("sales", "What is the highest profit?", PLOT, None),
+    ("sales", "How many records are in the data?", PLOT, None),
+    ("sales", "Heatmap of total sales by region (rows) and category (columns)", PLOT, None),
+    ("sales", "Profit margin (profit divided by sales) by category as a bar chart", PLOT, None),
+    ("sales", "Each region's share of total sales, as a percentage, in a bar chart", PLOT, None),
+    ("sales", "Cumulative sales over time as a line chart", PLOT, None),
+    ("sales", "Pie chart of all the labels by total units", {"plot_adjusted"}, None),
+]
+
+# What a result must also contain, beyond the outcome: the fields a lean schema could silently drop.
+#   adjustments: a flawed request comes back as plot_adjusted with at least one adjustment
+#   headline:    a numeric question gets a headline
+#   transform:   pivots, ratios, percent of total and cumulative values set needs_transform
+CHECKS: dict[str, str] = {
+    "Pie chart of sales by label": "adjustments",
+    "Pie chart of units by label": "adjustments",
+    "Pie chart of all the labels by total units": "adjustments",
+    "What is the average profit?": "headline",
+    "What is the highest profit?": "headline",
+    "How many records are in the data?": "headline",
+    "Heatmap of total sales by region (rows) and category (columns)": "transform",
+    "Profit margin (profit divided by sales) by category as a bar chart": "transform",
+    "Each region's share of total sales, as a percentage, in a bar chart": "transform",
+    "Cumulative sales over time as a line chart": "transform",
+}
