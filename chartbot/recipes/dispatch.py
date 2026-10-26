@@ -62,6 +62,17 @@ def _warn_on_unaccounted() -> None:
 _warn_on_unaccounted()
 
 
+def _preload_plotly() -> None:
+    """The first px call lazily loads Plotly's figure classes (0.7 s to several seconds); pay for it at startup, not in a request."""
+    try:
+        px.bar(x=["a"], y=[1])
+    except Exception:
+        logger.debug("Plotly preload failed", exc_info=True)
+
+
+_preload_plotly()
+
+
 def _is_numeric(series: pd.Series) -> bool:
     return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
 
