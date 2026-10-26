@@ -18,7 +18,7 @@ def _float(name: str, default: float) -> float:
         return default
 
 
-@dataclass(frozen=True)
+@dataclass
 class Config:
     # Upload and sessions
     MAX_UPLOAD_MB: int = field(default_factory=lambda: _int("MAX_UPLOAD_MB", 100))
