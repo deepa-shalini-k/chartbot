@@ -35,6 +35,7 @@ HASH_CHARS = 16
 
 _request_id: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("chartbot_request_id", default=None)
 _parent_span: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("chartbot_parent_span", default=None)
+_active_span: contextvars.ContextVar = contextvars.ContextVar("chartbot_active_span", default=None)
 _write_lock = threading.Lock()
 _stored_prompts: set[tuple[str, str]] = set()  # (trace dir, hash) already written by this process
 
@@ -133,6 +134,13 @@ def restore(snapshot: tuple[Optional[str], Optional[str]]):
 def frame_meta(df) -> dict:
     """What a span records about a DataFrame it was given: shape and dtypes, no rows."""
     return {"shape": list(df.shape), "dtypes": {str(c): str(t) for c, t in df.dtypes.items()}}
+
+
+def annotate(**values) -> None:
+    """Add to the span currently open in this context (for code that runs inside a @traced function). No-op when off."""
+    span = _active_span.get()
+    if span is not None:
+        span.set(**values)
 
 
 def profile_ref() -> Optional[str]:
@@ -253,7 +261,7 @@ class traced:
         parent = _parent_span.get()
         span = Span(stage=self.stage, request_id=_request_id.get(), span_id=uuid.uuid4().hex[:12], parent=parent,
                     payload=dict(self._initial))
-        token = _parent_span.set(span.span_id)
+        token = (_parent_span.set(span.span_id), _active_span.set(span))
         self._frames.append((span, time.perf_counter(), time.time(), token))
         return span
 
@@ -261,7 +269,8 @@ class traced:
         span, began, started_at, token = self._frames.pop()
         if began is None:
             return False
-        _parent_span.reset(token)
+        _parent_span.reset(token[0])
+        _active_span.reset(token[1])
         if exc is not None:
             span.outcome = "error"
             span.error = f"{exc_type.__name__}: {exc}"

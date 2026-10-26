@@ -13,12 +13,13 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 import pandas as pd
 
 from chartbot.config import config
 from chartbot.errors import TransformError
-from chartbot.tracing import frame_meta, profile_ref, traced
+from chartbot.tracing import annotate, frame_meta, profile_ref, traced
 
 RUNNER = os.path.join(os.path.dirname(__file__), "sandbox_runner.py")
 
@@ -115,9 +116,11 @@ def run_transform(code: str, df: pd.DataFrame, timeout: float | None = None, mem
     max_rows = max_rows or config.TRANSFORM_MAX_ROWS
     with tempfile.TemporaryDirectory(prefix="chartbot_sbx_") as work:
         code_file, in_path, out_path = (os.path.join(work, n) for n in ("transform.py", "in.parquet", "out.parquet"))
+        began = time.perf_counter()
         with open(code_file, "w", encoding="utf-8") as handle:
             handle.write(code)
         df.to_parquet(in_path, index=False)
+        spawned_at, spawn_began = time.time(), time.perf_counter()
         process = subprocess.Popen(
             [sys.executable, "-I", RUNNER, code_file, in_path, out_path, str(max_rows), str(memory_mb)],
             cwd=work, env=_clean_env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -133,6 +136,7 @@ def run_transform(code: str, df: pd.DataFrame, timeout: float | None = None, mem
             if job is not None:
                 import ctypes
                 ctypes.WinDLL("kernel32").CloseHandle(job)
+        waited = time.perf_counter()
         report = None
         for line in reversed((stdout or "").strip().splitlines()):
             try:
@@ -140,8 +144,25 @@ def run_transform(code: str, df: pd.DataFrame, timeout: float | None = None, mem
                 break
             except ValueError:
                 continue
+        _record_timings(report, began, spawn_began, spawned_at, waited)
         if report is None:
             raise TransformError("The transform stopped unexpectedly (it may have used too much memory).")
         if not report.get("ok"):
             raise TransformError(report.get("error", "The transform failed."))
-        return pd.read_parquet(out_path)
+        loaded = time.perf_counter()
+        result = pd.read_parquet(out_path)
+        annotate(read_result_ms=round((time.perf_counter() - loaded) * 1000, 2))
+        return result
+
+
+def _record_timings(report, began: float, spawn_began: float, spawned_at: float, waited: float) -> None:
+    """Where the time went, in ms: write_input (parent), process_start (spawn until the runner's first line), then the
+    runner's own imports, load_input, run and serialise, and the parent's read of the result (`read_result_ms`)."""
+    child = (report or {}).get("timings") or {}
+    entered = child.get("entered_at")
+    annotate(timings_ms={
+        "write_input": round((spawn_began - began) * 1000, 2),
+        "process_start": round((entered - spawned_at) * 1000, 2) if entered else None,
+        **{k: v for k, v in child.items() if k != "entered_at"},
+        "child_wall": round((waited - spawn_began) * 1000, 2),
+    })

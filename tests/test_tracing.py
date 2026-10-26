@@ -549,3 +549,15 @@ def test_viewer_says_so_when_a_reference_cannot_be_resolved(trace_dir, capsys):
     trace_view.main(["rrrr8888", "--dir", str(trace_dir), "--full"])
     out = capsys.readouterr().out
     assert "not found" in out and "no profile span" in out
+
+
+def test_sandbox_span_records_where_the_time_went(trace_dir):
+    from chartbot import sandbox
+    sandbox.run_transform(GOOD_TRANSFORM, sample_df())
+    with pytest.raises(TransformError):
+        sandbox.run_transform("def transform(df):\n    return df['nope']", sample_df())
+    ok, failed = [s["payload"] for s in read_spans(trace_dir) if s["stage"] == "sandbox"]
+    phases = {"write_input", "process_start", "imports", "load_input", "run", "serialise", "child_wall"}
+    assert phases <= set(ok["timings_ms"]) and "read_result_ms" in ok
+    assert all(ok["timings_ms"][k] >= 0 for k in phases)
+    assert {"process_start", "imports", "load_input", "child_wall"} <= set(failed["timings_ms"])  # a failed run still reports
