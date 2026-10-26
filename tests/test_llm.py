@@ -5,7 +5,7 @@ import pytest
 from chartbot import llm, messages, prompts, suggestions
 from chartbot.errors import ChartbotError
 from chartbot.profiler import profile_dataframe
-from chartbot.schema import ChartSpec, ModelResponse, Suggestion, WireResponse
+from chartbot.schema import ChartSpec, ModelResponse, ResponseViolation, Suggestion, WireResponse, prep_from_wire
 from tests.helpers import to_wire
 from tests.fixtures import sample_df
 
@@ -14,15 +14,19 @@ class FakeClient:
     """Stands in for anthropic.Anthropic. Records the request and returns a canned parsed response."""
 
     def __init__(self, parsed=None, stop_reason="end_turn", error=None):
+        """`parsed` may be a list: one reply per call, the last one repeating."""
         self.calls = []
-        self.parsed, self.stop_reason, self.error = (to_wire(parsed) if isinstance(parsed, ModelResponse) else parsed), stop_reason, error
+        wire = lambda p: to_wire(p) if isinstance(p, ModelResponse) else p
+        self.parsed = [wire(p) for p in parsed] if isinstance(parsed, list) else wire(parsed)
+        self.stop_reason, self.error = stop_reason, error
         self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self._parse))
 
     def _parse(self, **kwargs):
         self.calls.append(kwargs)
         if self.error:
             raise self.error
-        return SimpleNamespace(parsed_output=self.parsed, stop_reason=self.stop_reason, usage=None)
+        parsed = (self.parsed.pop(0) if len(self.parsed) > 1 else self.parsed[0]) if isinstance(self.parsed, list) else self.parsed
+        return SimpleNamespace(parsed_output=parsed, stop_reason=self.stop_reason, usage=None)
 
 
 @pytest.fixture
@@ -40,29 +44,92 @@ def test_plot_envelope_passes_through(profile):
     assert result.outcome == "plot" and result.spec.chart_type == "bar"
 
 
-def test_plot_adjusted_without_adjustments_becomes_plot(profile):
-    parsed = ModelResponse(outcome="plot_adjusted", spec=bar_spec())
-    assert llm.LLM(FakeClient(parsed)).classify("x", profile).outcome == "plot"
+def test_plot_adjusted_without_adjustments_is_rejected_twice(profile):
+    client = FakeClient(ModelResponse(outcome="plot_adjusted", spec=bar_spec()))
+    with pytest.raises(ChartbotError) as info:
+        llm.LLM(client).classify("x", profile)
+    assert info.value.code == "invalid_response" and len(client.calls) == 2
 
 
-def test_plot_without_spec_is_an_error(profile):
-    with pytest.raises(ChartbotError):
-        llm.LLM(FakeClient(ModelResponse(outcome="plot"))).classify("x", profile)
+def test_plot_without_spec_breaks_the_rules():
+    with pytest.raises(ResponseViolation, match="spec"):
+        llm.check_response(ModelResponse(outcome="plot"))
 
 
 def test_needs_transform_requires_description(profile):
     parsed = ModelResponse(outcome="plot", spec=bar_spec(), needs_transform=True)
-    with pytest.raises(ChartbotError):
-        llm.LLM(FakeClient(parsed)).classify("x", profile)
+    client = FakeClient(parsed)
+    with pytest.raises(ChartbotError) as info:
+        llm.LLM(client).classify("x", profile)
+    assert info.value.code == "invalid_response" and len(client.calls) == 2
+
+
+def test_violation_is_named_in_the_retry_and_the_second_reply_is_used(profile):
+    bad = ModelResponse(outcome="plot_adjusted", spec=bar_spec())
+    good = ModelResponse(outcome="plot_adjusted", spec=bar_spec(), adjustments=["Top 8 shown"])
+    client = FakeClient([bad, good])
+    result = llm.LLM(client).classify("Bar of sales by region", profile)
+    assert result.adjustments == ["Top 8 shown"] and len(client.calls) == 2
+    first, second = (c["messages"][0]["content"] for c in client.calls)
+    assert "rejected" not in first
+    assert "plot_adjusted needs at least one entry in adjustments" in second and second.startswith("<user_request>")
+
+
+def test_unreadable_spec_text_is_retried_with_the_problem_named(profile):
+    from chartbot.schema import WirePlot, WireSpec
+    broken = WireResponse(result=WirePlot(outcome="plot", spec=WireSpec(chart_type="bar", title="t", args=["xx=region"])))
+    client = FakeClient([broken, ModelResponse(outcome="plot", spec=bar_spec())])
+    assert llm.LLM(client).classify("x", profile).outcome == "plot"
+    assert "'xx' is not a known name" in client.calls[1]["messages"][0]["content"]
 
 
 def test_model_cannot_raise_empty_result(profile):
-    parsed = ModelResponse(outcome="decline", reason="empty_result")
+    parsed = ModelResponse(outcome="decline", reason="empty_result", suggestions=[Suggestion(label="a", prompt="b")])
     assert llm.LLM(FakeClient(parsed)).classify("x", profile).reason == "underspecified"
 
 
-def test_decline_without_reason_defaults(profile):
-    assert llm.LLM(FakeClient(ModelResponse(outcome="decline"))).classify("x", profile).reason == "underspecified"
+def test_decline_needs_a_reason():
+    with pytest.raises(ResponseViolation, match="reason"):
+        llm.check_response(ModelResponse(outcome="decline"))
+
+
+def test_decline_needs_a_suggestion_unless_off_topic(profile):
+    with pytest.raises(ChartbotError) as info:
+        llm.LLM(FakeClient(ModelResponse(outcome="decline", reason="underspecified"))).classify("x", profile)
+    assert info.value.code == "invalid_response"
+    off_topic = llm.LLM(FakeClient(ModelResponse(outcome="decline", reason="off_topic"))).classify("poem", profile)
+    assert off_topic.reason == "off_topic" and off_topic.suggestions == []
+
+
+def test_compact_strings_convert_to_a_full_spec(profile):
+    from chartbot.schema import WirePlot, WireSpec
+    wire = WireResponse(result=WirePlot(
+        outcome="plot", headline="Total: 1",
+        spec=WireSpec(chart_type="treemap", title="t", args=["path=region", "path=category", "values=sales", "log_x=true", "nbins=5"],
+                      prep=["group_by; by=region; by=category; agg=sum(sales) as sales; agg=count(units)",
+                            "filter; column=region; operator=in; values=North; values=South", "top_n; column=category; rank_by=sales; n=2"],
+                      labels=["y=Sales (USD)"], colors=["Blues"]),
+    ))
+    result = llm.LLM(FakeClient(wire)).classify("x", profile)
+    assert result.spec.args.path == ["region", "category"] and result.spec.args.log_x is True and result.spec.args.nbins == 5
+    assert [step.op for step in result.spec.prep] == ["group_by", "filter", "top_n"]
+    assert result.spec.prep[0].agg[0].as_name == "sales" and result.spec.prep[0].agg[1].as_name is None
+    assert result.spec.prep[1].values == ["North", "South"] and result.spec.prep[2].n == 2
+    assert result.spec.label_dict() == {"y": "Sales (USD)"} and result.spec.colors == ["Blues"] and result.headline == "Total: 1"
+
+
+def test_prep_step_text_edge_cases():
+    assert prep_from_wire("filter; column=a; operator=>=; value=5").operator == ">="
+    assert prep_from_wire("filter; column=a; operator===; value=x\\;y").value == "x;y"
+    for bad in ("filter; column", "group_by; agg=sum", "sort; colour=a", "teleport; column=a"):
+        with pytest.raises(ValueError):
+            prep_from_wire(bad)
+
+
+def test_wire_schema_stays_within_what_the_api_compiles():
+    schema = WireResponse.model_json_schema()
+    optional = sum(len(d.get("properties", {})) - len(d.get("required", [])) for d in schema["$defs"].values())
+    assert optional <= 12  # 24 optional properties stalled the API's grammar compiler, 40 were rejected
 
 
 def test_refusal_is_an_error(profile):

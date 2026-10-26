@@ -186,134 +186,151 @@ class ModelResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Wire format. Strict structured output limits optional and nullable fields, so the model returns a compact
-# list-of-items form with no optionals or unions, and Python converts it to the rich types above.
+# Wire format. The API compiles the response schema into a grammar and rejects or stalls on more than about a dozen
+# optional fields, so the ~50 spec arguments cannot be optional properties. Arguments, labels and prep steps travel as
+# compact strings ("name=value") that Python parses and validates against the rich types above. The outcome is a union,
+# and optional fields are simply left out when unused.
 # ---------------------------------------------------------------------------------------------------------
+import re as _re
 import typing as _t
+from typing import Union
 
-ARG_NAMES = list(Args.model_fields)
-PREP_PARAM_NAMES = [
-    "column", "columns", "operator", "value", "values", "by", "rank_by", "n", "other_label",
-    "part", "as_name", "ascending",
-]
-LABEL_ROLES = list(Labels.model_fields)
-ArgName = Literal[tuple(ARG_NAMES)]  # type: ignore[valid-type]
-PrepParamName = Literal[tuple(PREP_PARAM_NAMES)]  # type: ignore[valid-type]
-LabelRole = Literal[tuple(LABEL_ROLES)]  # type: ignore[valid-type]
-ReasonOrNone = Literal[tuple(REASON_CODES + ["none"])]  # type: ignore[valid-type]
-
-
-class WireItem(BaseModel):
-    """One named argument. Scalars go in `value` (booleans and numbers as text), lists in `values`."""
-    model_config = ConfigDict(extra="forbid")
-    name: ArgName
-    value: str
-    values: list[str]
-
-
-class WirePrepParam(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: PrepParamName
-    value: str
-    values: list[str]
-
-
-class WireAgg(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    column: str
-    func: Literal["sum", "mean", "median", "min", "max", "count", "nunique"]
-    as_name: str
-
-
-class WirePrep(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    op: Literal["filter", "group_by", "top_n", "date_part", "sort", "cast_categorical"]
-    params: list[WirePrepParam]
-    agg: list[WireAgg]
-
-
-class WireLabel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    role: LabelRole
-    text: str
+STEP_SEPARATOR = ";"  # between the fields of a prep step; a literal one inside a value is written \;
+_AGG = _re.compile(r"^\s*(\w+)\s*\(\s*(.*?)\s*\)(?:\s+as\s+(.+?))?\s*$")
 
 
 class WireSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
     chart_type: ChartType
     title: str
-    args: list[WireItem]
-    labels: list[WireLabel]
-    colors: list[str]
-    prep: list[WirePrep]
+    args: list[str]
+    prep: Optional[list[str]] = None
+    labels: Optional[list[str]] = None
+    colors: Optional[list[str]] = None
 
 
-class WireResponse(BaseModel):
-    """What the model returns. Empty strings, empty lists and "none" mean "not set"."""
+class WirePlot(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    outcome: Literal["plot", "plot_adjusted", "decline"]
-    headline: str
-    adjustments: list[str]
-    needs_transform: bool
-    transform_description: str
-    spec: Optional[WireSpec]
-    reason: ReasonOrNone
+    outcome: Literal["plot", "plot_adjusted"]
+    spec: WireSpec
+    headline: Optional[str] = None
+    adjustments: Optional[list[str]] = None
+    needs_transform: Optional[bool] = None
+    transform_description: Optional[str] = None
+
+
+class WireDecline(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    outcome: Literal["decline"]
+    reason: ReasonCode
     detail: str
     suggestions: list[Suggestion]
 
 
-def _typed(model: type[BaseModel], name: str, value: str, values: list[str]):
-    """Convert a wire item to the typed value the rich model field expects."""
+class WireResponse(BaseModel):
+    """What the model returns: {"result": <plot or decline>}. The wrapper keeps the schema's root an object."""
+    model_config = ConfigDict(extra="forbid")
+    result: Union[WirePlot, WireDecline]
+
+
+class ResponseViolation(ValueError):
+    """The model's reply parsed, but breaks a rule the schema cannot express. The message names the rule for the retry."""
+
+
+def _split_pair(text: str, what: str) -> tuple[str, str]:
+    if "=" not in text:
+        raise ResponseViolation(f"{what} {text!r} is not written as name=value")
+    name, value = text.split("=", 1)
+    return name.strip(), value.strip()
+
+
+def _typed(model: type[BaseModel], name: str, raw: str):
+    """Convert the text after `=` to the type the rich model field expects."""
     annotation = model.model_fields[name].annotation
     flat = [a for a in _t.get_args(annotation) if a is not type(None)] or [annotation]
     base = flat[0]
-    if _t.get_origin(base) is list:
-        return list(values) if values else ([value] if value else [])
     if base is bool:
-        return value.strip().lower() in ("true", "1", "yes")
+        return raw.lower() in ("true", "1", "yes")
     if base is int:
-        return int(float(value))
-    return value
+        return int(float(raw))
+    return raw
+
+
+def _is_list(model: type[BaseModel], name: str) -> bool:
+    flat = [a for a in _t.get_args(model.model_fields[name].annotation) if a is not type(None)]
+    return bool(flat) and _t.get_origin(flat[0]) is list
+
+
+def _collect(model: type[BaseModel], pairs: list[tuple[str, str]], what: str) -> dict:
+    """name=value pairs to a dict for `model`. List fields repeat the name once per item."""
+    data: dict = {}
+    for name, raw in pairs:
+        if name not in model.model_fields:
+            raise ResponseViolation(f"{what} {name!r} is not a known name")
+        if raw == "":
+            continue
+        if _is_list(model, name):
+            data.setdefault(name, []).append(raw)
+        elif name in data:
+            raise ResponseViolation(f"{what} {name!r} is given twice")
+        else:
+            data[name] = _typed(model, name, raw)
+    return data
+
+
+def _split_step(text: str) -> list[str]:
+    parts = _re.split("(?<!\\\\)" + _re.escape(STEP_SEPARATOR), text)
+    return [part.replace("\\" + STEP_SEPARATOR, STEP_SEPARATOR).strip() for part in parts if part.strip()]
+
+
+def prep_from_wire(text: str) -> PrepStep:
+    """One prep step string such as "group_by; by=Region; agg=sum(Sales) as total"."""
+    parts = _split_step(text)
+    if not parts:
+        raise ResponseViolation("a prep step is empty")
+    pairs, aggs = [], []
+    for part in parts[1:]:
+        name, raw = _split_pair(part, "prep field")
+        if name == "agg":
+            found = _AGG.match(raw)
+            if not found:
+                raise ResponseViolation(f"prep agg {raw!r} is not written as func(column) or func(column) as name")
+            func, column, as_name = found.groups()
+            aggs.append({"column": column, "func": func, **({"as_name": as_name} if as_name else {})})
+        else:
+            pairs.append((name, raw))
+    data = _collect(PrepStep, pairs, "prep field")
+    if aggs:
+        data["agg"] = aggs
+    return PrepStep(op=parts[0], **data)
 
 
 def spec_from_wire(wire: WireSpec) -> ChartSpec:
-    args: dict = {}
-    for item in wire.args:
-        if item.value == "" and not item.values:
-            continue
-        args[item.name] = _typed(Args, item.name, item.value, item.values)
-    prep = []
-    for step in wire.prep:
-        data: dict = {"op": step.op}
-        for p in step.params:
-            if p.value == "" and not p.values:
-                continue
-            data[p.name] = _typed(PrepStep, p.name, p.value, p.values)
-        if step.agg:
-            data["agg"] = [
-                {"column": a.column, "func": a.func, **({"as_name": a.as_name} if a.as_name else {})} for a in step.agg
-            ]
-        prep.append(PrepStep(**data))
-    labels = {l.role: l.text for l in wire.labels if l.text}
+    args = _collect(Args, [_split_pair(a, "argument") for a in wire.args], "argument")
+    labels = _collect(Labels, [_split_pair(l, "label") for l in wire.labels or []], "label")
+    colors = [c.strip() for c in wire.colors or [] if c.strip()]
     return ChartSpec(
         chart_type=wire.chart_type,
         title=wire.title,
         args=Args(**args),
         labels=Labels(**labels) if labels else None,
-        colors=list(wire.colors) or None,
-        prep=prep,
+        colors=colors or None,
+        prep=[prep_from_wire(step) for step in wire.prep or []],
     )
 
 
 def response_from_wire(wire: WireResponse) -> ModelResponse:
+    """Fill every default the wire format leaves out. Raises ValueError (ResponseViolation) on text it cannot read."""
+    result = wire.result
+    if isinstance(result, WireDecline):
+        return ModelResponse(
+            outcome="decline", reason=result.reason, detail=result.detail.strip() or None, suggestions=result.suggestions,
+        )
     return ModelResponse(
-        outcome=wire.outcome,
-        headline=wire.headline or None,
-        adjustments=[a for a in wire.adjustments if a.strip()],
-        needs_transform=wire.needs_transform,
-        transform_description=wire.transform_description or None,
-        spec=spec_from_wire(wire.spec) if wire.spec is not None else None,
-        reason=None if wire.reason == "none" else wire.reason,
-        detail=wire.detail or None,
-        suggestions=wire.suggestions,
+        outcome=result.outcome,
+        headline=(result.headline or "").strip() or None,
+        adjustments=[a for a in result.adjustments or [] if a.strip()],
+        needs_transform=bool(result.needs_transform),
+        transform_description=(result.transform_description or "").strip() or None,
+        spec=spec_from_wire(result.spec),
     )

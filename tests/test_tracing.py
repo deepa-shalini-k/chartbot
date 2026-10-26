@@ -320,7 +320,7 @@ def test_model_call_records_prompt_response_tokens_and_cache_hit(trace_dir):
     assert stored.read_text(encoding="utf-8") == prompts.system_prompt()
     assert span["tokens"] == {"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 7, "cache_creation_input_tokens": 0}
     assert span["cache_hit"] is True
-    assert span["parsed_output"]["outcome"] == "plot" and span["converted"]["spec"]["chart_type"] == "bar"
+    assert span["parsed_output"]["result"]["outcome"] == "plot" and span["converted"]["spec"]["chart_type"] == "bar"
     assert span["raw_response"] is not None
 
 

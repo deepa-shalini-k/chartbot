@@ -12,7 +12,7 @@ from chartbot import tracing
 from chartbot.tracing import enabled as tracing_enabled, traced
 from chartbot.config import config
 from chartbot.errors import ChartbotError
-from chartbot.schema import ChartSpec, ModelResponse, WireResponse, response_from_wire
+from chartbot.schema import ChartSpec, ModelResponse, ResponseViolation, WireResponse, response_from_wire
 
 logger = logging.getLogger(__name__)
 
@@ -105,17 +105,24 @@ class LLM:
             {"type": "text", "text": prompts.system_prompt(), "cache_control": {"type": "ephemeral", "ttl": "1h"}},
             {"type": "text", "text": prompts.profile_block(profile), "cache_control": {"type": "ephemeral"}},
         ]
-        with traced("sonnet_call", purpose="classify") as span:
-            wire = self._parse(config.MODEL_MAIN, system, prompts.request_block(user_prompt), WireResponse,
-                               config.MAX_OUTPUT_TOKENS, span=span)  # the profile is a system block, which _system_refs spots
-            try:
-                response = response_from_wire(wire)
-            except (ValueError, TypeError) as error:  # a bad argument name or value in the model's spec
-                logger.warning("Could not convert model response: %s", error)
-                raise ChartbotError(messages.ERROR_MESSAGE, code="unparseable") from error
-            response = check_response(response)
-            span.set(converted=response)
-            return response
+        user = prompts.request_block(user_prompt)
+        for attempt in (1, 2):
+            with traced("sonnet_call", purpose="classify", attempt=attempt) as span:
+                wire = self._parse(config.MODEL_MAIN, system, user, WireResponse,
+                                   config.MAX_OUTPUT_TOKENS, span=span)  # the profile is a system block, which _system_refs spots
+                try:
+                    response = check_response(response_from_wire(wire))
+                except (ValueError, TypeError) as error:  # unreadable name=value text, a bad value, or a broken rule
+                    violation = str(error) if isinstance(error, ResponseViolation) else f"the spec could not be read: {error}"
+                    violation = " ".join(violation.split())[:300]
+                    logger.warning("Rejected model response (attempt %s): %s", attempt, violation)
+                    span.set(violation=violation)
+                    span.outcome = "invalid_response"
+                    user = prompts.request_block(user_prompt) + prompts.RETRY_NOTE.format(violation=violation)
+                    continue
+                span.set(converted=response)
+                return response
+        raise ChartbotError(messages.ERROR_MESSAGE, code="invalid_response")
 
     def write_transform(self, user_prompt: str, profile: dict, description: str, spec: ChartSpec) -> TransformCode:
         profile_text = prompts.profile_block(profile)
@@ -176,18 +183,24 @@ def _record_response(span, response, usage) -> None:
     )
 
 
+# Reasons whose decline may come without suggestions (the app tops them up from the profile anyway)
+NO_SUGGESTION_REASONS = {"off_topic"}
+
+
 def check_response(response: ModelResponse) -> ModelResponse:
-    """Enforce the envelope's own rules, which the JSON schema cannot express."""
+    """Enforce the rules the JSON schema cannot express. Raises ResponseViolation, naming the rule, on a break."""
     if response.outcome in ("plot", "plot_adjusted"):
         if response.spec is None:
-            raise ChartbotError(messages.ERROR_MESSAGE, code="unparseable")
+            raise ResponseViolation("a plot needs a spec")
         if response.outcome == "plot_adjusted" and not response.adjustments:
-            response.outcome = "plot"
+            raise ResponseViolation("plot_adjusted needs at least one entry in adjustments (use outcome plot if nothing was changed)")
         if response.needs_transform and not response.transform_description:
-            raise ChartbotError(messages.ERROR_MESSAGE, code="unparseable")
+            raise ResponseViolation("needs_transform is true but transform_description is missing")
     else:
         if response.reason is None:
-            response.reason = "underspecified"
+            raise ResponseViolation("a decline needs a valid reason code")
         if response.reason == "empty_result":  # only our code raises this
             response.reason = "underspecified"
+        if not response.suggestions and response.reason not in NO_SUGGESTION_REASONS:
+            raise ResponseViolation(f"a decline with reason {response.reason} needs at least one suggestion")
     return response
