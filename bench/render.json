@@ -1,0 +1,987 @@
+{
+  "created": "2026-10-26T17:58:38+00:00",
+  "model": "claude-sonnet-5-5",
+  "runs_per_prompt": 3,
+  "note": "percentiles exclude the first run of each prompt; run 1 is kept in `runs`",
+  "prompts": {
+    "bar": {
+      "prompt": "Bar chart of total sales by region",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 291,
+          "input_tokens": 29,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3718.83,
+          "total_ms": 4684.4,
+          "stages_ms": {
+            "sonnet_call:classify": 3718.83,
+            "prep": 8.1,
+            "validate": 0.35,
+            "render": 778.23,
+            "run": 4684.4
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.68,
+            "arguments": 3.77,
+            "figure_build": 754.2,
+            "theme": 6.4,
+            "ui_conversion": 11.99
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 292,
+          "input_tokens": 29,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2503.53,
+          "total_ms": 2613.75,
+          "stages_ms": {
+            "sonnet_call:classify": 2503.53,
+            "prep": 8.51,
+            "validate": 0.31,
+            "render": 77.56,
+            "run": 2613.75
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.51,
+            "arguments": 2.32,
+            "figure_build": 57.65,
+            "theme": 10.85,
+            "ui_conversion": 4.96
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 291,
+          "input_tokens": 29,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2418.27,
+          "total_ms": 2508.8,
+          "stages_ms": {
+            "sonnet_call:classify": 2418.27,
+            "prep": 6.08,
+            "validate": 0.33,
+            "render": 61.75,
+            "run": 2508.8
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.74,
+            "arguments": 2.96,
+            "figure_build": 44.13,
+            "theme": 9.71,
+            "ui_conversion": 3.05
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 291.5,
+        "sonnet_call_ms_p50": 2460.9,
+        "sonnet_call_ms_p95": 2499.3,
+        "total_ms_p50": 2561.3,
+        "total_ms_p95": 2608.5
+      }
+    },
+    "pie": {
+      "prompt": "Pie chart of units by category",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 227,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2112.34,
+          "total_ms": 2180.44,
+          "stages_ms": {
+            "sonnet_call:classify": 2112.34,
+            "prep": 5.85,
+            "validate": 0.17,
+            "render": 45.98,
+            "run": 2180.44
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 0.99,
+            "arguments": 0.43,
+            "figure_build": 38.75,
+            "theme": 3.98,
+            "ui_conversion": 1.72
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 227,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2374.17,
+          "total_ms": 2466.07,
+          "stages_ms": {
+            "sonnet_call:classify": 2374.17,
+            "prep": 7.46,
+            "validate": 0.25,
+            "render": 60.47,
+            "run": 2466.07
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.4,
+            "arguments": 0.59,
+            "figure_build": 46.68,
+            "theme": 6.86,
+            "ui_conversion": 4.76
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 227,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2217.98,
+          "total_ms": 2278.24,
+          "stages_ms": {
+            "sonnet_call:classify": 2217.98,
+            "prep": 5.05,
+            "validate": 0.25,
+            "render": 37.93,
+            "run": 2278.24
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.02,
+            "arguments": 0.36,
+            "figure_build": 30.38,
+            "theme": 4.29,
+            "ui_conversion": 1.76
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 227.0,
+        "sonnet_call_ms_p50": 2296.1,
+        "sonnet_call_ms_p95": 2366.4,
+        "total_ms_p50": 2372.2,
+        "total_ms_p95": 2456.7
+      }
+    },
+    "line": {
+      "prompt": "Line chart of monthly total sales over time",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 294,
+          "input_tokens": 31,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2373.02,
+          "total_ms": 2448.94,
+          "stages_ms": {
+            "sonnet_call:classify": 2373.02,
+            "prep": 4.41,
+            "validate": 0.26,
+            "render": 52.43,
+            "run": 2448.94
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.12,
+            "arguments": 0.55,
+            "figure_build": 30.31,
+            "theme": 3.86,
+            "ui_conversion": 16.45
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 294,
+          "input_tokens": 31,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2362.68,
+          "total_ms": 2445.27,
+          "stages_ms": {
+            "sonnet_call:classify": 2362.68,
+            "prep": 5.85,
+            "validate": 0.28,
+            "render": 54.24,
+            "run": 2445.27
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.23,
+            "arguments": 0.49,
+            "figure_build": 42.06,
+            "theme": 6.34,
+            "ui_conversion": 3.98
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 294,
+          "input_tokens": 31,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2407.65,
+          "total_ms": 2475.25,
+          "stages_ms": {
+            "sonnet_call:classify": 2407.65,
+            "prep": 5.88,
+            "validate": 0.25,
+            "render": 43.92,
+            "run": 2475.25
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.22,
+            "arguments": 0.58,
+            "figure_build": 36.93,
+            "theme": 3.77,
+            "ui_conversion": 1.3
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 294.0,
+        "sonnet_call_ms_p50": 2385.2,
+        "sonnet_call_ms_p95": 2405.4,
+        "total_ms_p50": 2460.3,
+        "total_ms_p95": 2473.8
+      }
+    },
+    "choropleth": {
+      "prompt": "Map of total sales by state",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 242,
+          "input_tokens": 26,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2207.55,
+          "total_ms": 2292.23,
+          "stages_ms": {
+            "sonnet_call:classify": 2207.55,
+            "prep": 4.5,
+            "validate": 0.15,
+            "render": 62.6,
+            "run": 2292.23
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.66,
+            "arguments": 6.73,
+            "figure_build": 48.63,
+            "theme": 3.71,
+            "ui_conversion": 1.74
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 223,
+          "input_tokens": 26,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2224.81,
+          "total_ms": 2350.19,
+          "stages_ms": {
+            "sonnet_call:classify": 2224.81,
+            "prep": 7.33,
+            "validate": 0.17,
+            "render": 89.95,
+            "run": 2350.19
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.34,
+            "arguments": 7.33,
+            "figure_build": 64.87,
+            "theme": 11.8,
+            "ui_conversion": 4.38
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 222,
+          "input_tokens": 26,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2150.82,
+          "total_ms": 2213.61,
+          "stages_ms": {
+            "sonnet_call:classify": 2150.82,
+            "prep": 4.89,
+            "validate": 0.1,
+            "render": 40.35,
+            "run": 2213.61
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 0.86,
+            "arguments": 3.42,
+            "figure_build": 30.91,
+            "theme": 3.38,
+            "ui_conversion": 1.67
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 222.5,
+        "sonnet_call_ms_p50": 2187.8,
+        "sonnet_call_ms_p95": 2221.1,
+        "total_ms_p50": 2281.9,
+        "total_ms_p95": 2343.4
+      }
+    },
+    "scatter": {
+      "prompt": "Scatter plot of sales against profit coloured by region",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 210,
+          "input_tokens": 35,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2095.92,
+          "total_ms": 2193.29,
+          "stages_ms": {
+            "sonnet_call:classify": 2095.92,
+            "prep": 0.64,
+            "validate": 0.35,
+            "render": 73.96,
+            "run": 2193.29
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.94,
+            "arguments": 0.58,
+            "figure_build": 66.21,
+            "theme": 3.48,
+            "ui_conversion": 1.62
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 210,
+          "input_tokens": 35,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2142.79,
+          "total_ms": 2259.93,
+          "stages_ms": {
+            "sonnet_call:classify": 2142.79,
+            "prep": 0.58,
+            "validate": 0.41,
+            "render": 89.16,
+            "run": 2259.93
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.5,
+            "arguments": 0.7,
+            "figure_build": 74.59,
+            "theme": 8.23,
+            "ui_conversion": 3.91
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 210,
+          "input_tokens": 35,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2208.73,
+          "total_ms": 2302.34,
+          "stages_ms": {
+            "sonnet_call:classify": 2208.73,
+            "prep": 0.55,
+            "validate": 0.35,
+            "render": 65.69,
+            "run": 2302.34
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.49,
+            "arguments": 0.6,
+            "figure_build": 54.03,
+            "theme": 7.23,
+            "ui_conversion": 2.16
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 210.0,
+        "sonnet_call_ms_p50": 2175.8,
+        "sonnet_call_ms_p95": 2205.4,
+        "total_ms_p50": 2281.1,
+        "total_ms_p95": 2300.2
+      }
+    },
+    "histogram": {
+      "prompt": "Histogram of profit",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 143,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2225.15,
+          "total_ms": 2317.45,
+          "stages_ms": {
+            "sonnet_call:classify": 2225.15,
+            "prep": 0.82,
+            "validate": 0.13,
+            "render": 60.23,
+            "run": 2317.45
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.21,
+            "arguments": 0.53,
+            "figure_build": 50.47,
+            "theme": 6.19,
+            "ui_conversion": 1.67
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 143,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 1930.91,
+          "total_ms": 2006.41,
+          "stages_ms": {
+            "sonnet_call:classify": 1930.91,
+            "prep": 0.52,
+            "validate": 0.11,
+            "render": 47.51,
+            "run": 2006.41
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.25,
+            "arguments": 0.71,
+            "figure_build": 38.8,
+            "theme": 4.92,
+            "ui_conversion": 1.69
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 143,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 1985.46,
+          "total_ms": 2056.49,
+          "stages_ms": {
+            "sonnet_call:classify": 1985.46,
+            "prep": 0.79,
+            "validate": 0.13,
+            "render": 43.82,
+            "run": 2056.49
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.18,
+            "arguments": 0.53,
+            "figure_build": 34.87,
+            "theme": 5.09,
+            "ui_conversion": 1.99
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 143.0,
+        "sonnet_call_ms_p50": 1958.2,
+        "sonnet_call_ms_p95": 1982.7,
+        "total_ms_p50": 2031.4,
+        "total_ms_p95": 2054.0
+      }
+    },
+    "decline": {
+      "prompt": "What is the weather?",
+      "runs": [
+        {
+          "outcome": "decline",
+          "reason": "off_topic",
+          "output_tokens": 193,
+          "input_tokens": 24,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2735.31,
+          "total_ms": 2740.87,
+          "stages_ms": {
+            "sonnet_call:classify": 2735.31,
+            "run": 2740.87
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "decline",
+          "reason": "off_topic",
+          "output_tokens": 212,
+          "input_tokens": 24,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2736.47,
+          "total_ms": 2739.7,
+          "stages_ms": {
+            "sonnet_call:classify": 2736.47,
+            "run": 2739.7
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "decline",
+          "reason": "off_topic",
+          "output_tokens": 216,
+          "input_tokens": 24,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2649.67,
+          "total_ms": 2653.87,
+          "stages_ms": {
+            "sonnet_call:classify": 2649.67,
+            "run": 2653.87
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 214.0,
+        "sonnet_call_ms_p50": 2693.1,
+        "sonnet_call_ms_p95": 2732.1,
+        "total_ms_p50": 2696.8,
+        "total_ms_p95": 2735.4
+      }
+    },
+    "plot_adjusted": {
+      "prompt": "Pie chart of units by label",
+      "runs": [
+        {
+          "outcome": "plot_adjusted",
+          "reason": null,
+          "output_tokens": 330,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3047.98,
+          "total_ms": 3125.02,
+          "stages_ms": {
+            "sonnet_call:classify": 3047.98,
+            "prep": 10.7,
+            "validate": 0.38,
+            "render": 43.18,
+            "run": 3125.02
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.43,
+            "arguments": 4.07,
+            "figure_build": 31.7,
+            "theme": 4.15,
+            "ui_conversion": 1.71
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot_adjusted",
+          "reason": null,
+          "output_tokens": 395,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3391.75,
+          "total_ms": 3469.65,
+          "stages_ms": {
+            "sonnet_call:classify": 3391.75,
+            "prep": 8.89,
+            "validate": 0.22,
+            "render": 46.45,
+            "run": 3469.65
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.12,
+            "arguments": 3.18,
+            "figure_build": 32.88,
+            "theme": 6.16,
+            "ui_conversion": 2.98
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot_adjusted",
+          "reason": null,
+          "output_tokens": 387,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3187.83,
+          "total_ms": 3300.36,
+          "stages_ms": {
+            "sonnet_call:classify": 3187.83,
+            "prep": 21.97,
+            "validate": 0.28,
+            "render": 65.42,
+            "run": 3300.36
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.48,
+            "arguments": 5.29,
+            "figure_build": 42.98,
+            "theme": 11.41,
+            "ui_conversion": 4.06
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 391.0,
+        "sonnet_call_ms_p50": 3289.8,
+        "sonnet_call_ms_p95": 3381.6,
+        "total_ms_p50": 3385.0,
+        "total_ms_p95": 3461.2
+      }
+    },
+    "headline": {
+      "prompt": "What is the average sales?",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 300,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3677.61,
+          "total_ms": 3742.56,
+          "stages_ms": {
+            "sonnet_call:classify": 3677.61,
+            "prep": 4.8,
+            "validate": 0.23,
+            "render": 44.07,
+            "run": 3742.56
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 0.88,
+            "arguments": 1.14,
+            "figure_build": 35.78,
+            "theme": 4.13,
+            "ui_conversion": 2.02
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 187,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2064.1,
+          "total_ms": 2148.34,
+          "stages_ms": {
+            "sonnet_call:classify": 2064.1,
+            "prep": 0.61,
+            "validate": 0.12,
+            "render": 51.77,
+            "run": 2148.34
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 0.93,
+            "arguments": 0.47,
+            "figure_build": 41.88,
+            "theme": 6.08,
+            "ui_conversion": 2.25
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 309,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2656.15,
+          "total_ms": 2733.46,
+          "stages_ms": {
+            "sonnet_call:classify": 2656.15,
+            "prep": 5.81,
+            "validate": 0.23,
+            "render": 53.35,
+            "run": 2733.46
+          },
+          "transform_path": false,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.16,
+            "arguments": 1.5,
+            "figure_build": 41.16,
+            "theme": 6.57,
+            "ui_conversion": 2.81
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 248.0,
+        "sonnet_call_ms_p50": 2360.1,
+        "sonnet_call_ms_p95": 2626.5,
+        "total_ms_p50": 2440.9,
+        "total_ms_p95": 2704.2
+      }
+    },
+    "transform": {
+      "prompt": "Profit margin (profit divided by sales) by category as a bar chart",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 263,
+          "input_tokens": 40,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2553.63,
+          "total_ms": 7401.35,
+          "stages_ms": {
+            "sonnet_call:classify": 2553.63,
+            "prep": 0.97,
+            "sonnet_call:write_transform": 2441.76,
+            "sandbox": 2311.47,
+            "transform": 4756.96,
+            "validate": 0.35,
+            "render": 63.03,
+            "run": 7401.35
+          },
+          "transform_path": true,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.44,
+            "arguments": 2.12,
+            "figure_build": 48.95,
+            "theme": 7.97,
+            "ui_conversion": 2.39
+          },
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 264,
+          "input_tokens": 40,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3194.29,
+          "total_ms": 7831.77,
+          "stages_ms": {
+            "sonnet_call:classify": 3194.29,
+            "prep": 0.81,
+            "sonnet_call:write_transform": 2493.05,
+            "sandbox": 2065.55,
+            "transform": 4562.0,
+            "validate": 0.26,
+            "render": 48.87,
+            "run": 7831.77
+          },
+          "transform_path": true,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.09,
+            "arguments": 2.12,
+            "figure_build": 37.22,
+            "theme": 6.04,
+            "ui_conversion": 2.25
+          },
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 235,
+          "input_tokens": 40,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2424.66,
+          "total_ms": 6747.59,
+          "stages_ms": {
+            "sonnet_call:classify": 2424.66,
+            "prep": 0.57,
+            "sonnet_call:write_transform": 2347.68,
+            "sandbox": 1909.65,
+            "transform": 4260.48,
+            "validate": 0.28,
+            "render": 40.1,
+            "run": 6747.59
+          },
+          "transform_path": true,
+          "render_payload": {
+            "startup_import": 527.7,
+            "validate": 1.09,
+            "arguments": 1.42,
+            "figure_build": 31.4,
+            "theme": 4.37,
+            "ui_conversion": 1.7
+          },
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 249.5,
+        "sonnet_call_ms_p50": 2809.5,
+        "sonnet_call_ms_p95": 3155.8,
+        "total_ms_p50": 7289.7,
+        "total_ms_p95": 7777.6
+      }
+    }
+  },
+  "non_transform": {
+    "n": 18,
+    "output_tokens_p50": 225.0,
+    "sonnet_call_ms_p50": 2368.4,
+    "sonnet_call_ms_p95": 3218.4,
+    "total_ms_p50": 2455.7,
+    "total_ms_p95": 3325.8,
+    "stage_ms_p50": {
+      "prep": 5.8,
+      "render": 53.8,
+      "run": 2455.7,
+      "sonnet_call:classify": 2368.4,
+      "validate": 0.2
+    }
+  },
+  "transform": {
+    "n": 2,
+    "output_tokens_p50": 249.5,
+    "sonnet_call_ms_p50": 2809.5,
+    "sonnet_call_ms_p95": 3155.8,
+    "total_ms_p50": 7289.7,
+    "total_ms_p95": 7777.6,
+    "stage_ms_p50": {
+      "prep": 0.7,
+      "render": 44.5,
+      "run": 7289.7,
+      "sandbox": 1987.6,
+      "sonnet_call:classify": 2809.5,
+      "sonnet_call:write_transform": 2420.4,
+      "transform": 4411.2,
+      "validate": 0.3
+    }
+  },
+  "first_run_overall": {
+    "outcome": "plot",
+    "reason": null,
+    "output_tokens": 291,
+    "input_tokens": 29,
+    "cache_read_input_tokens": 10555,
+    "cache_creation_input_tokens": 0,
+    "sonnet_call_ms": 3718.83,
+    "total_ms": 4684.4,
+    "stages_ms": {
+      "sonnet_call:classify": 3718.83,
+      "prep": 8.1,
+      "validate": 0.35,
+      "render": 778.23,
+      "run": 4684.4
+    },
+    "transform_path": false,
+    "render_payload": {
+      "startup_import": 527.7,
+      "validate": 1.68,
+      "arguments": 3.77,
+      "figure_build": 754.2,
+      "theme": 6.4,
+      "ui_conversion": 11.99
+    },
+    "run": 1
+  }
+}

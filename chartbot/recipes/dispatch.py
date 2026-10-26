@@ -1,18 +1,33 @@
 """Dispatcher: getattr(px, chart_type) with arguments filtered by inspect.signature, plus hooks, caps and theme."""
 import inspect
 import logging
+import time
+from contextlib import contextmanager
 
 import pandas as pd
+
+_import_started = time.perf_counter()
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.colors import sample_colorscale
 
-from chartbot import theme, validate
+from chartbot import theme, tracing, validate
 from chartbot.errors import EmptyResult, RecipeError
 from chartbot.recipes import caps, handwritten, hooks
 from chartbot.schema import CHART_TYPES, ChartSpec
 
 logger = logging.getLogger(__name__)
+IMPORT_MS = round((time.perf_counter() - _import_started) * 1000, 1)  # plotly is imported once, at startup
+
+
+@contextmanager
+def _timed(timings: dict, name: str):
+    began = time.perf_counter()
+    try:
+        yield
+    finally:
+        timings[name] = round(timings.get(name, 0.0) + (time.perf_counter() - began) * 1000, 2)
+
 
 # Functions in dir(px) that are deliberately not chart types, with the reason.
 EXCLUDED_PX = {
@@ -129,7 +144,17 @@ def _looks_ordered(series: pd.Series) -> bool:
 
 def render(spec: ChartSpec, df: pd.DataFrame) -> tuple[go.Figure, list[str]]:
     """Validate and render. Returns the figure and the adjustments made along the way."""
-    validate.check(spec, df)
+    timings: dict = {"startup_import": IMPORT_MS}
+    try:
+        return _render(spec, df, timings)
+    finally:
+        tracing.annotate(timings_ms=timings)
+
+
+def _render(spec: ChartSpec, df: pd.DataFrame, timings: dict) -> tuple[go.Figure, list[str]]:
+    with _timed(timings, "validate"):
+        validate.check(spec, df)
+    prepared = time.perf_counter()
     chart_type = spec.chart_type
     args = spec.clean_args()
     notes: list[str] = []
@@ -153,23 +178,26 @@ def render(spec: ChartSpec, df: pd.DataFrame) -> tuple[go.Figure, list[str]]:
     if df.empty:
         raise EmptyResult("No rows are left to plot.")
     labels = hooks.normalise_labels(args, spec.label_dict(), set(df.columns))
+    timings["arguments"] = round((time.perf_counter() - prepared) * 1000, 2)  # hooks, caps and colours, before any figure
 
     layout_hint: dict = {}
     try:
-        if chart_type in HAND_WRITTEN:
-            builder = handwritten.sankey if chart_type == "sankey" else handwritten.dumbbell
-            fig, n = builder(args, df, user_colours, labels)
-            notes += n
-        else:
-            fig, n, layout_hint = _render_px(chart_type, args, df, user_colours, labels, scale_name)
-            notes += n
+        with _timed(timings, "figure_build"):
+            if chart_type in HAND_WRITTEN:
+                builder = handwritten.sankey if chart_type == "sankey" else handwritten.dumbbell
+                fig, n = builder(args, df, user_colours, labels)
+                notes += n
+            else:
+                fig, n, layout_hint = _render_px(chart_type, args, df, user_colours, labels, scale_name)
+                notes += n
     except RecipeError:
         raise
     except Exception as error:  # a recipe failure is a system error, not a decline
         logger.exception("Render failed for %s", chart_type)
         raise RecipeError(f"The {chart_type.replace('_', ' ')} chart could not be drawn from this data ({type(error).__name__}).") from error
 
-    _style(fig, spec, args, df, layout_hint)
+    with _timed(timings, "theme"):
+        _style(fig, spec, args, df, layout_hint)
     return fig, notes
 
 

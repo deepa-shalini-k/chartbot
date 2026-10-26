@@ -115,6 +115,10 @@ def _render(spec: ChartSpec, data: pd.DataFrame, on_state: StateCallback) -> tup
     with traced("render", spec=spec, data=data) as span:
         figure, notes = dispatch.render(spec, data)
         span.set(notes=notes, figure={"traces": [t.type for t in figure.data]})
+        if tracing.enabled():  # measurement only: jobs.serialise does the real conversion after this stage
+            began = time.perf_counter()
+            figure.to_json()
+            span.payload.setdefault("timings_ms", {})["ui_conversion"] = round((time.perf_counter() - began) * 1000, 2)
         return figure, notes
 
 
