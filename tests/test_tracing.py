@@ -36,6 +36,39 @@ def by_stage(spans):
     return {s["stage"]: s for s in spans}
 
 
+# --- tests never touch the real trace directory ---------------------------------------------------------------------
+
+def test_tracing_is_off_by_default_under_pytest():
+    import os
+    assert os.environ.get(tracing.ENV_VAR) is None and not tracing.enabled()
+
+
+def test_pytest_refuses_a_trace_dir_inside_the_repo_logs_folder(monkeypatch):
+    import os
+    for inside in (os.path.join(tracing.REPO_LOGS, "traces"), tracing.REPO_LOGS,
+                   os.path.join(tracing.REPO_LOGS, "..", "logs", "smoke")):
+        monkeypatch.setenv(tracing.ENV_VAR, inside)
+        with pytest.raises(tracing.TraceConfigError, match="real traces"):
+            tracing.enabled()
+        with pytest.raises(tracing.TraceConfigError):
+            with traced("x"):
+                pass
+
+
+def test_pytest_allows_a_tmp_path_trace_dir(trace_dir):
+    assert tracing.enabled() and tracing.trace_dir() == str(trace_dir)
+
+
+def test_real_trace_folder_is_untouched_by_a_traced_run(sid, trace_dir):
+    """The session fixture in conftest.py fails the whole run if logs/traces/ changes; this checks the same thing directly."""
+    import os
+    from tests.conftest import REAL_TRACES, _snapshot
+    before = _snapshot(REAL_TRACES)
+    pipeline.run(sid, "x", llm=FakeLLM(ModelResponse(outcome="plot", spec=bar())))
+    assert read_spans(trace_dir) and _snapshot(REAL_TRACES) == before
+    assert not os.path.commonpath([str(trace_dir), tracing.REPO_LOGS]) == tracing.REPO_LOGS
+
+
 # --- decorator and context manager ---------------------------------------------------------------------------------
 
 def test_decorator_writes_one_line_with_every_field(trace_dir):

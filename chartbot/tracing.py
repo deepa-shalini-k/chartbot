@@ -17,6 +17,7 @@ import functools
 import json
 import logging
 import os
+import sys
 import threading
 import time
 import uuid
@@ -34,8 +35,33 @@ _parent_span: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("ch
 _write_lock = threading.Lock()
 
 
+REPO_LOGS = os.path.realpath(os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs"))
+
+
+class TraceConfigError(RuntimeError):
+    """Tracing is pointed somewhere it must not be."""
+
+
+def _under_pytest() -> bool:
+    return "PYTEST_CURRENT_TEST" in os.environ or "pytest" in sys.modules
+
+
+def _inside(path: str, folder: str) -> bool:
+    try:
+        return os.path.commonpath([os.path.realpath(path), folder]) == folder
+    except ValueError:  # different drives on Windows
+        return False
+
+
 def trace_dir() -> Optional[str]:
-    return os.environ.get(ENV_VAR) or None
+    """The trace directory, or None when tracing is off. Tests may never write into the repo's real logs/ folder."""
+    directory = os.environ.get(ENV_VAR) or None
+    if directory is not None and _under_pytest() and _inside(directory, REPO_LOGS):
+        raise TraceConfigError(
+            f"{ENV_VAR}={directory} is inside {REPO_LOGS}, which holds real traces. Under pytest, point it at a tmp_path "
+            f"directory (tests get it unset by default; see tests/conftest.py)."
+        )
+    return directory
 
 
 def enabled() -> bool:
