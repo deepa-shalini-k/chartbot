@@ -7,7 +7,7 @@ from urllib.parse import unquote
 import pandas as pd
 from flask import Blueprint, jsonify, request
 
-from chartbot import profiler, session
+from chartbot import profiler, session, tracing
 from chartbot.config import config
 
 SAMPLE_BYTES = 64 * 1024
@@ -194,10 +194,21 @@ bp = Blueprint("upload", __name__)
 
 @bp.post("/upload")
 def upload_route():
+    """A new upload starts a new traced request: the id goes back to the browser (session-store) and into meta.json."""
+    request_id = tracing.new_request_id()
+    with tracing.bind(request_id), tracing.traced("upload") as span:
+        response, status = _receive(request_id, span)
+        if status >= 400:
+            span.outcome, span.error = "error", response.get_json().get("error")
+        return response, status
+
+
+def _receive(request_id: str, span):
     """Stream the request body to disk (raw body, filename in a header), enforcing the size cap."""
     session.cleanup_expired()
     limit = config.MAX_UPLOAD_MB * 1024 * 1024
     filename = os.path.basename(unquote(request.headers.get("X-Filename", "upload.csv")))
+    span.set(filename=filename, declared_bytes=request.content_length)
     if not filename.lower().endswith(".csv"):
         return jsonify(error="Only CSV files are supported."), 400
     declared = request.content_length
@@ -205,6 +216,7 @@ def upload_route():
         return jsonify(error=f"The file is larger than {config.MAX_UPLOAD_MB} MB."), 413
 
     session_id = session.create_session()
+    span.set(session_id=session_id)
     raw_path = session.path(session_id, "upload.csv")
     written = 0
     try:
@@ -217,14 +229,17 @@ def upload_route():
                 if written > limit:
                     raise IngestError(f"The file is larger than {config.MAX_UPLOAD_MB} MB.")
                 out.write(chunk)
+        span.set(bytes_received=written)
         profile = ingest(raw_path, session_id)
     except IngestError as error:
         session.delete_session(session_id)
         return jsonify(error=str(error)), 413 if "larger than" in str(error) else 400
-    except Exception:
+    except Exception as error:
+        span.set(exception=f"{type(error).__name__}: {error}")
         session.delete_session(session_id)
         return jsonify(error="The file could not be read. Check that it is a valid CSV."), 400
 
-    session.save_json(session_id, "meta.json", {"filename": filename})
+    session.save_json(session_id, "meta.json", {"filename": filename, "request_id": request_id})
     columns = len(profile["columns"]) + len(profile.get("omitted_columns", []))
-    return jsonify(session_id=session_id, filename=filename, rows=profile["rows"], columns=columns)
+    span.set(rows=profile["rows"], columns=columns)
+    return jsonify(session_id=session_id, filename=filename, rows=profile["rows"], columns=columns, request_id=request_id), 200

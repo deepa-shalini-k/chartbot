@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict
 
 from chartbot import messages, prompts
+from chartbot.tracing import enabled as tracing_enabled, traced
 from chartbot.config import config
 from chartbot.errors import ChartbotError
 from chartbot.schema import ChartSpec, ModelResponse, WireResponse, response_from_wire
@@ -59,7 +60,8 @@ class LLM:
     def client(self):
         return self._client or get_client()
 
-    def _parse(self, model: str, system: list[dict], user: str, output: type[BaseModel], max_tokens: int):
+    def _parse(self, model: str, system: list[dict], user: str, output: type[BaseModel], max_tokens: int, span=None):
+        """The API call. `span` (the caller's trace span) receives the request, raw response, parsed output and token counts."""
         kwargs = dict(
             model=model,
             max_tokens=max_tokens,
@@ -71,11 +73,16 @@ class LLM:
         )
         if config.USE_FALLBACKS:
             kwargs.update(betas=[FALLBACK_BETA], fallbacks="default")
+        if span is not None:
+            span.set(model=model, system=system, user=user, max_tokens=max_tokens, output_schema=output.__name__,
+                     thinking=kwargs["thinking"], output_config=kwargs["output_config"])
         try:
             response = self.client.beta.messages.parse(**kwargs)
         except Exception as error:
             raise friendly_error(error) from error
         usage = getattr(response, "usage", None)
+        if span is not None:
+            _record_response(span, response, usage)
         if usage is not None:
             logger.info(
                 "model=%s input=%s cache_read=%s cache_write=%s output=%s",
@@ -95,13 +102,17 @@ class LLM:
             {"type": "text", "text": prompts.system_prompt(), "cache_control": {"type": "ephemeral", "ttl": "1h"}},
             {"type": "text", "text": prompts.profile_block(profile), "cache_control": {"type": "ephemeral"}},
         ]
-        wire = self._parse(config.MODEL_MAIN, system, prompts.request_block(user_prompt), WireResponse, config.MAX_OUTPUT_TOKENS)
-        try:
-            response = response_from_wire(wire)
-        except (ValueError, TypeError) as error:  # a bad argument name or value in the model's spec
-            logger.warning("Could not convert model response: %s", error)
-            raise ChartbotError(messages.ERROR_MESSAGE, code="unparseable") from error
-        return check_response(response)
+        with traced("sonnet_call", purpose="classify") as span:
+            wire = self._parse(config.MODEL_MAIN, system, prompts.request_block(user_prompt), WireResponse,
+                               config.MAX_OUTPUT_TOKENS, span=span)
+            try:
+                response = response_from_wire(wire)
+            except (ValueError, TypeError) as error:  # a bad argument name or value in the model's spec
+                logger.warning("Could not convert model response: %s", error)
+                raise ChartbotError(messages.ERROR_MESSAGE, code="unparseable") from error
+            response = check_response(response)
+            span.set(converted=response)
+            return response
 
     def write_transform(self, user_prompt: str, profile: dict, description: str, spec: ChartSpec) -> TransformCode:
         task = prompts.TRANSFORM_TASK.format(
@@ -109,7 +120,8 @@ class LLM:
             description=description, chart_type=spec.chart_type,
         )
         system = [{"type": "text", "text": prompts.TRANSFORM_SYSTEM, "cache_control": {"type": "ephemeral", "ttl": "1h"}}]
-        return self._parse(config.MODEL_MAIN, system, task, TransformCode, config.TRANSFORM_MAX_TOKENS)
+        with traced("sonnet_call", purpose="write_transform") as span:
+            return self._parse(config.MODEL_MAIN, system, task, TransformCode, config.TRANSFORM_MAX_TOKENS, span=span)
 
     def rewrite_transform(self, user_prompt: str, profile: dict, description: str, code: str, error: str) -> TransformCode:
         task = prompts.TRANSFORM_RETRY.format(
@@ -117,7 +129,26 @@ class LLM:
             description=description, code=code, error=error[:1500],
         )
         system = [{"type": "text", "text": prompts.TRANSFORM_SYSTEM, "cache_control": {"type": "ephemeral", "ttl": "1h"}}]
-        return self._parse(config.MODEL_RETRY, system, task, TransformCode, config.TRANSFORM_MAX_TOKENS)
+        with traced("opus_retry", purpose="rewrite_transform") as span:
+            return self._parse(config.MODEL_RETRY, system, task, TransformCode, config.TRANSFORM_MAX_TOKENS, span=span)
+
+
+def _record_response(span, response, usage) -> None:
+    """Raw and parsed response, stop reason and token counts. Never raises: tracing must not change the call's result."""
+    if not tracing_enabled():
+        return
+    counts = {name: getattr(usage, name, None) for name in
+              ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")} if usage else {}
+    try:
+        raw = response.model_dump(mode="json") if hasattr(response, "model_dump") else repr(response)
+    except Exception:
+        raw = repr(response)
+    if isinstance(raw, dict):
+        raw.pop("parsed_output", None)  # recorded once, below
+    span.set(
+        raw_response=raw, parsed_output=getattr(response, "parsed_output", None), stop_reason=getattr(response, "stop_reason", None),
+        tokens=counts, cache_hit=bool(counts.get("cache_read_input_tokens")),
+    )
 
 
 def check_response(response: ModelResponse) -> ModelResponse:

@@ -18,6 +18,7 @@ import pandas as pd
 
 from chartbot.config import config
 from chartbot.errors import TransformError
+from chartbot.tracing import traced
 
 RUNNER = os.path.join(os.path.dirname(__file__), "sandbox_runner.py")
 
@@ -104,6 +105,7 @@ def _attach_memory_limit(process: subprocess.Popen, megabytes: int):
     return job
 
 
+@traced("sandbox", inputs=lambda code, df, *a, **k: {"code": code, "input": df}, outputs=lambda out: {"output": out})
 def run_transform(code: str, df: pd.DataFrame, timeout: float | None = None, memory_mb: int | None = None,
                   max_rows: int | None = None) -> pd.DataFrame:
     """Execute `transform(df)` in the sandbox and return its DataFrame, or raise TransformError."""

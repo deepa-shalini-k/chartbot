@@ -7,7 +7,7 @@ import threading
 import uuid
 from typing import Optional
 
-from chartbot import pipeline, session
+from chartbot import pipeline, session, tracing
 from chartbot.llm import LLM
 
 
@@ -35,7 +35,12 @@ def serialise(result: pipeline.Result) -> dict:
     }
 
 
-def _work(session_id: str, run_id: str, prompt: str, llm: Optional[LLM]) -> None:
+def _work(session_id: str, run_id: str, prompt: str, llm: Optional[LLM], trace_context) -> None:
+    with tracing.restore(trace_context):  # a new thread starts without the callback's request id and parent span
+        _work_traced(session_id, run_id, prompt, llm)
+
+
+def _work_traced(session_id: str, run_id: str, prompt: str, llm: Optional[LLM]) -> None:
     def on_state(state: str) -> None:
         _write(session_id, run_id, {"status": "running", "state": state, "label": pipeline.STATE_LABELS.get(state, state)})
 
@@ -54,7 +59,7 @@ def start(session_id: str, prompt: str, llm: Optional[LLM] = None) -> str:
     """Begin a run and return its id. The first state is written before returning so polls never see nothing."""
     run_id = uuid.uuid4().hex
     _write(session_id, run_id, {"status": "running", "state": "starting", "label": pipeline.STATE_LABELS["understanding"]})
-    threading.Thread(target=_work, args=(session_id, run_id, prompt, llm), daemon=True).start()
+    threading.Thread(target=_work, args=(session_id, run_id, prompt, llm, tracing.capture()), daemon=True).start()
     return run_id
 
 

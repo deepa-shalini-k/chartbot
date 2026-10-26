@@ -7,12 +7,13 @@ from typing import Callable, Optional
 import pandas as pd
 import plotly.graph_objects as go
 
-from chartbot import messages, prep, sandbox, session, suggestions
+from chartbot import messages, prep, sandbox, session, suggestions, tracing
 from chartbot.config import config
 from chartbot.errors import ChartbotError, EmptyResult, RecipeError, SpecInvalid, TransformError
 from chartbot.llm import LLM, friendly_error
 from chartbot.recipes import dispatch
 from chartbot.schema import ChartSpec, ModelResponse, Suggestion
+from chartbot.tracing import traced
 
 logger = logging.getLogger(__name__)
 
@@ -82,15 +83,21 @@ def _error(error: ChartbotError, prompt: str) -> Result:
 def _run_transform(llm: LLM, prompt: str, profile: dict, response: ModelResponse, df: pd.DataFrame,
                    on_state: StateCallback) -> tuple[pd.DataFrame, str]:
     """Sonnet writes transform(df); on failure Opus rewrites it once. Returns the data and the code that worked."""
-    on_state(PREPARING)
-    written = llm.write_transform(prompt, profile, response.transform_description, response.spec)
-    try:
-        return sandbox.run_transform(written.code, df), written.code
-    except TransformError as first:
-        logger.info("Transform failed (%s); retrying with %s", first, config.MODEL_RETRY)
-        on_state(RETRYING)
-        rewritten = llm.rewrite_transform(prompt, profile, response.transform_description, written.code, str(first))
-        return sandbox.run_transform(rewritten.code, df), rewritten.code
+    with traced("transform", description=response.transform_description, input=df) as span:
+        on_state(PREPARING)
+        written = llm.write_transform(prompt, profile, response.transform_description, response.spec)
+        span.set(code=written.code, retried=False)
+        try:
+            data, code = sandbox.run_transform(written.code, df), written.code
+        except TransformError as first:
+            logger.info("Transform failed (%s); retrying with %s", first, config.MODEL_RETRY)
+            on_state(RETRYING)
+            span.set(retried=True, first_error=str(first))
+            rewritten = llm.rewrite_transform(prompt, profile, response.transform_description, written.code, str(first))
+            span.set(code=rewritten.code)
+            data, code = sandbox.run_transform(rewritten.code, df), rewritten.code
+        span.set(output=data)
+        return data, code
 
 
 def _persist(session_id: str, spec: ChartSpec, data: pd.DataFrame, transform_code: Optional[str], prompt: str,
@@ -104,11 +111,32 @@ def _persist(session_id: str, spec: ChartSpec, data: pd.DataFrame, transform_cod
 
 def _render(spec: ChartSpec, data: pd.DataFrame, on_state: StateCallback) -> tuple[go.Figure, list[str]]:
     on_state(RENDERING)
-    return dispatch.render(spec, data)
+    with traced("render", spec=spec, data=data) as span:
+        figure, notes = dispatch.render(spec, data)
+        span.set(notes=notes, figure={"traces": [t.type for t in figure.data]})
+        return figure, notes
+
+
+def _describe(span, result: "Result") -> None:
+    """Record a Result on the span that produced it. A handled `error` result still marks the span as an error."""
+    span.outcome = result.outcome
+    if result.outcome == "error":
+        span.error = f"{result.reason}: {result.message}"
+    span.set(result={
+        "outcome": result.outcome, "reason": result.reason, "message": result.message, "headline": result.headline,
+        "adjustments": result.adjustments, "suggestions": result.suggestions, "spec": result.spec,
+    })
 
 
 def run(session_id: str, user_prompt: str, on_state: StateCallback = _noop, llm: Optional[LLM] = None) -> Result:
     """One prompt in, one Result out. Never raises: failures become `error` or `decline` results."""
+    with tracing.bind_session(session_id), traced("run", prompt=user_prompt.strip()) as span:
+        result = _run(session_id, user_prompt, on_state, llm)
+        _describe(span, result)
+        return result
+
+
+def _run(session_id: str, user_prompt: str, on_state: StateCallback, llm: Optional[LLM]) -> Result:
     started = time.time()
     llm = llm or LLM()
     prompt = user_prompt.strip()
@@ -163,6 +191,13 @@ def _build_chart(session_id: str, prompt: str, profile: dict, response: ModelRes
 
 def rerender(session_id: str, spec_payload: dict, on_state: StateCallback = _noop) -> Result:
     """Editor path: validate an edited spec and redraw. No model call. Raises nothing; errors come back as messages."""
+    with tracing.bind_session(session_id), traced("spec_edit", spec=spec_payload) as span:
+        result = _rerender(session_id, spec_payload, on_state)
+        _describe(span, result)
+        return result
+
+
+def _rerender(session_id: str, spec_payload: dict, on_state: StateCallback) -> Result:
     started = time.time()
     try:
         spec = ChartSpec.model_validate(spec_payload)

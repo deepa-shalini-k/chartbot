@@ -11,3 +11,6 @@ __pycache__/
 # ignore temporary files created
 temp*pytest_cache/
 .pytest_cache/
+
+# local stage traces (CHARTBOT_TRACE_DIR)
+logs/

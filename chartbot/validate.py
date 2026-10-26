@@ -3,6 +3,7 @@ import pandas as pd
 
 from chartbot.errors import EmptyResult, SpecInvalid
 from chartbot.schema import COLUMN_ARGS, COLUMN_LIST_ARGS, ChartSpec
+from chartbot.tracing import traced
 
 MAX_FACETS = 20
 MAX_ANIMATION_FRAMES = 200
@@ -130,6 +131,7 @@ def validate(spec: ChartSpec, df: pd.DataFrame) -> list[str]:
     return errors
 
 
+@traced("validate", inputs=lambda spec, df: {"spec": spec, "columns": [str(c) for c in df.columns]})
 def check(spec: ChartSpec, df: pd.DataFrame) -> None:
     errors = validate(spec, df)
     if errors:

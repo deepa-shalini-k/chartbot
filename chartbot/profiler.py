@@ -3,6 +3,7 @@ import pandas as pd
 
 from chartbot.config import config
 from chartbot.geo_data import COUNTRIES, COUNTRY_CODES, LAT_NAMES, LON_NAMES, US_STATE_CODES, US_STATES
+from chartbot.tracing import traced
 
 MAX_TEXT = 60
 
@@ -86,6 +87,7 @@ def _column_profile(name: str, series: pd.Series) -> dict:
     return info
 
 
+@traced("profile", inputs=lambda df: {"shape": list(df.shape)}, outputs=lambda profile: {"profile": profile})
 def profile_dataframe(df: pd.DataFrame) -> dict:
     limit = config.PROFILE_MAX_COLUMNS
     detailed = list(df.columns[:limit])

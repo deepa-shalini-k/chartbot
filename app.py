@@ -6,7 +6,7 @@ import dash_mantine_components as dmc
 import plotly.graph_objects as go
 from dash import ALL, Input, Output, State, callback, ctx, dcc, html, no_update
 
-from chartbot import editor, jobs, pipeline, session, upload
+from chartbot import editor, jobs, pipeline, session, tracing, upload
 from chartbot.config import config
 from gallery_data import GALLERY_DATA
 from utils import helpers
@@ -408,7 +408,13 @@ def start_run(_submit, suggestion_clicks, prompt_text, session_data, suggestions
     if not prompt or not session_data or not session.exists(session_data.get("session_id")):
         children, style = _message_view("Your upload has expired or is missing. Please upload the file again.", "error") if prompt else _message_view("Please enter a prompt.", "error")
         return no_update, True, children, style, no_update, no_update
-    run_id = jobs.start(session_data["session_id"], prompt)
+    # The request id travels in session-store; jobs.start hands it (and this span) on to the worker thread
+    with tracing.bind(tracing.request_id_of(session_data)):
+        if isinstance(trigger, dict):
+            with tracing.traced("suggestion_click", index=trigger["index"], prompt=prompt, label=suggestions[trigger["index"]].get("label")):
+                run_id = jobs.start(session_data["session_id"], prompt)
+        else:
+            run_id = jobs.start(session_data["session_id"], prompt)
     children, style = _status_view(pipeline.STATE_LABELS[pipeline.UNDERSTANDING])
     return {"run_id": run_id, "prompt": prompt}, False, children, style, HIDDEN, prompt
 
@@ -442,7 +448,8 @@ def _apply(spec_payload: dict, session_data):
     """Re-validate and redraw an edited spec with no model call."""
     if not session_data or not session.exists(session_data.get("session_id")):
         return _edit_failed("Your upload has expired. Please upload the file again.")
-    result = pipeline.rerender(session_data["session_id"], spec_payload)
+    with tracing.bind(tracing.request_id_of(session_data)):
+        result = pipeline.rerender(session_data["session_id"], spec_payload)
     if result.outcome == "error":
         return _edit_failed(result.message)
     values = list(_result_values(jobs.serialise(result)))

@@ -3,6 +3,7 @@ import pandas as pd
 
 from chartbot.errors import EmptyResult, SpecInvalid
 from chartbot.schema import PrepStep
+from chartbot.tracing import traced
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -155,6 +156,7 @@ def _cast(df: pd.DataFrame, step: PrepStep) -> pd.DataFrame:
 _OPS = {"filter": _filter, "group_by": _group_by, "top_n": _top_n, "date_part": _date_part, "sort": _sort, "cast_categorical": _cast}
 
 
+@traced("prep", inputs=lambda df, steps: {"steps": steps, "input": df}, outputs=lambda out: {"output": out})
 def run_prep(df: pd.DataFrame, steps: list[PrepStep]) -> pd.DataFrame:
     for step in steps:
         df = _OPS[step.op](df, step)

@@ -68,6 +68,7 @@ tests/                  pytest suite (unit, callback and optional live eval)
 | `PIE_MAX_SLICES`, `BAR_MAX_CATEGORIES`, `MAX_POINTS`, `MAX_RECIPE_ROWS` | 8, 50, 50000, 200000 | Hard caps; anything over is grouped or sampled and reported |
 | `SANDBOX_TIMEOUT_S`, `SANDBOX_MEMORY_MB`, `TRANSFORM_MAX_ROWS` | 30, 2048, 200000 | Transform sandbox limits |
 | `USE_FALLBACKS` | 1 | Opt in to the server-side refusal fallback |
+| `CHARTBOT_TRACE_DIR` | unset (tracing off) | Write one JSON line per pipeline stage to `<dir>/<date>.jsonl`, with full prompts, profiles, model responses and code. Local only and contains your data, so keep it out of git (`logs/` is ignored). Inspect with `python -m chartbot.trace_view [request id] [--full]` |
 
 ## Running locally
 
