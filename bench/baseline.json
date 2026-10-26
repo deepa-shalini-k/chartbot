@@ -1,0 +1,791 @@
+{
+  "created": "2026-10-26T17:54:04+00:00",
+  "model": "claude-sonnet-5-5",
+  "runs_per_prompt": 3,
+  "note": "percentiles exclude the first run of each prompt; run 1 is kept in `runs`",
+  "prompts": {
+    "bar": {
+      "prompt": "Bar chart of total sales by region",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 291,
+          "input_tokens": 29,
+          "cache_read_input_tokens": 7159,
+          "cache_creation_input_tokens": 3396,
+          "sonnet_call_ms": 4680.34,
+          "total_ms": 11951.29,
+          "stages_ms": {
+            "sonnet_call:classify": 4680.34,
+            "prep": 40.13,
+            "validate": 0.5,
+            "render": 6981.44,
+            "run": 11951.29
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 291,
+          "input_tokens": 29,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2230.37,
+          "total_ms": 3665.91,
+          "stages_ms": {
+            "sonnet_call:classify": 2230.37,
+            "prep": 149.36,
+            "validate": 0.5,
+            "render": 925.3,
+            "run": 3665.91
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 236,
+          "input_tokens": 29,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3055.01,
+          "total_ms": 4554.78,
+          "stages_ms": {
+            "sonnet_call:classify": 3055.01,
+            "prep": 70.54,
+            "validate": 0.88,
+            "render": 278.11,
+            "run": 4554.78
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 263.5,
+        "sonnet_call_ms_p50": 2642.7,
+        "sonnet_call_ms_p95": 3013.8,
+        "total_ms_p50": 4110.3,
+        "total_ms_p95": 4510.3
+      }
+    },
+    "pie": {
+      "prompt": "Pie chart of units by category",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 227,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2391.36,
+          "total_ms": 3392.78,
+          "stages_ms": {
+            "sonnet_call:classify": 2391.36,
+            "prep": 66.64,
+            "validate": 0.45,
+            "render": 272.7,
+            "run": 3392.78
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 227,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2311.42,
+          "total_ms": 2612.57,
+          "stages_ms": {
+            "sonnet_call:classify": 2311.42,
+            "prep": 55.87,
+            "validate": 0.32,
+            "render": 139.53,
+            "run": 2612.57
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 227,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2134.37,
+          "total_ms": 2406.98,
+          "stages_ms": {
+            "sonnet_call:classify": 2134.37,
+            "prep": 28.5,
+            "validate": 0.5,
+            "render": 173.09,
+            "run": 2406.98
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 227.0,
+        "sonnet_call_ms_p50": 2222.9,
+        "sonnet_call_ms_p95": 2302.6,
+        "total_ms_p50": 2509.8,
+        "total_ms_p95": 2602.3
+      }
+    },
+    "line": {
+      "prompt": "Line chart of monthly total sales over time",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 294,
+          "input_tokens": 31,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2197.15,
+          "total_ms": 3016.95,
+          "stages_ms": {
+            "sonnet_call:classify": 2197.15,
+            "prep": 52.03,
+            "validate": 0.49,
+            "render": 613.59,
+            "run": 3016.95
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 294,
+          "input_tokens": 31,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2153.94,
+          "total_ms": 2476.11,
+          "stages_ms": {
+            "sonnet_call:classify": 2153.94,
+            "prep": 32.96,
+            "validate": 0.97,
+            "render": 195.43,
+            "run": 2476.11
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 294,
+          "input_tokens": 31,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2177.77,
+          "total_ms": 3008.94,
+          "stages_ms": {
+            "sonnet_call:classify": 2177.77,
+            "prep": 42.89,
+            "validate": 0.58,
+            "render": 620.74,
+            "run": 3008.94
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 294.0,
+        "sonnet_call_ms_p50": 2165.9,
+        "sonnet_call_ms_p95": 2176.6,
+        "total_ms_p50": 2742.5,
+        "total_ms_p95": 2982.3
+      }
+    },
+    "choropleth": {
+      "prompt": "Map of total sales by state",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 222,
+          "input_tokens": 26,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2225.96,
+          "total_ms": 3404.08,
+          "stages_ms": {
+            "sonnet_call:classify": 2225.96,
+            "prep": 46.16,
+            "validate": 0.17,
+            "render": 938.24,
+            "run": 3404.08
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 222,
+          "input_tokens": 26,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2147.43,
+          "total_ms": 2686.3,
+          "stages_ms": {
+            "sonnet_call:classify": 2147.43,
+            "prep": 52.39,
+            "validate": 0.51,
+            "render": 334.29,
+            "run": 2686.3
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 223,
+          "input_tokens": 26,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2469.5,
+          "total_ms": 2687.22,
+          "stages_ms": {
+            "sonnet_call:classify": 2469.5,
+            "prep": 13.1,
+            "validate": 0.17,
+            "render": 145.6,
+            "run": 2687.22
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 222.5,
+        "sonnet_call_ms_p50": 2308.5,
+        "sonnet_call_ms_p95": 2453.4,
+        "total_ms_p50": 2686.8,
+        "total_ms_p95": 2687.2
+      }
+    },
+    "scatter": {
+      "prompt": "Scatter plot of sales against profit coloured by region",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 210,
+          "input_tokens": 35,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2377.29,
+          "total_ms": 2586.57,
+          "stages_ms": {
+            "sonnet_call:classify": 2377.29,
+            "prep": 1.22,
+            "validate": 0.67,
+            "render": 146.27,
+            "run": 2586.57
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 210,
+          "input_tokens": 35,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2408.0,
+          "total_ms": 2604.61,
+          "stages_ms": {
+            "sonnet_call:classify": 2408.0,
+            "prep": 1.45,
+            "validate": 0.78,
+            "render": 135.23,
+            "run": 2604.61
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 210,
+          "input_tokens": 35,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2033.24,
+          "total_ms": 2337.96,
+          "stages_ms": {
+            "sonnet_call:classify": 2033.24,
+            "prep": 2.28,
+            "validate": 0.67,
+            "render": 214.58,
+            "run": 2337.96
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 210.0,
+        "sonnet_call_ms_p50": 2220.6,
+        "sonnet_call_ms_p95": 2389.3,
+        "total_ms_p50": 2471.3,
+        "total_ms_p95": 2591.3
+      }
+    },
+    "histogram": {
+      "prompt": "Histogram of profit",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 158,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2237.39,
+          "total_ms": 2427.38,
+          "stages_ms": {
+            "sonnet_call:classify": 2237.39,
+            "prep": 1.28,
+            "validate": 0.19,
+            "render": 100.12,
+            "run": 2427.38
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 159,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2211.39,
+          "total_ms": 2407.42,
+          "stages_ms": {
+            "sonnet_call:classify": 2211.39,
+            "prep": 1.33,
+            "validate": 0.22,
+            "render": 123.72,
+            "run": 2407.42
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 177,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2123.69,
+          "total_ms": 2587.07,
+          "stages_ms": {
+            "sonnet_call:classify": 2123.69,
+            "prep": 0.9,
+            "validate": 0.21,
+            "render": 311.12,
+            "run": 2587.07
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 168.0,
+        "sonnet_call_ms_p50": 2167.5,
+        "sonnet_call_ms_p95": 2207.0,
+        "total_ms_p50": 2497.2,
+        "total_ms_p95": 2578.1
+      }
+    },
+    "decline": {
+      "prompt": "What is the weather?",
+      "runs": [
+        {
+          "outcome": "decline",
+          "reason": "off_topic",
+          "output_tokens": 214,
+          "input_tokens": 24,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2724.11,
+          "total_ms": 2753.97,
+          "stages_ms": {
+            "sonnet_call:classify": 2724.11,
+            "run": 2753.97
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "decline",
+          "reason": "off_topic",
+          "output_tokens": 198,
+          "input_tokens": 24,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2567.65,
+          "total_ms": 2576.26,
+          "stages_ms": {
+            "sonnet_call:classify": 2567.65,
+            "run": 2576.26
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "decline",
+          "reason": "off_topic",
+          "output_tokens": 218,
+          "input_tokens": 24,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2769.89,
+          "total_ms": 2780.27,
+          "stages_ms": {
+            "sonnet_call:classify": 2769.89,
+            "run": 2780.27
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 208.0,
+        "sonnet_call_ms_p50": 2668.8,
+        "sonnet_call_ms_p95": 2759.8,
+        "total_ms_p50": 2678.3,
+        "total_ms_p95": 2770.1
+      }
+    },
+    "plot_adjusted": {
+      "prompt": "Pie chart of units by label",
+      "runs": [
+        {
+          "outcome": "plot_adjusted",
+          "reason": null,
+          "output_tokens": 329,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3108.25,
+          "total_ms": 3668.61,
+          "stages_ms": {
+            "sonnet_call:classify": 3108.25,
+            "prep": 79.42,
+            "validate": 0.42,
+            "render": 269.79,
+            "run": 3668.61
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot_adjusted",
+          "reason": null,
+          "output_tokens": 384,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2964.63,
+          "total_ms": 3888.51,
+          "stages_ms": {
+            "sonnet_call:classify": 2964.63,
+            "prep": 173.13,
+            "validate": 1.75,
+            "render": 544.73,
+            "run": 3888.51
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot_adjusted",
+          "reason": null,
+          "output_tokens": 383,
+          "input_tokens": 27,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3771.03,
+          "total_ms": 4994.86,
+          "stages_ms": {
+            "sonnet_call:classify": 3771.03,
+            "prep": 212.82,
+            "validate": 0.45,
+            "render": 179.1,
+            "run": 4994.86
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 383.5,
+        "sonnet_call_ms_p50": 3367.8,
+        "sonnet_call_ms_p95": 3730.7,
+        "total_ms_p50": 4441.7,
+        "total_ms_p95": 4939.5
+      }
+    },
+    "headline": {
+      "prompt": "What is the average sales?",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 300,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3027.51,
+          "total_ms": 3553.6,
+          "stages_ms": {
+            "sonnet_call:classify": 3027.51,
+            "prep": 43.99,
+            "validate": 0.53,
+            "render": 360.12,
+            "run": 3553.6
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 300,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 4937.88,
+          "total_ms": 5709.78,
+          "stages_ms": {
+            "sonnet_call:classify": 4937.88,
+            "prep": 52.4,
+            "validate": 9.39,
+            "render": 639.87,
+            "run": 5709.78
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 244,
+          "input_tokens": 25,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2347.49,
+          "total_ms": 2552.81,
+          "stages_ms": {
+            "sonnet_call:classify": 2347.49,
+            "prep": 12.7,
+            "validate": 2.25,
+            "render": 142.27,
+            "run": 2552.81
+          },
+          "transform_path": false,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 272.0,
+        "sonnet_call_ms_p50": 3642.7,
+        "sonnet_call_ms_p95": 4808.4,
+        "total_ms_p50": 4131.3,
+        "total_ms_p95": 5551.9
+      }
+    },
+    "transform": {
+      "prompt": "Profit margin (profit divided by sales) by category as a bar chart",
+      "runs": [
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 255,
+          "input_tokens": 40,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 3299.24,
+          "total_ms": 9740.52,
+          "stages_ms": {
+            "sonnet_call:classify": 3299.24,
+            "prep": 5.7,
+            "sonnet_call:write_transform": 3582.22,
+            "sandbox": 2367.52,
+            "transform": 5964.55,
+            "validate": 5.26,
+            "render": 152.88,
+            "run": 9740.52
+          },
+          "transform_path": true,
+          "render_payload": null,
+          "run": 1
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 285,
+          "input_tokens": 40,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2577.33,
+          "total_ms": 7529.38,
+          "stages_ms": {
+            "sonnet_call:classify": 2577.33,
+            "prep": 2.23,
+            "sonnet_call:write_transform": 2438.92,
+            "sandbox": 2237.55,
+            "transform": 4690.62,
+            "validate": 1.84,
+            "render": 183.13,
+            "run": 7529.38
+          },
+          "transform_path": true,
+          "render_payload": null,
+          "run": 2
+        },
+        {
+          "outcome": "plot",
+          "reason": null,
+          "output_tokens": 265,
+          "input_tokens": 40,
+          "cache_read_input_tokens": 10555,
+          "cache_creation_input_tokens": 0,
+          "sonnet_call_ms": 2578.05,
+          "total_ms": 8067.39,
+          "stages_ms": {
+            "sonnet_call:classify": 2578.05,
+            "prep": 10.93,
+            "sonnet_call:write_transform": 2492.89,
+            "sandbox": 2607.22,
+            "transform": 5107.39,
+            "validate": 0.57,
+            "render": 204.46,
+            "run": 8067.39
+          },
+          "transform_path": true,
+          "render_payload": null,
+          "run": 3
+        }
+      ],
+      "stats": {
+        "n": 2,
+        "output_tokens_p50": 275.0,
+        "sonnet_call_ms_p50": 2577.7,
+        "sonnet_call_ms_p95": 2578.0,
+        "total_ms_p50": 7798.4,
+        "total_ms_p95": 8040.5
+      }
+    }
+  },
+  "non_transform": {
+    "n": 18,
+    "output_tokens_p50": 227.0,
+    "sonnet_call_ms_p50": 2329.5,
+    "sonnet_call_ms_p95": 3946.1,
+    "total_ms_p50": 2649.4,
+    "total_ms_p95": 5102.1,
+    "stage_ms_p50": {
+      "prep": 37.9,
+      "render": 205.0,
+      "run": 2649.4,
+      "sonnet_call:classify": 2329.5,
+      "validate": 0.5
+    }
+  },
+  "transform": {
+    "n": 2,
+    "output_tokens_p50": 275.0,
+    "sonnet_call_ms_p50": 2577.7,
+    "sonnet_call_ms_p95": 2578.0,
+    "total_ms_p50": 7798.4,
+    "total_ms_p95": 8040.5,
+    "stage_ms_p50": {
+      "prep": 6.6,
+      "render": 193.8,
+      "run": 7798.4,
+      "sandbox": 2422.4,
+      "sonnet_call:classify": 2577.7,
+      "sonnet_call:write_transform": 2465.9,
+      "transform": 4899.0,
+      "validate": 1.2
+    }
+  },
+  "first_run_overall": {
+    "outcome": "plot",
+    "reason": null,
+    "output_tokens": 291,
+    "input_tokens": 29,
+    "cache_read_input_tokens": 7159,
+    "cache_creation_input_tokens": 3396,
+    "sonnet_call_ms": 4680.34,
+    "total_ms": 11951.29,
+    "stages_ms": {
+      "sonnet_call:classify": 4680.34,
+      "prep": 40.13,
+      "validate": 0.5,
+      "render": 6981.44,
+      "run": 11951.29
+    },
+    "transform_path": false,
+    "render_payload": null,
+    "run": 1
+  }
+}
