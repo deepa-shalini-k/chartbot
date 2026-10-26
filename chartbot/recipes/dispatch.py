@@ -1,0 +1,224 @@
+"""Dispatcher: getattr(px, chart_type) with arguments filtered by inspect.signature, plus hooks, caps and theme."""
+import inspect
+import logging
+
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+
+from chartbot import theme, validate
+from chartbot.errors import EmptyResult, RecipeError
+from chartbot.recipes import caps, handwritten, hooks
+from chartbot.schema import CHART_TYPES, ChartSpec
+
+logger = logging.getLogger(__name__)
+
+# Functions in dir(px) that are deliberately not chart types, with the reason.
+EXCLUDED_PX = {
+    "choropleth_map": "needs a GeoJSON file, which the app does not accept",
+    "scatter_mapbox": "deprecated; use scatter_map",
+    "line_mapbox": "deprecated; use line_map",
+    "density_mapbox": "deprecated; use density_map",
+    "choropleth_mapbox": "deprecated",
+    "get_trendline_results": "helper, not a chart",
+    "set_mapbox_access_token": "helper, not a chart",
+    "Constant": "helper, not a chart",
+    "IdentityMap": "helper, not a chart",
+    "Range": "helper, not a chart",
+}
+HAND_WRITTEN = {"sankey", "dumbbell"}
+# Handled outside the generic px call
+DISCRETE_ONLY = {"pie", "funnel_area", "sunburst", "treemap", "icicle"}
+
+
+def unaccounted_px_functions() -> list[str]:
+    """Functions in dir(px) neither supported nor consciously excluded. Should always be empty."""
+    names = [n for n in dir(px) if not n.startswith("_") and callable(getattr(px, n))]
+    return sorted(n for n in names if n not in CHART_TYPES and n not in EXCLUDED_PX)
+
+
+def _warn_on_unaccounted() -> None:
+    missing = unaccounted_px_functions()
+    if missing:
+        logger.warning("Plotly Express functions neither supported nor excluded: %s", ", ".join(missing))
+
+
+_warn_on_unaccounted()
+
+
+def _is_numeric(series: pd.Series) -> bool:
+    return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
+
+
+def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str] | None, accepted: set[str]) -> dict:
+    """Always set colours explicitly: never rely on Plotly's default sequence."""
+    out: dict = {}
+    colour_col = args.get("color")
+    continuous = colour_col in df.columns and _is_numeric(df[colour_col]) and chart_type not in ("histogram",)
+    if chart_type in ("density_heatmap", "density_contour", "density_map", "imshow", "choropleth"):
+        continuous = True
+        colour_col = colour_col or args.get("z")
+    if continuous:
+        values = df[colour_col].dropna() if colour_col in df.columns else pd.Series(dtype=float)
+        if user:
+            scale = user if len(user) > 1 else ["#F2F4F7", user[0]]
+        elif len(values) and values.min() < 0 < values.max():
+            scale = theme.DIVERGING
+            if "color_continuous_midpoint" in accepted:
+                out["color_continuous_midpoint"] = 0
+        else:
+            scale = theme.SEQUENTIAL
+        if "color_continuous_scale" in accepted:
+            out["color_continuous_scale"] = scale
+    else:
+        n = df[colour_col].nunique() if colour_col in df.columns else 1
+        palette = user or theme.categorical_palette(n)
+        if "color_discrete_sequence" in accepted:
+            out["color_discrete_sequence"] = palette
+    return out
+
+
+def _bar_ordering(args: dict, df: pd.DataFrame) -> tuple[dict, dict]:
+    """Horizontal bars when there are many categories; sort unordered categories by value."""
+    args = dict(args)
+    layout: dict = {}
+    x, y = args.get("x"), args.get("y")
+    if x not in df.columns or y not in df.columns:
+        return args, layout
+    cat_role = "x" if not _is_numeric(df[x]) and not pd.api.types.is_datetime64_any_dtype(df[x]) else None
+    if cat_role is None and not _is_numeric(df[y]) and not pd.api.types.is_datetime64_any_dtype(df[y]):
+        cat_role = "y"
+    if cat_role is None:
+        return args, layout
+    cat = args[cat_role]
+    if _looks_ordered(df[cat]):
+        return args, layout
+    if cat_role == "x" and df[cat].nunique() > 20 and not args.get("orientation"):
+        args["x"], args["y"] = y, x
+        args["orientation"] = "h"
+        cat_role = "y"
+    layout["category_axis"] = ("x", "total descending") if cat_role == "x" else ("y", "total ascending")
+    return args, layout
+
+
+_ORDERED_WORDS = {
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "january", "february",
+    "march", "april", "june", "july", "august", "september", "october", "november", "december", "mon", "tue",
+    "wed", "thu", "fri", "sat", "sun", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "q1", "q2", "q3", "q4",
+}
+
+
+def _looks_ordered(series: pd.Series) -> bool:
+    if isinstance(series.dtype, pd.CategoricalDtype) and series.cat.ordered:
+        return True
+    values = series.dropna().astype(str).str.strip().str.lower().drop_duplicates()
+    if values.empty:
+        return False
+    if values.isin(_ORDERED_WORDS).mean() >= 0.6:
+        return True
+    return bool(values.str.match(r"^(\d+[-–+]\d*|<\s*\d+|\d+\+)$").mean() >= 0.6)  # age bands such as 18-24
+
+
+def render(spec: ChartSpec, df: pd.DataFrame) -> tuple[go.Figure, list[str]]:
+    """Validate and render. Returns the figure and the adjustments made along the way."""
+    validate.check(spec, df)
+    chart_type = spec.chart_type
+    args = spec.clean_args()
+    notes: list[str] = []
+    user_colours = theme.user_colours(spec.colors)
+
+    args, df, n = hooks.cast_numeric_categories(chart_type, args, df)
+    notes += n
+    args, df, n = hooks.coerce_dates(chart_type, args, df)
+    notes += n
+    args, df, n = hooks.convert_locations(chart_type, args, df)
+    notes += n
+    args, df, n = hooks.guard_log_axes(args, df)
+    notes += n
+    args, n = hooks.guard_trendline(args, df)
+    notes += n
+    df, args, n = caps.apply_caps(chart_type, args, df)
+    notes += n
+    if df.empty:
+        raise EmptyResult("No rows are left to plot.")
+    labels = hooks.normalise_labels(args, spec.labels, set(df.columns))
+
+    layout_hint: dict = {}
+    try:
+        if chart_type in HAND_WRITTEN:
+            builder = handwritten.sankey if chart_type == "sankey" else handwritten.dumbbell
+            fig, n = builder(args, df, user_colours, labels)
+            notes += n
+        else:
+            fig, n, layout_hint = _render_px(chart_type, args, df, user_colours, labels)
+            notes += n
+    except RecipeError:
+        raise
+    except Exception as error:  # a recipe failure is a system error, not a decline
+        logger.exception("Render failed for %s", chart_type)
+        raise RecipeError(f"The {chart_type.replace('_', ' ')} chart could not be drawn from this data ({type(error).__name__}).") from error
+
+    _style(fig, spec, args, df, layout_hint)
+    return fig, notes
+
+
+def _render_px(chart_type, args, df, user_colours, labels):
+    notes: list[str] = []
+    layout_hint: dict = {}
+    function = getattr(px, chart_type)
+    accepted = set(inspect.signature(function).parameters)
+
+    if chart_type == "bar":
+        args, layout_hint = _bar_ordering(args, df)
+    if chart_type == "pie":
+        args.setdefault("hole", 0.5)
+    if chart_type in hooks.TILE_MAPS:
+        layout_hint["view"] = hooks.tile_map_view(args, df)
+    args, df, extra = hooks.prepare_animation(chart_type, args, df)
+
+    if chart_type == "imshow":
+        matrix = df
+        first = matrix.columns[0]
+        if not _is_numeric(matrix[first]):
+            matrix = matrix.set_index(first)
+        matrix = matrix.select_dtypes("number")
+        kwargs = _colour_kwargs(chart_type, {}, matrix.melt()[["value"]].rename(columns={"value": "z"}), user_colours, accepted)
+        kwargs.pop("color_discrete_sequence", None)
+        kwargs.setdefault("color_continuous_scale", theme.SEQUENTIAL)
+        fig = px.imshow(matrix, aspect="auto", **kwargs)
+        return fig, notes, layout_hint
+
+    kwargs = {k: v for k, v in args.items() if k in accepted}
+    dropped = [k for k in args if k not in accepted]
+    if dropped:
+        notes.append(f"Ignored options that a {chart_type.replace('_', ' ')} chart does not use: {', '.join(dropped)}.")
+    if "labels" in accepted:
+        kwargs["labels"] = labels
+    for key, value in extra.items():
+        if key in accepted:
+            kwargs[key] = value
+    colour_args = dict(args)
+    kwargs.update({k: v for k, v in _colour_kwargs(chart_type, colour_args, df, user_colours, accepted).items() if k not in kwargs})
+    if chart_type in hooks.TILE_MAPS and "map_style" in accepted:
+        kwargs["map_style"] = "carto-positron"
+        kwargs.update(layout_hint.get("view", {}))
+    if chart_type in DISCRETE_ONLY and args.get("path"):
+        for column in args["path"]:
+            df[column] = df[column].astype(object).where(df[column].notna(), "(missing)")
+    if chart_type == "choropleth" and "color" not in kwargs and "color_continuous_scale" in kwargs:
+        kwargs.pop("color_continuous_scale")
+    fig = function(df, **kwargs)
+    return fig, notes, layout_hint
+
+
+def _style(fig: go.Figure, spec: ChartSpec, args: dict, df: pd.DataFrame, layout_hint: dict) -> None:
+    has_legend_var = any(args.get(r) in df.columns for r in ("color", "symbol", "line_group"))
+    theme.apply_layout(fig, spec.title, spec.labels, has_legend_var)
+    axis = layout_hint.get("category_axis")
+    if axis:
+        (fig.update_xaxes if axis[0] == "x" else fig.update_yaxes)(categoryorder=axis[1])
+    if spec.chart_type == "pie":
+        fig.update_traces(textinfo="percent+label", textposition="inside")
+    if spec.chart_type in hooks.TILE_MAPS:
+        fig.update_layout(margin={"l": 0, "r": 0, "b": 0})
