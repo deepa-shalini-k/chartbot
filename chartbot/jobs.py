@@ -35,6 +35,17 @@ def serialise(result: pipeline.Result) -> dict:
     }
 
 
+def _usage_of(llm) -> Optional[dict]:
+    """Total tokens over all the run's model calls, or None when the model object does not count them."""
+    usage = getattr(llm, "usage", None)
+    if not isinstance(usage, dict):
+        return None
+    return {
+        "input_tokens": sum(usage.get(name, 0) for name in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")),
+        "output_tokens": usage.get("output_tokens", 0),
+    }
+
+
 def _work(session_id: str, run_id: str, prompt: str, llm: Optional[LLM], trace_context) -> None:
     with tracing.restore(trace_context):  # a new thread starts without the callback's request id and parent span
         _work_traced(session_id, run_id, prompt, llm)
@@ -44,9 +55,10 @@ def _work_traced(session_id: str, run_id: str, prompt: str, llm: Optional[LLM]) 
     def on_state(state: str) -> None:
         _write(session_id, run_id, {"status": "running", "state": state, "label": pipeline.STATE_LABELS.get(state, state)})
 
+    llm = llm or pipeline.LLM()  # the pipeline would make this itself; made here so its token totals can be read afterwards
     try:
         result = pipeline.run(session_id, prompt, on_state=on_state, llm=llm)
-        payload = {"status": "done", "result": serialise(result)}
+        payload = {"status": "done", "result": serialise(result), "usage": _usage_of(llm)}
     except Exception:  # pipeline.run does not raise, but a serialisation failure must not leave the UI waiting
         payload = {"status": "done", "result": {"outcome": "error", "message": "Something went wrong while building your chart. Please try again.", "adjustments": [], "suggestions": [], "columns": []}}
     try:

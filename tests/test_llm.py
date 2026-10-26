@@ -207,3 +207,14 @@ def test_geo_suggestion_dropped_without_geo_columns():
 def test_suggestions_capped_at_three(profile):
     many = [Suggestion(label=f"S{i}", prompt=f"{k} of total sales by region") for i, k in enumerate(["Bar chart", "Pie chart", "Line chart", "Box plot", "Treemap"])]
     assert len(suggestions.finalise(many, profile)) == 3
+
+
+def test_usage_is_summed_over_calls(profile):
+    client = FakeClient(ModelResponse(outcome="plot", spec=bar_spec()))
+    usage = lambda: SimpleNamespace(input_tokens=28, cache_read_input_tokens=8000, cache_creation_input_tokens=300, output_tokens=60)
+    original = client._parse
+    client.beta.messages.parse = lambda **kw: SimpleNamespace(**{**vars(original(**kw)), "usage": usage()})
+    model = llm.LLM(client)
+    model.classify("bar of sales by region", profile)
+    model.classify("bar of sales by region", profile)
+    assert model.usage == {"input_tokens": 56, "cache_read_input_tokens": 16000, "cache_creation_input_tokens": 600, "output_tokens": 120}

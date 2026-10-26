@@ -53,9 +53,13 @@ def friendly_error(error: Exception) -> ChartbotError:
     return ChartbotError(messages.ERROR_MESSAGE, code="model_error")
 
 
+USAGE_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+
+
 class LLM:
     def __init__(self, client=None):
         self._client = client
+        self.usage = {name: 0 for name in USAGE_FIELDS}  # token totals over every call made through this instance
 
     @property
     def client(self):
@@ -87,6 +91,10 @@ class LLM:
         if span is not None:
             _record_response(span, response, usage)
         if usage is not None:
+            for name in USAGE_FIELDS:
+                count = getattr(usage, name, None)
+                if isinstance(count, int):
+                    self.usage[name] += count
             logger.info(
                 "model=%s input=%s cache_read=%s cache_write=%s output=%s",
                 model, getattr(usage, "input_tokens", None), getattr(usage, "cache_read_input_tokens", None),

@@ -161,7 +161,7 @@ def test_start_run_then_poll_to_a_chart(client, monkeypatch):
     run = started["run-store"]["data"]
     assert run["prompt"] == "Bar chart of total sales by region"
 
-    outputs = [("run-status", "children"), ("run-status", "style"), ("poll", "disabled")] + [(i, p) for i, p in appmodule.RESULT_OUTPUT_IDS]
+    outputs = [("run-status", "children"), ("run-status", "style"), ("poll", "disabled"), ("usage-store", "data")] + [(i, p) for i, p in appmodule.RESULT_OUTPUT_IDS]
     deadline, response = time.time() + 30, None
     while time.time() < deadline:
         response = call(client, outputs, [{"id": "poll", "property": "n_intervals", "value": 1}],

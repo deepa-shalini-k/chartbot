@@ -4,7 +4,7 @@ import logging
 import dash
 import dash_mantine_components as dmc
 import plotly.graph_objects as go
-from dash import ALL, Input, Output, State, callback, ctx, dcc, html, no_update
+from dash import ALL, ClientsideFunction, Input, Output, State, callback, ctx, dcc, html, no_update
 
 from chartbot import editor, jobs, pipeline, session, tracing, upload
 from chartbot.config import config
@@ -95,6 +95,7 @@ def _results_section():
         html.Div([
             html.Button("Download chart (HTML)", id="download-html-button", className="pickBtn", type="button", style={"height": "36px", "padding": "0 16px", "fontFamily": "inherit"}),
             html.Button("Download spec (JSON)", id="download-spec-button", className="pickBtn", type="button", style={"height": "36px", "padding": "0 16px", "fontFamily": "inherit"}),
+        html.Div(id="result-summary", style={"fontSize": "12px", "color": "#667085", "marginTop": "4px"}),
             dcc.Download(id="download-html"),
             dcc.Download(id="download-spec"),
         ], id="chart-actions", style={**HIDDEN, "gap": "10px", "marginTop": "8px", "justifyContent": "flex-end"}),
@@ -234,6 +235,7 @@ app.layout = dmc.MantineProvider(html.Div([
                 dcc.Interval(id="poll", interval=POLL_MS, disabled=True, n_intervals=0),
             ], id="visualizer-page", style={"marginTop": "10px"}),
             _gallery_page(),
+                dcc.Store(id="usage-store"),
         ], className="card", role="main"),
     ], className="shell"),
 ], className="viewport"))
@@ -358,6 +360,15 @@ app.clientside_callback(
 @callback(Output("dataset-explorer", "children"), Input("session-store", "data"))
 def show_dataset(data):
     """Preview the first rows from the saved Parquet, never the whole dataset."""
+# "Done in 9.4 s · ..." under the chart; assets/summary.js measures the time from the click to the chart being drawn
+app.clientside_callback(
+    ClientsideFunction("chartbot", "summary"),
+    Output("result-summary", "children"),
+    Input("usage-store", "data"),
+    prevent_initial_call=True,
+)
+
+
     if not data or not data.get("session_id") or not session.exists(data["session_id"]):
         return None
     try:
@@ -426,6 +437,7 @@ def start_run(_submit, suggestion_clicks, prompt_text, session_data, suggestions
     *_result_outputs(),
     Input("poll", "n_intervals"),
     State("run-store", "data"),
+    Output("usage-store", "data"),
     State("session-store", "data"),
     prevent_initial_call=True,
 )
@@ -433,15 +445,17 @@ def poll_run(_, run_data, session_data):
     """Show the stage the pipeline is in; when it finishes, show the result."""
     unchanged = (no_update,) * len(RESULT_OUTPUT_IDS)
     if not run_data or not session_data:
-        return no_update, no_update, True, *unchanged
+        return no_update, no_update, True, no_update, *unchanged
     status = jobs.poll(session_data["session_id"], run_data["run_id"])
     if status["status"] == "running":
         children, style = _status_view(status.get("label", "Working"))
-        return children, style, False, *unchanged
+        return children, style, False, no_update, *unchanged
     if status["status"] == "missing":
         children, style = _message_view("Your upload has expired. Please upload the file again.", "error")
-        return children, style, True, *unchanged
-    return None, HIDDEN, True, *_result_values(status["result"])
+        return children, style, True, no_update, *unchanged
+    usage = status.get("usage")
+    shown = status["result"].get("outcome") in ("plot", "plot_adjusted") and status["result"].get("figure")
+    return None, HIDDEN, True, {"run_id": run_data["run_id"], **usage} if usage and shown else None, *_result_values(status["result"])
 
 
 def _apply(spec_payload: dict, session_data):

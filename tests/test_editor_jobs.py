@@ -111,3 +111,16 @@ def test_job_decline_has_no_figure(sid):
 def test_poll_missing_session(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "SESSION_ROOT", str(tmp_path / "s"))
     assert jobs.poll("0" * 32, "abc")["status"] == "missing"
+
+
+def test_job_reports_total_input_tokens(sid):
+    class CountingLLM(FakeLLM):
+        usage = {"input_tokens": 28, "cache_read_input_tokens": 8000, "cache_creation_input_tokens": 300, "output_tokens": 116}
+
+    run_id = jobs.start(sid, "bar of sales by region", llm=CountingLLM(ModelResponse(outcome="plot", spec=bar())))
+    assert wait_done(sid, run_id)["usage"] == {"input_tokens": 8328, "output_tokens": 116}
+
+
+def test_job_without_a_token_count_reports_none(sid):
+    run_id = jobs.start(sid, "bar of sales by region", llm=FakeLLM(ModelResponse(outcome="plot", spec=bar())))
+    assert wait_done(sid, run_id)["usage"] is None
