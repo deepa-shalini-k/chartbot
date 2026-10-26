@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict
 
 from chartbot import messages, prompts
+from chartbot import tracing
 from chartbot.tracing import enabled as tracing_enabled, traced
 from chartbot.config import config
 from chartbot.errors import ChartbotError
@@ -60,8 +61,10 @@ class LLM:
     def client(self):
         return self._client or get_client()
 
-    def _parse(self, model: str, system: list[dict], user: str, output: type[BaseModel], max_tokens: int, span=None):
-        """The API call. `span` (the caller's trace span) receives the request, raw response, parsed output and token counts."""
+    def _parse(self, model: str, system: list[dict], user: str, output: type[BaseModel], max_tokens: int, span=None,
+               profile_text: Optional[str] = None):
+        """The API call. `span` (the caller's trace span) receives the request, raw response, parsed output and token counts.
+        `profile_text` is the dataset profile as it appears in the prompt; the span refers to it instead of repeating it."""
         kwargs = dict(
             model=model,
             max_tokens=max_tokens,
@@ -74,7 +77,7 @@ class LLM:
         if config.USE_FALLBACKS:
             kwargs.update(betas=[FALLBACK_BETA], fallbacks="default")
         if span is not None:
-            span.set(model=model, system=system, user=user, max_tokens=max_tokens, output_schema=output.__name__,
+            span.set(model=model, system=_system_refs(system), user=_without(user, profile_text), max_tokens=max_tokens, output_schema=output.__name__,
                      thinking=kwargs["thinking"], output_config=kwargs["output_config"])
         try:
             response = self.client.beta.messages.parse(**kwargs)
@@ -104,7 +107,7 @@ class LLM:
         ]
         with traced("sonnet_call", purpose="classify") as span:
             wire = self._parse(config.MODEL_MAIN, system, prompts.request_block(user_prompt), WireResponse,
-                               config.MAX_OUTPUT_TOKENS, span=span)
+                               config.MAX_OUTPUT_TOKENS, span=span)  # the profile is a system block, which _system_refs spots
             try:
                 response = response_from_wire(wire)
             except (ValueError, TypeError) as error:  # a bad argument name or value in the model's spec
@@ -115,22 +118,44 @@ class LLM:
             return response
 
     def write_transform(self, user_prompt: str, profile: dict, description: str, spec: ChartSpec) -> TransformCode:
+        profile_text = prompts.profile_block(profile)
         task = prompts.TRANSFORM_TASK.format(
-            profile=prompts.profile_block(profile), request=prompts.request_block(user_prompt),
+            profile=profile_text, request=prompts.request_block(user_prompt),
             description=description, chart_type=spec.chart_type,
         )
         system = [{"type": "text", "text": prompts.TRANSFORM_SYSTEM, "cache_control": {"type": "ephemeral", "ttl": "1h"}}]
         with traced("sonnet_call", purpose="write_transform") as span:
-            return self._parse(config.MODEL_MAIN, system, task, TransformCode, config.TRANSFORM_MAX_TOKENS, span=span)
+            return self._parse(config.MODEL_MAIN, system, task, TransformCode, config.TRANSFORM_MAX_TOKENS, span=span,
+                               profile_text=profile_text)
 
     def rewrite_transform(self, user_prompt: str, profile: dict, description: str, code: str, error: str) -> TransformCode:
+        profile_text = prompts.profile_block(profile)
         task = prompts.TRANSFORM_RETRY.format(
-            profile=prompts.profile_block(profile), request=prompts.request_block(user_prompt),
+            profile=profile_text, request=prompts.request_block(user_prompt),
             description=description, code=code, error=error[:1500],
         )
         system = [{"type": "text", "text": prompts.TRANSFORM_SYSTEM, "cache_control": {"type": "ephemeral", "ttl": "1h"}}]
         with traced("opus_retry", purpose="rewrite_transform") as span:
-            return self._parse(config.MODEL_RETRY, system, task, TransformCode, config.TRANSFORM_MAX_TOKENS, span=span)
+            return self._parse(config.MODEL_RETRY, system, task, TransformCode, config.TRANSFORM_MAX_TOKENS, span=span,
+                               profile_text=profile_text)
+
+
+PROFILE_MARK = "<dataset_profile>"
+
+
+def _system_refs(system: list[dict]) -> list[dict]:
+    """System blocks for the trace: a hash and length for each prompt (full text stored once under prompts/), and for the
+    dataset profile a reference to the request, whose profile span holds it."""
+    refs = []
+    for block in system:
+        text = block.get("text", "")
+        ref = {"profile_ref": tracing.profile_ref(), "length": len(text)} if text.startswith(PROFILE_MARK) else tracing.prompt_ref(text)
+        refs.append({"type": block.get("type"), **ref, **({"cache_control": block["cache_control"]} if "cache_control" in block else {})})
+    return refs
+
+
+def _without(user: str, profile_text: Optional[str]) -> str:
+    return user.replace(profile_text, f"[dataset profile omitted: see the profile span of request {tracing.profile_ref()}]") if profile_text else user
 
 
 def _record_response(span, response, usage) -> None:

@@ -14,6 +14,7 @@ include user data and prompts, so the trace directory must stay on the machine (
 import contextvars
 import datetime as dt
 import functools
+import hashlib
 import json
 import logging
 import os
@@ -28,11 +29,14 @@ from typing import Any, Callable, Optional
 logger = logging.getLogger(__name__)
 
 ENV_VAR = "CHARTBOT_TRACE_DIR"
-FRAME_HEAD_ROWS = 20  # a DataFrame in a payload is its shape, dtypes and first rows, never the whole frame
+FRAME_HEAD_ROWS = 3  # a DataFrame in a payload is its shape, dtypes and first rows, never the whole frame
+PROMPT_DIR = "prompts"  # under the trace directory: <sha256 prefix>.txt, one file per distinct system prompt
+HASH_CHARS = 16
 
 _request_id: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("chartbot_request_id", default=None)
 _parent_span: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("chartbot_parent_span", default=None)
 _write_lock = threading.Lock()
+_stored_prompts: set[tuple[str, str]] = set()  # (trace dir, hash) already written by this process
 
 
 REPO_LOGS = os.path.realpath(os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs"))
@@ -122,6 +126,36 @@ def restore(snapshot: tuple[Optional[str], Optional[str]]):
     finally:
         _parent_span.reset(tokens[1])
         _request_id.reset(tokens[0])
+
+
+# --- compact payload pieces ---------------------------------------------------------------------------------------
+
+def frame_meta(df) -> dict:
+    """What a span records about a DataFrame it was given: shape and dtypes, no rows."""
+    return {"shape": list(df.shape), "dtypes": {str(c): str(t) for c, t in df.dtypes.items()}}
+
+
+def profile_ref() -> Optional[str]:
+    """Stands in for the dataset profile on any span but the one that holds it: the request id to look it up by."""
+    return current_request_id()
+
+
+def prompt_ref(text: str) -> dict:
+    """A long, repeated prompt as {sha256, length}. The text goes to <trace dir>/prompts/<sha256>.txt once per process."""
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:HASH_CHARS]
+    directory = trace_dir()
+    if directory is not None and (directory, digest) not in _stored_prompts:
+        try:
+            folder = os.path.join(directory, PROMPT_DIR)
+            target = os.path.join(folder, f"{digest}.txt")
+            os.makedirs(folder, exist_ok=True)
+            if not os.path.exists(target):
+                with open(target, "w", encoding="utf-8", newline="") as handle:
+                    handle.write(text)
+            _stored_prompts.add((directory, digest))
+        except OSError:
+            logger.debug("Could not store prompt %s", digest, exc_info=True)
+    return {"sha256": digest, "length": len(text)}
 
 
 # --- spans --------------------------------------------------------------------------------------------------------

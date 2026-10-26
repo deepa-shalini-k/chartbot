@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from chartbot import jobs, llm, pipeline, session, trace_view, tracing
+from chartbot import jobs, llm, pipeline, prompts, session, trace_view, tracing
 from chartbot.config import config
 from chartbot.errors import TransformError
 from chartbot.schema import ModelResponse
@@ -312,7 +312,12 @@ def test_model_call_records_prompt_response_tokens_and_cache_hit(trace_dir):
     llm.LLM(client).classify("bar of sales by region", profile_dataframe(sample_df()))
     span = [s for s in read_spans(trace_dir) if s["stage"] == "sonnet_call"][0]["payload"]
     assert span["purpose"] == "classify" and span["model"] == config.MODEL_MAIN
-    assert "bar of sales by region" in span["user"] and span["system"][0]["text"]
+    assert "bar of sales by region" in span["user"]
+    static, profile_block = span["system"]
+    assert "text" not in static and len(static["sha256"]) == tracing.HASH_CHARS and static["length"] == len(prompts.system_prompt())
+    assert profile_block["profile_ref"] is None and "sha256" not in profile_block  # no request bound in this test
+    stored = trace_dir / "prompts" / f"{static['sha256']}.txt"
+    assert stored.read_text(encoding="utf-8") == prompts.system_prompt()
     assert span["tokens"] == {"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 7, "cache_creation_input_tokens": 0}
     assert span["cache_hit"] is True
     assert span["parsed_output"]["outcome"] == "plot" and span["converted"]["spec"]["chart_type"] == "bar"
@@ -424,3 +429,123 @@ def test_viewer_shows_orphan_spans_as_roots():
     spans = [{"request_id": "r", "span_id": "c", "stage": "child", "parent": "gone", "start": "2026-01-01T00:00:00.000+00:00",
               "duration_ms": 1.0, "outcome": "ok", "error": None, "payload": {}}]
     assert trace_view.format_tree(spans).startswith("child")
+
+
+# --- payload size: one profile per request, no input rows, prompts by hash ------------------------------------------
+
+class SequenceClient:
+    """Answers classify with an envelope that needs a transform, then write_transform with GOOD_TRANSFORM."""
+
+    def __init__(self):
+        from chartbot.llm import TransformCode
+        from tests.helpers import to_wire
+        response = ModelResponse(outcome="plot", spec=bar(), needs_transform=True, transform_description="adds the share")
+        self.queue = [to_wire(response), TransformCode(code=GOOD_TRANSFORM, output_columns=["region", "sales", "share"])]
+        self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self._parse))
+
+    def _parse(self, **kwargs):
+        return SimpleNamespace(parsed_output=self.queue.pop(0), stop_reason="end_turn", usage=None)
+
+
+def upload_ten_rows(tmp_path, monkeypatch):
+    import app as appmodule
+    monkeypatch.setattr(config, "SESSION_ROOT", str(tmp_path / "sessions"))
+    rows = "\n".join(f"{r},{i}" for i, r in enumerate(["N", "S", "E", "W", "N", "S", "E", "W", "N", "S"], start=1))
+    res = appmodule.app.server.test_client().post("/upload", data=f"region,sales\n{rows}\n".encode(), headers={"X-Filename": "t.csv"})
+    return res.get_json()
+
+
+def full_run(trace_dir, tmp_path, monkeypatch, runs=1):
+    body = upload_ten_rows(tmp_path, monkeypatch)
+    for _ in range(runs):
+        with tracing.bind(body["request_id"]):
+            result = pipeline.run(body["session_id"], "bar of sales by region", llm=llm.LLM(SequenceClient()))
+        assert result.ok
+    return body, read_spans(trace_dir)
+
+
+def test_a_full_run_records_one_profile_per_request(trace_dir, tmp_path, monkeypatch):
+    body, spans = full_run(trace_dir, tmp_path, monkeypatch, runs=2)
+    holders = [s for s in spans if "profile" in s["payload"]]
+    assert [s["stage"] for s in holders] == ["profile"] and holders[0]["request_id"] == body["request_id"]
+    profile_text = json.dumps(holders[0]["payload"]["profile"], ensure_ascii=False)
+    for span in spans:
+        if span is not holders[0]:
+            text = json.dumps(span["payload"], ensure_ascii=False)
+            assert profile_text not in text and "<dataset_profile>" not in text, span["stage"]
+    assert {"sonnet_call", "sandbox", "transform", "prep"} <= {s["stage"] for s in spans}
+
+
+def test_spans_refer_to_the_profile_by_request_id(trace_dir, tmp_path, monkeypatch):
+    body, spans = full_run(trace_dir, tmp_path, monkeypatch)
+    for span in spans:
+        if span["stage"] in ("prep", "transform", "sandbox"):
+            assert span["payload"]["profile_ref"] == body["request_id"] == span["request_id"]
+    classify, write = [s["payload"] for s in spans if s["stage"] == "sonnet_call"]
+    assert classify["purpose"] == "classify" and write["purpose"] == "write_transform"
+    assert [b.get("profile_ref") for b in classify["system"]] == [None, body["request_id"]]
+    assert "[dataset profile omitted: see the profile span of request" in write["user"]  # the pointer replaces the profile text
+    assert "bar of sales by region" in write["user"]  # the rest of the prompt stays
+
+
+def test_prep_transform_and_sandbox_log_input_shape_and_output_head_only(trace_dir, tmp_path, monkeypatch):
+    _, spans = full_run(trace_dir, tmp_path, monkeypatch)
+    checked = 0
+    for span in spans:
+        if span["stage"] not in ("prep", "transform", "sandbox"):
+            continue
+        payload = span["payload"]
+        assert set(payload["input"]) == {"shape", "dtypes"}, span["stage"]  # no input rows
+        assert set(payload["output"]) == {"shape", "dtypes", "head"} and len(payload["output"]["head"]) <= 3
+        checked += 1
+    assert checked == 3
+    assert [s for s in spans if s["stage"] == "prep"][0]["payload"]["input"]["shape"] == [10, 2]
+
+
+def test_system_prompts_are_stored_once_and_referenced_by_hash(trace_dir, tmp_path, monkeypatch):
+    _, spans = full_run(trace_dir, tmp_path, monkeypatch, runs=2)
+    calls = [s for s in spans if s["stage"] == "sonnet_call"]
+    hashes = {b["sha256"] for s in calls for b in s["payload"]["system"] if "sha256" in b}
+    files = sorted(p.stem for p in (trace_dir / "prompts").glob("*.txt"))
+    assert files == sorted(hashes) and len(files) == 2  # the classify prompt and the transform prompt
+    assert all("text" not in b for s in calls for b in s["payload"]["system"])
+    stat = {p: p.stat().st_mtime_ns for p in (trace_dir / "prompts").glob("*.txt")}
+    tracing.prompt_ref(prompts.system_prompt())  # same process, same prompt: the file is not rewritten
+    assert {p: p.stat().st_mtime_ns for p in (trace_dir / "prompts").glob("*.txt")} == stat
+
+
+def test_a_prompt_file_that_already_exists_is_left_alone(trace_dir):
+    folder = trace_dir / "prompts"
+    folder.mkdir(parents=True)
+    ref = tracing.prompt_ref("hello")
+    (folder / f"{ref['sha256']}.txt").write_text("edited by hand", encoding="utf-8")
+    tracing._stored_prompts.clear()
+    assert tracing.prompt_ref("hello") == ref
+    assert (folder / f"{ref['sha256']}.txt").read_text(encoding="utf-8") == "edited by hand"
+
+
+def test_viewer_full_resolves_profile_and_prompt_references_once(trace_dir, capsys):
+    with tracing.bind("rrrr9999"):
+        with traced("profile", profile={"rows": 3, "marker": "PROFILE-MARK"}):
+            pass
+        system = [{"type": "text", **tracing.prompt_ref("SYSTEM TEXT line1\nline2")},
+                  {"type": "text", "profile_ref": "rrrr9999", "length": 5}]
+        for _ in range(2):
+            with traced("sonnet_call", system=system):
+                pass
+    assert trace_view.main(["rrrr", "--dir", str(trace_dir)]) == 0
+    short = capsys.readouterr().out
+    assert "SYSTEM TEXT" not in short and "PROFILE-MARK" not in short and len(short.splitlines()) == 4
+    assert trace_view.main(["rrrr", "--dir", str(trace_dir), "--full"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("SYSTEM TEXT line1") == 1 and out.count("line2") == 1  # resolved, and only the first time
+    assert out.count('"marker": "PROFILE-MARK"') == 2  # the profile span's own payload, plus the single resolution
+
+
+def test_viewer_says_so_when_a_reference_cannot_be_resolved(trace_dir, capsys):
+    with tracing.bind("rrrr8888"):
+        with traced("sonnet_call", system=[{"sha256": "0" * 16, "length": 3}, {"profile_ref": "rrrr8888", "length": 1}]):
+            pass
+    trace_view.main(["rrrr8888", "--dir", str(trace_dir), "--full"])
+    out = capsys.readouterr().out
+    assert "not found" in out and "no profile span" in out

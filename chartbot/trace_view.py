@@ -2,7 +2,8 @@
 
     python -m chartbot.trace_view                 recent requests
     python -m chartbot.trace_view 3f9a            one request (an id prefix is enough)
-    python -m chartbot.trace_view 3f9a --full     ... with every span's payload
+    python -m chartbot.trace_view 3f9a --full     ... with every span's payload, and the profile and system prompts
+                                                  they refer to (each is printed in full the first time it is met)
 
 The directory is --dir, else $CHARTBOT_TRACE_DIR.
 """
@@ -14,7 +15,7 @@ import sys
 from collections import defaultdict
 from typing import Optional
 
-from chartbot.tracing import ENV_VAR
+from chartbot.tracing import ENV_VAR, PROMPT_DIR
 
 
 UNATTRIBUTED = "unattributed"
@@ -81,8 +82,41 @@ def _tree_glyphs() -> tuple[str, str, str, str]:
         return ASCII_TREE
 
 
-def format_tree(spans: list[dict], full: bool = False, glyphs: Optional[tuple] = None) -> str:
+def _references(payload) -> list[tuple[str, str]]:
+    """The ("prompt", hash) and ("profile", request id) references anywhere in a payload, in order."""
+    found: list[tuple[str, str]] = []
+    if isinstance(payload, dict):
+        if isinstance(payload.get("sha256"), str):
+            found.append(("prompt", payload["sha256"]))
+        if isinstance(payload.get("profile_ref"), str):
+            found.append(("profile", payload["profile_ref"]))
+        for value in payload.values():
+            found += _references(value)
+    elif isinstance(payload, list):
+        for value in payload:
+            found += _references(value)
+    return found
+
+
+def _resolve(kind: str, key: str, spans: list[dict], directory: Optional[str]) -> str:
+    if kind == "prompt":
+        path = os.path.join(directory or "", PROMPT_DIR, os.path.basename(key) + ".txt")
+        try:
+            with open(path, encoding="utf-8", newline="") as handle:
+                return handle.read()
+        except OSError:
+            return f"(prompt file {path} not found)"
+    holder = next((s for s in spans if s["stage"] == "profile" and "profile" in s.get("payload", {})), None)
+    if holder is None:
+        return f"(no profile span for request {key} in these traces)"
+    return json.dumps(holder["payload"]["profile"], indent=2, ensure_ascii=False)
+
+
+def format_tree(spans: list[dict], full: bool = False, glyphs: Optional[tuple] = None, directory: Optional[str] = None) -> str:
+    """With `full`, payloads are printed and so is whatever they refer to (system prompts by hash from <directory>/prompts/,
+    the dataset profile from the request's profile span), once each."""
     corner, tee, bar, _ = glyphs or UNICODE_TREE
+    shown: set[tuple[str, str]] = set()
     ids = {s["span_id"] for s in spans}
     children: dict[Optional[str], list[dict]] = defaultdict(list)
     for span in spans:
@@ -105,6 +139,14 @@ def format_tree(spans: list[dict], full: bool = False, glyphs: Optional[tuple] =
                 pad = inner + (bar if children.get(span["span_id"]) else "   ")
                 for text in json.dumps(span["payload"], indent=2, ensure_ascii=False).splitlines():
                     lines.append(f"{pad}{text}")
+                for ref in _references(span["payload"]):
+                    if ref in shown:
+                        continue
+                    shown.add(ref)
+                    label = f"system prompt {ref[1]}" if ref[0] == "prompt" else f"dataset profile of request {ref[1]}"
+                    lines.append(f"{pad}--- {label} ---")
+                    lines.extend(f"{pad}{text}" for text in _resolve(*ref, spans, directory).splitlines())
+                    lines.append(f"{pad}--- end ---")
             walk(span["span_id"], inner)
 
     walk(None, "")
@@ -122,7 +164,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m chartbot.trace_view", description="Inspect local chartbot traces.")
     parser.add_argument("request_id", nargs="?", help="request id (or a unique prefix) to print as a tree")
     parser.add_argument("--dir", default=os.environ.get(ENV_VAR), help=f"trace directory (default: ${ENV_VAR})")
-    parser.add_argument("--full", action="store_true", help="include each span's payload")
+    parser.add_argument("--full", action="store_true", help="include each span's payload, with the profile and system prompts it refers to")
     parser.add_argument("--limit", type=int, default=20, help="how many recent requests to list (default 20)")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):  # payloads may hold characters the console cannot encode
@@ -143,7 +185,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"No single request matches '{args.request_id}'.", file=sys.stderr)
         return 1
     print(f"request {request_id}")
-    print(format_tree(grouped[request_id], full=args.full, glyphs=_tree_glyphs()))
+    print(format_tree(grouped[request_id], full=args.full, glyphs=_tree_glyphs(), directory=args.dir))
     return 0
 
 

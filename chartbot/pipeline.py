@@ -83,7 +83,8 @@ def _error(error: ChartbotError, prompt: str) -> Result:
 def _run_transform(llm: LLM, prompt: str, profile: dict, response: ModelResponse, df: pd.DataFrame,
                    on_state: StateCallback) -> tuple[pd.DataFrame, str]:
     """Sonnet writes transform(df); on failure Opus rewrites it once. Returns the data and the code that worked."""
-    with traced("transform", description=response.transform_description, input=df) as span:
+    with traced("transform", description=response.transform_description, input=tracing.frame_meta(df),
+                profile_ref=tracing.profile_ref()) as span:
         on_state(PREPARING)
         written = llm.write_transform(prompt, profile, response.transform_description, response.spec)
         span.set(code=written.code, retried=False)
