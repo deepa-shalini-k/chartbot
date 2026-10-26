@@ -73,11 +73,12 @@ def convert_locations(chart_type: str, args: dict, df: pd.DataFrame) -> tuple[di
     country_hits = (distinct.str.lower().isin(COUNTRIES) | distinct.str.upper().isin(COUNTRY_CODES)).mean()
 
     if args.get("locationmode") == "USA-states" or (state_hits >= 0.8 and state_hits >= country_hits):
-        codes = lowered.map(US_STATES).fillna(text.where(text.str.upper().isin(US_STATE_CODES)).str.upper())
+        by_name = lowered.map(US_STATES)
+        codes = by_name.where(by_name.notna(), text.where(text.str.upper().isin(US_STATE_CODES)).str.upper())
         mapper_name, mode, scope = "state", "USA-states", "usa"
     else:
         by_name = lowered.map(COUNTRIES)
-        codes = by_name.fillna(text.where(text.str.upper().isin(COUNTRY_CODES)).str.upper())
+        codes = by_name.where(by_name.notna(), text.where(text.str.upper().isin(COUNTRY_CODES)).str.upper())
         mapper_name, mode, scope = "country", "ISO-3", args.get("scope")
     missing = codes.isna()
     if missing.all():

@@ -142,7 +142,7 @@ def render(spec: ChartSpec, df: pd.DataFrame) -> tuple[go.Figure, list[str]]:
     notes += n
     if df.empty:
         raise EmptyResult("No rows are left to plot.")
-    labels = hooks.normalise_labels(args, spec.labels, set(df.columns))
+    labels = hooks.normalise_labels(args, spec.label_dict(), set(df.columns))
 
     layout_hint: dict = {}
     try:
@@ -214,7 +214,7 @@ def _render_px(chart_type, args, df, user_colours, labels):
 
 def _style(fig: go.Figure, spec: ChartSpec, args: dict, df: pd.DataFrame, layout_hint: dict) -> None:
     has_legend_var = any(args.get(r) in df.columns for r in ("color", "symbol", "line_group"))
-    theme.apply_layout(fig, spec.title, spec.labels, has_legend_var)
+    theme.apply_layout(fig, spec.title, has_legend_var)
     axis = layout_hint.get("category_axis")
     if axis:
         (fig.update_xaxes if axis[0] == "x" else fig.update_yaxes)(categoryorder=axis[1])

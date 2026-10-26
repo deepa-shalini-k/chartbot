@@ -35,6 +35,7 @@ class Config:
     # Models
     MODEL_MAIN: str = field(default_factory=lambda: os.getenv("MODEL_MAIN", "claude-sonnet-5-5"))
     MODEL_RETRY: str = field(default_factory=lambda: os.getenv("MODEL_RETRY", "claude-opus-5-5"))
+    USE_FALLBACKS: bool = field(default_factory=lambda: os.getenv("USE_FALLBACKS", "1") == "1")
     MAX_OUTPUT_TOKENS: int = 4000
     TRANSFORM_MAX_TOKENS: int = 3000
 

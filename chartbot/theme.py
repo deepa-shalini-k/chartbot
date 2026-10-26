@@ -33,7 +33,7 @@ def user_colours(colors: list[str] | None) -> list[str] | None:
     return [NAMED_COLOURS.get(c.strip().lower(), c.strip()) for c in colors]
 
 
-def apply_layout(fig: go.Figure, title: str, labels: dict | None = None, has_legend_var: bool = False) -> go.Figure:
+def apply_layout(fig: go.Figure, title: str, has_legend_var: bool = False) -> go.Figure:
     fig.update_layout(
         title=title,
         height=config.CHART_HEIGHT,
