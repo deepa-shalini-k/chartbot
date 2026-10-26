@@ -73,8 +73,8 @@ def load_text(session_id: str, name: str, root: str | None = None) -> str | None
         return None
 
 
-def load_dataframe(session_id: str, root: str | None = None) -> pd.DataFrame:
-    return pd.read_parquet(path(session_id, "data.parquet", root))
+def load_dataframe(session_id: str, root: str | None = None, name: str = "data.parquet") -> pd.DataFrame:
+    return pd.read_parquet(path(session_id, name, root))
 
 
 def cleanup_expired(root: str | None = None, ttl_seconds: int | None = None, now: float | None = None) -> int:
