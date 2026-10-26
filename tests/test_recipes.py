@@ -188,3 +188,21 @@ def test_validator_returns_errors_without_raising():
 def test_hooks_prettify_labels():
     labels = hooks.normalise_labels({"x": "total_sales"}, None, {"total_sales"})
     assert labels["total_sales"] == "Total sales"
+
+
+@pytest.mark.parametrize("colors", [["Blues"], ["viridis"], ["blue"], ["#0072B2", "orange"]])
+def test_continuous_colour_requests_never_break_the_chart(colors):
+    fig, _ = dispatch.render(make("choropleth", {"locations": "state", "color": "sales"}, colors=colors), sample_df())
+    assert fig.data[0].locations is not None
+
+
+@pytest.mark.parametrize("colors", [["Blues"], ["blue"]])
+def test_colour_requests_on_categorical_charts(colors):
+    fig, _ = dispatch.render(make("bar", {"x": "region", "y": "sales", "color": "category"}, colors=colors), sample_df())
+    assert len(fig.data) == 3
+
+
+def test_unrecognised_colours_fall_back_and_say_so():
+    fig, notes = dispatch.render(make("bar", {"x": "region", "y": "sales"}, colors=["notacolour"]), sample_df())
+    assert any("not recognised" in n for n in notes)
+    assert fig.data[0].marker.color == "#0072B2"

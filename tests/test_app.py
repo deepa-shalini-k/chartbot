@@ -14,7 +14,7 @@ from tests.fixtures import sample_df
 from tests.test_pipeline import FakeLLM, bar
 
 # Components created at run time by callbacks (pattern-matched or rendered inside results)
-DYNAMIC_IDS = {"suggestion", "role", "retry-button"}
+DYNAMIC_IDS = {"suggestion", "role"}
 
 
 @pytest.fixture
@@ -149,7 +149,7 @@ def test_start_run_then_poll_to_a_chart(client, monkeypatch):
         client,
         [("run-store", "data"), ("poll", "disabled"), ("run-status", "children"), ("run-status", "style"),
          ("result-section", "style"), ("prompt-textarea", "value")],
-        [{"id": "submit-button", "property": "n_clicks", "value": 1}, {"id": "retry-button", "property": "n_clicks", "value": None},
+        [{"id": "submit-button", "property": "n_clicks", "value": 1}, 
          [{"id": {"type": "suggestion", "index": 0}, "property": "n_clicks", "value": 0}]],
         [{"id": "prompt-textarea", "property": "value", "value": "Bar chart of total sales by region"},
          {"id": "session-store", "property": "data", "value": sess},
@@ -183,7 +183,7 @@ def test_missing_upload_gives_a_clear_message(client):
         client,
         [("run-store", "data"), ("poll", "disabled"), ("run-status", "children"), ("run-status", "style"),
          ("result-section", "style"), ("prompt-textarea", "value")],
-        [{"id": "submit-button", "property": "n_clicks", "value": 1}, {"id": "retry-button", "property": "n_clicks", "value": None},
+        [{"id": "submit-button", "property": "n_clicks", "value": 1}, 
          [{"id": {"type": "suggestion", "index": 0}, "property": "n_clicks", "value": 0}]],
         [{"id": "prompt-textarea", "property": "value", "value": "Bar chart"}, {"id": "session-store", "property": "data", "value": {"session_id": "0" * 32}},
          {"id": "suggestions-store", "property": "data", "value": None}, {"id": "run-store", "property": "data", "value": None}],
@@ -221,10 +221,20 @@ def test_decline_renders_suggestions_as_buttons():
     assert [b.id["index"] for b in buttons] == [0]
 
 
-def test_error_result_has_a_retry_button():
+def test_error_result_says_how_to_retry():
     values = appmodule._result_values({"outcome": "error", "message": "Rate limit exceeded.", "suggestions": [], "columns": [], "adjustments": []})
-    alert = values[appmodule.RESULT_OUTPUT_IDS.index(("result-message", "children"))]
-    assert any(getattr(c, "id", None) == "retry-button" for c in _all(alert))
+    from plotly.utils import PlotlyJSONEncoder
+    assert "Visualise" in json.dumps(values[appmodule.RESULT_OUTPUT_IDS.index(("result-message", "children"))], cls=PlotlyJSONEncoder)
+
+
+def test_every_input_of_a_callback_exists_in_the_initial_layout(client):
+    """Dash does not fire a callback when any of its Inputs is missing from the layout, so none may be created later."""
+    layout_ids = _layout_ids(appmodule.app.layout)
+    for dep in client.get("/_dash-dependencies").get_json():
+        for item in dep["inputs"]:
+            ident = item["id"]
+            if isinstance(ident, str) and not ident.startswith("{"):
+                assert ident in layout_ids, f"Input {ident} is only created at run time, so its callback would never fire"
 
 
 def _prepared_session(client, monkeypatch):

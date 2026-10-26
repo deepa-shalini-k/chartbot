@@ -307,8 +307,7 @@ def _result_values(result: dict):
     else:
         message = _alert(html.Div([
             html.Div(result.get("message") or "Something went wrong while building your chart."),
-            html.Button("Try again", id="retry-button", className="pickBtn", type="button", n_clicks=0,
-                        style={"height": "34px", "padding": "0 16px", "fontFamily": "inherit", "marginTop": "10px"}),
+            html.Div("Press Visualise to try again.", style={"marginTop": "6px", "fontSize": "12px", "color": "#667085"}),
         ]), "Something went wrong", "red")
     return (
         SHOWN, message, suggestions_view, None, None, {}, HIDDEN, HIDDEN, HIDDEN, None, [], suggestions,
@@ -387,7 +386,6 @@ def show_dataset(data):
     Output("result-section", "style", allow_duplicate=True),
     Output("prompt-textarea", "value", allow_duplicate=True),
     Input("submit-button", "n_clicks"),
-    Input("retry-button", "n_clicks"),
     Input({"type": "suggestion", "index": ALL}, "n_clicks"),
     State("prompt-textarea", "value"),
     State("session-store", "data"),
@@ -395,15 +393,13 @@ def show_dataset(data):
     State("run-store", "data"),
     prevent_initial_call=True,
 )
-def start_run(_submit, _retry, suggestion_clicks, prompt_text, session_data, suggestions, run_data):
+def start_run(_submit, suggestion_clicks, prompt_text, session_data, suggestions, run_data):
     """Begin a run in the background and return at once, so the page can show real progress."""
     trigger = ctx.triggered_id
     if isinstance(trigger, dict):
         if not any(suggestion_clicks or []) or not suggestions or trigger["index"] >= len(suggestions):
             return (no_update,) * 6
         prompt = suggestions[trigger["index"]]["prompt"]
-    elif trigger == "retry-button":
-        prompt = (run_data or {}).get("prompt")
     elif trigger == "submit-button":
         prompt = prompt_text
     else:

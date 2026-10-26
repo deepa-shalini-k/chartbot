@@ -50,7 +50,7 @@ Supported chart types, and the fields each needs:
 Rules for the spec:
 - Column names must match the profile exactly. Arguments refer to the columns of the data AFTER `prep` (or after the transform, see below).
 - `title` is always set. `labels` gives readable axis and legend text keyed by role (x, y, color, ...), including units where the profile makes them clear.
-- `colors` stays [] unless the user named colours. The app applies colour-vision-friendly palettes itself.
+- `colors` stays [] unless the user named colours or a colour scale. The app applies colour-vision-friendly palettes itself. When the user names colours ("in red and blue", "#D55E00") list them. When they ask for a colour scale or palette ("a blue colour scale", "Viridis") give ONE entry that is a Plotly scale name such as Blues, Greens, Reds, Purples, Oranges, Greys or Viridis.
 - Bar charts, pies and similar summaries need ONE row per category. If the data has many rows per category, add a `group_by` prep step with the right aggregation. Do not leave aggregation to the chart.
 - Maps: for state or country charts set `locations` to the column; the app converts names to codes. Do not set locationmode or scope unless needed.
 - To answer a question with a single number, aggregate in `prep` and pick the best chart (usually a bar), then put the answer in `headline` (see below).

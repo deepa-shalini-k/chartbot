@@ -5,6 +5,7 @@ import logging
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+from plotly.colors import sample_colorscale
 
 from chartbot import theme, validate
 from chartbot.errors import EmptyResult, RecipeError
@@ -50,7 +51,8 @@ def _is_numeric(series: pd.Series) -> bool:
     return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
 
 
-def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str] | None, accepted: set[str]) -> dict:
+def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str] | None, accepted: set[str],
+                   scale_name: str | None = None) -> dict:
     """Always set colours explicitly: never rely on Plotly's default sequence."""
     out: dict = {}
     colour_col = args.get("color")
@@ -60,7 +62,9 @@ def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str
         colour_col = colour_col or args.get("z")
     if continuous:
         values = df[colour_col].dropna() if colour_col in df.columns else pd.Series(dtype=float)
-        if user:
+        if scale_name:
+            scale = scale_name
+        elif user:
             scale = user if len(user) > 1 else ["#F2F4F7", user[0]]
         elif len(values) and values.min() < 0 < values.max():
             scale = theme.DIVERGING
@@ -72,6 +76,8 @@ def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str
             out["color_continuous_scale"] = scale
     else:
         n = df[colour_col].nunique() if colour_col in df.columns else 1
+        if scale_name and not user:
+            user = sample_colorscale(scale_name, [0.3 + 0.6 * i / max(n - 1, 1) for i in range(max(n, 1))])
         palette = user or theme.categorical_palette(n)
         if "color_discrete_sequence" in accepted:
             out["color_discrete_sequence"] = palette
@@ -126,7 +132,10 @@ def render(spec: ChartSpec, df: pd.DataFrame) -> tuple[go.Figure, list[str]]:
     chart_type = spec.chart_type
     args = spec.clean_args()
     notes: list[str] = []
-    user_colours = theme.user_colours(spec.colors)
+    scale_name = theme.named_scale(spec.colors)
+    user_colours, unrecognised = (None, []) if scale_name else theme.split_valid_colours(theme.user_colours(spec.colors))
+    if unrecognised:
+        notes.append(f"Colours that were not recognised were ignored and the default colours used: {', '.join(unrecognised)}.")
 
     args, df, n = hooks.cast_numeric_categories(chart_type, args, df)
     notes += n
@@ -151,7 +160,7 @@ def render(spec: ChartSpec, df: pd.DataFrame) -> tuple[go.Figure, list[str]]:
             fig, n = builder(args, df, user_colours, labels)
             notes += n
         else:
-            fig, n, layout_hint = _render_px(chart_type, args, df, user_colours, labels)
+            fig, n, layout_hint = _render_px(chart_type, args, df, user_colours, labels, scale_name)
             notes += n
     except RecipeError:
         raise
@@ -163,7 +172,7 @@ def render(spec: ChartSpec, df: pd.DataFrame) -> tuple[go.Figure, list[str]]:
     return fig, notes
 
 
-def _render_px(chart_type, args, df, user_colours, labels):
+def _render_px(chart_type, args, df, user_colours, labels, scale_name=None):
     notes: list[str] = []
     layout_hint: dict = {}
     function = getattr(px, chart_type)
@@ -183,7 +192,7 @@ def _render_px(chart_type, args, df, user_colours, labels):
         if not _is_numeric(matrix[first]):
             matrix = matrix.set_index(first)
         matrix = matrix.select_dtypes("number")
-        kwargs = _colour_kwargs(chart_type, {}, matrix.melt()[["value"]].rename(columns={"value": "z"}), user_colours, accepted)
+        kwargs = _colour_kwargs(chart_type, {}, matrix.melt()[["value"]].rename(columns={"value": "z"}), user_colours, accepted, scale_name)
         kwargs.pop("color_discrete_sequence", None)
         kwargs.setdefault("color_continuous_scale", theme.SEQUENTIAL)
         fig = px.imshow(matrix, aspect="auto", **kwargs)
@@ -199,7 +208,7 @@ def _render_px(chart_type, args, df, user_colours, labels):
         if key in accepted:
             kwargs[key] = value
     colour_args = dict(args)
-    kwargs.update({k: v for k, v in _colour_kwargs(chart_type, colour_args, df, user_colours, accepted).items() if k not in kwargs})
+    kwargs.update({k: v for k, v in _colour_kwargs(chart_type, colour_args, df, user_colours, accepted, scale_name).items() if k not in kwargs})
     if chart_type in hooks.TILE_MAPS and "map_style" in accepted:
         kwargs["map_style"] = "carto-positron"
         kwargs.update(layout_hint.get("view", {}))

@@ -1,5 +1,6 @@
 """Central look: colour-vision-friendly palettes, white background, height, titles."""
 import plotly.graph_objects as go
+from _plotly_utils.basevalidators import ColorscaleValidator, ColorValidator
 
 from chartbot.config import config
 
@@ -47,3 +48,35 @@ def apply_layout(fig: go.Figure, title: str, has_legend_var: bool = False) -> go
     if not has_legend_var:
         fig.update_layout(showlegend=False if len(fig.data) <= 1 else fig.layout.showlegend)
     return fig
+
+
+_SCALE_VALIDATOR = ColorscaleValidator("colorscale", "scatter.marker")
+_COLOUR_VALIDATOR = ColorValidator("color", "scatter.marker")
+
+
+def named_scale(colors: list[str] | None) -> str | None:
+    """A single entry such as "Blues" or "viridis" names a continuous colour scale rather than one colour."""
+    if not colors or len(colors) != 1:
+        return None
+    name = colors[0].strip()
+    if name.lower() in NAMED_COLOURS or name.startswith("#"):
+        return None
+    try:
+        _SCALE_VALIDATOR.validate_coerce(name)
+        return name
+    except ValueError:
+        return None
+
+
+def split_valid_colours(colors: list[str] | None) -> tuple[list[str] | None, list[str]]:
+    """Keep the colours Plotly can draw; return the ones it cannot so the user can be told."""
+    if not colors:
+        return None, []
+    good, bad = [], []
+    for colour in colors:
+        try:
+            _COLOUR_VALIDATOR.validate_coerce(colour)
+            good.append(colour)
+        except ValueError:
+            bad.append(colour)
+    return good or None, bad
