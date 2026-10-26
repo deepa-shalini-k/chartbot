@@ -206,3 +206,10 @@ def test_unrecognised_colours_fall_back_and_say_so():
     fig, notes = dispatch.render(make("bar", {"x": "region", "y": "sales"}, colors=["notacolour"]), sample_df())
     assert any("not recognised" in n for n in notes)
     assert fig.data[0].marker.color == "#0072B2"
+
+
+def test_choropleth_coloured_by_a_text_column_is_categorical():
+    df = sample_df()
+    df["winner"] = ["Party A" if i % 2 else "Party B" for i in range(len(df))]
+    fig, _ = dispatch.render(make("choropleth", {"locations": "state", "color": "winner"}), df)
+    assert len(fig.data) == 2  # one trace per party, drawn with the categorical palette

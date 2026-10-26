@@ -58,8 +58,9 @@ def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str
     colour_col = args.get("color")
     continuous = colour_col in df.columns and _is_numeric(df[colour_col]) and chart_type not in ("histogram",)
     if chart_type in ("density_heatmap", "density_contour", "density_map", "imshow", "choropleth"):
-        continuous = True
         colour_col = colour_col or args.get("z")
+        # these default to a continuous scale, but a text column (for example the winning party) is categorical
+        continuous = colour_col not in df.columns or _is_numeric(df[colour_col])
     if continuous:
         values = df[colour_col].dropna() if colour_col in df.columns else pd.Series(dtype=float)
         if scale_name:
