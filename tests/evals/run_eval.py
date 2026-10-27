@@ -6,6 +6,9 @@ For every plot or plot_adjusted result that needs no model-written transform, th
 validate and render on the case's dataset (no extra API call) and recorded as render_ok; needs_transform results are marked
 "skipped", because rendering them needs more model calls.
 
+Every metric is reported three ways: overall, on the tuning set, and on the HOLDOUT set (cases.HOLDOUT). Never tune
+chartbot/prompts.py against a holdout failure; see the comment on HOLDOUT in cases.py.
+
 Reports outcome accuracy, reason accuracy (on cases that expect a reason), chart_type_accuracy (on cases in
 cases.EXPECTED_CHART), the extra checks in cases.CHECKS (adjustments, headline, needs_transform) and latency. Set
 CHARTBOT_EVAL_OUT=path.json to also save every result for a before/after diff (see tests/evals/compare.py).
@@ -17,7 +20,7 @@ import time
 
 from chartbot import llm
 from chartbot.profiler import profile_dataframe
-from tests.evals.cases import CASES, CHECKS, EXPECTED_CHART, datasets
+from tests.evals.cases import BUCKET, CASES, CHECKS, EXPECTED_CHART, HOLDOUT, datasets
 from tests.evals.registry import PLOT
 from tests.evals.render_path import try_render
 
@@ -48,6 +51,13 @@ def summarise(saved: list[dict]) -> dict:
     for kind in ("adjustments", "headline", "transform"):
         checked = [r for r in saved if r.get("check") == kind]
         summary["checks"][kind] = f"{sum(bool(r['check_ok']) for r in checked)}/{len(checked)}"
+    return summary
+
+
+def by_split(saved: list[dict]) -> dict:
+    """Overall metrics, plus the same metrics for the tuning rows and the holdout rows."""
+    summary = summarise(saved)
+    summary["splits"] = {name: summarise([r for r in saved if r["split"] == name]) for name in ("tuning", "holdout")}
     return summary
 
 
@@ -85,13 +95,15 @@ def run(limit: int | None = None) -> dict:
         check_ok = None if check is None else bool(watched[check])
         expected = EXPECTED_CHART.get(prompt)
         chart_ok = None if expected is None else (got_outcome in PLOT and fields.get("chart_type") in expected)
-        saved.append({"dataset": dataset, "prompt": prompt, "outcome": got_outcome, "reason": got_reason, "outcome_ok": outcome_ok,
+        saved.append({"dataset": dataset, "prompt": prompt, "split": "holdout" if prompt in HOLDOUT else "tuning",
+                      "bucket": BUCKET.get(prompt), "outcome": got_outcome, "reason": got_reason, "outcome_ok": outcome_ok,
                       "reason_ok": reason_ok, "check": check, "check_ok": check_ok, "expected_chart": sorted(expected or []) or None,
                       "chart_ok": chart_ok, "render_ok": render_ok, "render_error": render_error, "seconds": round(seconds, 2), **fields})
         flag = "ok " if outcome_ok and reason_ok is not False and check_ok is not False and chart_ok is not False and render_ok is not False else "BAD"
         print(f"{flag} {seconds:5.1f}s {got_outcome:13} {str(got_reason or fields.get('chart_type') or ''):24} {prompt[:70]}")
-    summary = summarise(saved)
-    print(summary)
+    summary = by_split(saved)
+    for name, part in (("overall", summary), *summary["splits"].items()):
+        print(f"{name:8} {json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in part.items() if k != 'splits'})}")
     if os.getenv("CHARTBOT_EVAL_OUT"):
         with open(os.environ["CHARTBOT_EVAL_OUT"], "w", encoding="utf-8") as handle:
             json.dump({"summary": summary, "results": saved}, handle, indent=2, ensure_ascii=False)

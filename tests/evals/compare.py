@@ -11,6 +11,11 @@ def main(before_path: str, after_path: str) -> None:
     print(f"{'':18} {'before':>30} {'after':>30}")
     for key in ("outcome_accuracy", "reason_accuracy", "chart_type_accuracy", "render_ok", "p50_s", "p95_s", "checks"):
         print(f"{key:18} {str(before['summary'].get(key)):>30} {str(after['summary'].get(key)):>30}")
+    for split in ("tuning", "holdout"):
+        for key in ("cases", "outcome_accuracy", "reason_accuracy", "chart_type_accuracy", "render_ok"):
+            b, a = (run["summary"].get("splits", {}).get(split, {}).get(key) for run in (before, after))
+            if b is not None or a is not None:
+                print(f"{split + ' ' + key:34} {str(b):>14} {str(a):>14}")
     old = {r["prompt"]: r for r in before["results"]}
     changed = 0
     for new in after["results"]:
