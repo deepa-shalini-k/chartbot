@@ -36,7 +36,10 @@ SEQUENTIAL_ALT = "Cividis"
 DIVERGING = ["#08519C", "#4292C6", "#C6DBEF", "#F7F7F7", "#FDD0A2", "#F16913", "#A63603"]
 
 GRID_GREY = "#EAECF0"       # structure, not data: gridlines
-CONNECTOR_GREY = "#98A2B3"  # structure, not data: dumbbell connectors and arrows
+CONNECTOR_GREY = "#98A2B3"  # structure, not data: dumbbell connectors and arrows, pie leader lines
+LABEL_TEXT = "#344054"      # dark neutral for direct labels: readable on white, never the colour of the thing it names
+TOTAL_TEXT = "#101828"      # the number in a donut's hole
+CAPTION_TEXT = "#667085"    # the small line under it
 
 # Words people type that CSS does not define. Everything else (hex, rgb(), CSS names such as red, green, hotpink) reaches Plotly as written.
 NAMED_COLOURS = {

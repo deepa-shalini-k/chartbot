@@ -13,7 +13,7 @@ from plotly.colors import sample_colorscale
 
 from chartbot import theme, tracing, validate
 from chartbot.errors import EmptyResult, RecipeError
-from chartbot.recipes import caps, handwritten, hooks
+from chartbot.recipes import caps, handwritten, hooks, pie_layout
 from chartbot.schema import CHART_TYPES, ChartSpec
 
 theme.set_express_defaults(px)
@@ -43,7 +43,7 @@ EXCLUDED_PX = {
     "IdentityMap": "helper, not a chart",
     "Range": "helper, not a chart",
 }
-HAND_WRITTEN = {"sankey", "dumbbell"}
+HAND_WRITTEN = {"sankey", "dumbbell", "pie"}
 # Handled outside the generic px call
 DISCRETE_ONLY = {"pie", "funnel_area", "sunburst", "treemap", "icicle"}
 
@@ -196,16 +196,17 @@ def _looks_ordered(series: pd.Series) -> bool:
     return bool(values.str.match(r"^(\d+[-–+]\d*|<\s*\d+|\d+\+)$").mean() >= 0.6)  # age bands such as 18-24
 
 
-def render(spec: ChartSpec, df: pd.DataFrame) -> tuple[go.Figure, list[str]]:
-    """Validate and render. Returns the figure and the adjustments made along the way."""
+def render(spec: ChartSpec, df: pd.DataFrame, transformed: bool = False) -> tuple[go.Figure, list[str]]:
+    """Validate and render. Returns the figure and the adjustments made along the way. `transformed` says a model-written
+    transform produced `df`, which a pie needs to know before it dares to show a total."""
     timings: dict = {"startup_import": IMPORT_MS}
     try:
-        return _render(spec, df, timings)
+        return _render(spec, df, timings, transformed)
     finally:
         tracing.annotate(timings_ms=timings)
 
 
-def _render(spec: ChartSpec, df: pd.DataFrame, timings: dict) -> tuple[go.Figure, list[str]]:
+def _render(spec: ChartSpec, df: pd.DataFrame, timings: dict, transformed: bool = False) -> tuple[go.Figure, list[str]]:
     with _timed(timings, "validate"):
         validate.check(spec, df)
     prepared = time.perf_counter()
@@ -237,14 +238,17 @@ def _render(spec: ChartSpec, df: pd.DataFrame, timings: dict) -> tuple[go.Figure
     layout_hint: dict = {}
     try:
         with _timed(timings, "figure_build"):
-            if chart_type in HAND_WRITTEN:
+            if chart_type == "pie":
+                fig, n = _render_pie(spec, args, df, user_colours, labels, scale_name, transformed)
+                notes += n
+            elif chart_type in HAND_WRITTEN:
                 builder = handwritten.sankey if chart_type == "sankey" else handwritten.dumbbell
                 fig, n = builder(args, df, user_colours, labels)
                 notes += n
             else:
                 fig, n, layout_hint = _render_px(chart_type, args, df, user_colours, labels, scale_name)
                 notes += n
-    except RecipeError:
+    except (RecipeError, EmptyResult):  # already meant for the user: the pipeline turns EmptyResult into a decline
         raise
     except Exception as error:  # a recipe failure is a system error, not a decline
         logger.exception("Render failed for %s", chart_type)
@@ -263,8 +267,6 @@ def _render_px(chart_type, args, df, user_colours, labels, scale_name=None):
 
     if chart_type == "bar":
         args, layout_hint = _bar_ordering(args, df)
-    if chart_type == "pie":
-        args.setdefault("hole", 0.5)
     if chart_type in hooks.TILE_MAPS:
         layout_hint["view"] = hooks.tile_map_view(args, df)
     args, df, extra = hooks.prepare_animation(chart_type, args, df)
@@ -305,6 +307,24 @@ def _render_px(chart_type, args, df, user_colours, labels, scale_name=None):
     return fig, notes, layout_hint
 
 
+def _render_pie(spec: ChartSpec, args: dict, df: pd.DataFrame, user_colours, labels, scale_name, transformed: bool):
+    """Colours exactly as every categorical chart gets them (palette, user colours, grey Other); drawing and the centre total
+    are the handwritten recipe's. The total is left out when the values are not additive."""
+    accepted = set(inspect.signature(px.pie).parameters)
+    colour_kwargs, args, df, notes = _colour_kwargs("pie", args, df, user_colours, accepted, scale_name)
+    dropped = [k for k in args if k not in accepted]
+    if dropped:
+        notes.append(f"Ignored options that a pie chart does not use: {', '.join(dropped)}.")
+    mapping = colour_kwargs.get("color_discrete_map") or {}
+    fallback = (colour_kwargs.get("color_discrete_sequence") or theme.categorical_palette(1))[0]
+    values = args["values"]
+    counted = "values" not in spec.clean_args()  # no values column was named: caps counted the rows
+    show_total = counted or pie_layout.values_are_additive(spec.prep, values, labels.get(values), transformed)
+    caption = "rows" if counted else labels.get(values) or str(values)
+    fig, n = handwritten.pie(args, df, mapping, fallback, labels, show_total, caption)
+    return fig, notes + n
+
+
 def _style(fig: go.Figure, spec: ChartSpec, args: dict, df: pd.DataFrame, layout_hint: dict) -> None:
     has_legend_var = any(args.get(r) in df.columns for r in ("color", "symbol", "line_group"))
     theme.apply_layout(fig, spec.title, has_legend_var)
@@ -312,6 +332,6 @@ def _style(fig: go.Figure, spec: ChartSpec, args: dict, df: pd.DataFrame, layout
     if axis:
         (fig.update_xaxes if axis[0] == "x" else fig.update_yaxes)(categoryorder=axis[1])
     if spec.chart_type == "pie":
-        fig.update_traces(textinfo="percent+label", textposition="inside")
+        fig.update_layout(showlegend=False)  # every slice is labelled directly
     if spec.chart_type in hooks.TILE_MAPS:
         fig.update_layout(margin={"l": 0, "r": 0, "b": 0})
