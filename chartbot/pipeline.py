@@ -110,10 +110,10 @@ def _persist(session_id: str, spec: ChartSpec, data: pd.DataFrame, transform_cod
     data.to_parquet(session.path(session_id, "chart_data.parquet"), index=False)
 
 
-def _render(spec: ChartSpec, data: pd.DataFrame, on_state: StateCallback) -> tuple[go.Figure, list[str]]:
+def _render(spec: ChartSpec, data: pd.DataFrame, on_state: StateCallback, transformed: bool = False) -> tuple[go.Figure, list[str]]:
     on_state(RENDERING)
     with traced("render", spec=spec, data=data) as span:
-        figure, notes = dispatch.render(spec, data)
+        figure, notes = dispatch.render(spec, data, transformed)
         span.set(notes=notes, figure={"traces": [t.type for t in figure.data]})
         if tracing.enabled():  # measurement only: jobs.serialise does the real conversion after this stage
             began = time.perf_counter()
@@ -171,7 +171,7 @@ def _build_chart(session_id: str, prompt: str, profile: dict, response: ModelRes
         transform_code = None
         if response.needs_transform:
             data, transform_code = _run_transform(llm, prompt, profile, response, data, on_state)
-        figure, notes = _render(spec, data, on_state)
+        figure, notes = _render(spec, data, on_state, transform_code is not None)
     except EmptyResult as error:
         return _decline("empty_result", str(error), profile, response.suggestions, prompt)
     except TransformError as error:
@@ -211,7 +211,7 @@ def _rerender(session_id: str, spec_payload: dict, on_state: StateCallback) -> R
     try:
         session.touch(session_id)
         data = _data_for(session_id, spec)
-        figure, notes = _render(spec, data, on_state)
+        figure, notes = _render(spec, data, on_state, bool(session.load_text(session_id, "transform.py")))
     except (SpecInvalid, EmptyResult, RecipeError, TransformError) as error:
         text = "; ".join(error.errors[:3]) if isinstance(error, SpecInvalid) else error.message
         return Result(outcome="error", reason=error.code, message=text, spec=spec)

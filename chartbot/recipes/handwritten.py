@@ -1,10 +1,11 @@
-"""Charts Plotly Express does not offer: Sankey and dumbbell (graph_objects)."""
+"""Charts Plotly Express does not offer or draws poorly: Sankey, dumbbell and the labelled donut (graph_objects)."""
 import pandas as pd
 import plotly.graph_objects as go
 
 from chartbot import theme
 from chartbot.config import config
 from chartbot.errors import RecipeError, EmptyResult
+from chartbot.recipes import pie_layout
 
 SANKEY_MAX_LINKS = 60
 
@@ -101,4 +102,69 @@ def dumbbell(args: dict, df: pd.DataFrame, colours: list[str] | None, labels: di
             standoff=8, startstandoff=8,
         )
     fig.update_layout(legend_itemclick=False, xaxis_title=labels.get(end) or "Value", yaxis_title=labels.get(category) or str(category))
+    return fig, notes
+
+
+def pie(args: dict, df: pd.DataFrame, colour_map: dict, fallback_colour: str, labels: dict, show_total: bool = True,
+        caption: str | None = None) -> tuple[go.Figure, list[str]]:
+    """A donut with every label outside the ring on a leader line, and the total drawn in the hole.
+
+    Plotly's own outside labels only get a leader line when a label has to move, and drop labels that do not fit, so the labels
+    and lines are drawn here instead, on an invisible axis pair that maps one unit to one pixel with the ring's centre at the
+    origin (see pie_layout). `colour_map` is theme.colour_map's answer; `fallback_colour` covers a single, unmapped category."""
+    notes: list[str] = []
+    names, values = args["names"], args["values"]
+    data = pd.DataFrame({"name": df[names], "value": pd.to_numeric(df[values], errors="coerce")})
+    kept = data[data["name"].notna() & (data["value"] > 0)]
+    if kept.empty:
+        raise EmptyResult("There are no positive values to draw as slices.")
+    if len(kept) < len(data):
+        notes.append(f"{len(data) - len(kept)} rows with a missing name or a missing, zero or negative '{values}' were left out, "
+                     f"because a pie cannot draw them. The total in the centre covers the slices shown.")
+    kept = kept.assign(name=kept["name"].astype(str)).groupby("name", as_index=False, sort=False)["value"].sum()
+    kept = kept.assign(_other=kept["name"] == theme.OTHER_LABEL).sort_values(["_other", "value"], ascending=[True, False], kind="stable")
+    slice_names, slice_values = kept["name"].tolist(), kept["value"].tolist()
+    total = float(sum(slice_values))
+    percents = [100 * v / total for v in slice_values]
+    percent_text = [pie_layout.format_percent(p) for p in percents]
+    colours = [colour_map.get(n, fallback_colour) for n in slice_names]
+
+    hole = float(args.get("hole", 0.5))
+    radius = pie_layout.ring_radius()
+    half_height = pie_layout.plot_height() / 2
+    fig = go.Figure(go.Pie(
+        labels=slice_names, values=slice_values, sort=False, direction="clockwise", rotation=0, hole=hole,
+        marker={"colors": colours, "line": {"color": "white", "width": 1.5}},
+        textinfo="none", textposition="outside", showlegend=False, customdata=percent_text,
+        hovertemplate="<b>%{label}</b><br>%{value:,}<br>%{customdata}<extra></extra>",
+        domain={"x": [0, 1], "y": [0.5 - radius / (2 * half_height), 0.5 + radius / (2 * half_height)]},
+    ))
+    fig.update_layout(
+        margin={**pie_layout.MARGIN, "autoexpand": False},
+        # One unit per pixel, centre at 0,0. The y range fixes the scale; x is stretched to the width of the chart (its tiny
+        # initial range always loses the scale match to y), so leader lines meet the ring at any width.
+        xaxis={"visible": False, "range": [-1, 1], "scaleanchor": "y", "scaleratio": 1, "constrain": "range", "fixedrange": True},
+        yaxis={"visible": False, "range": [-half_height, half_height], "fixedrange": True},
+        showlegend=False,
+    )
+    for name, value, pct, slot, colour in zip(slice_names, slice_values, percent_text, pie_layout.place_labels(slice_values), colours):
+        fig.add_shape(
+            type="path", xref="x", yref="y", layer="below",
+            path=f"M {slot.edge[0]:.1f},{slot.edge[1]:.1f} L {slot.elbow[0]:.1f},{slot.elbow[1]:.1f} L {slot.end[0]:.1f},{slot.end[1]:.1f}",
+            line={"color": theme.CONNECTOR_GREY, "width": 1.2},
+        )
+        fig.add_annotation(
+            x=slot.anchor[0], y=slot.anchor[1], xref="x", yref="y", showarrow=False, captureevents=True,
+            text=f"{pie_layout.shorten(name, pie_layout.LABEL_MAX_CHARS)}, {pct}",
+            xanchor="left" if slot.side > 0 else "right", yanchor="middle", align="left" if slot.side > 0 else "right",
+            font={"size": pie_layout.LABEL_FONT, "color": theme.LABEL_TEXT},
+            hovertext=f"<b>{name}</b><br>{pie_layout.format_full(value)}<br>{pct}",
+        )
+    if show_total and hole >= pie_layout.MIN_HOLE:
+        centre = pie_layout.centre_text(pie_layout.format_total(total), caption or "", 2 * radius * hole)
+        fig.add_annotation(x=0, y=centre.total_y, xref="x", yref="y", showarrow=False, text=f"<b>{centre.total}</b>",
+                           font={"size": centre.total_size, "color": theme.TOTAL_TEXT})
+        if centre.caption:
+            fig.add_annotation(x=0, y=centre.caption_y, xref="x", yref="y", showarrow=False, text=centre.caption,
+                               font={"size": centre.caption_size, "color": theme.CAPTION_TEXT})
     return fig, notes

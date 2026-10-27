@@ -19,11 +19,11 @@ class Fixture:
     note: str = ""
 
 
-def F(dataset: str, chart_type: str, *prep: str, note: str = "", **args) -> Fixture:
-    """A fixture: dataset name, chart type, optional prep steps in the wire notation, and the arguments."""
+def F(dataset: str, chart_type: str, *prep: str, note: str = "", colors: list[str] | None = None, **args) -> Fixture:
+    """A fixture: dataset name, chart type, optional prep steps in the wire notation, optional colours and the arguments."""
     return Fixture(
         dataset,
-        ChartSpec(chart_type=chart_type, title=f"{chart_type} on {dataset}", args=Args(**args),
+        ChartSpec(chart_type=chart_type, title=f"{chart_type} on {dataset}", args=Args(**args), colors=colors,
                   prep=[prep_from_wire(step) for step in prep]),
         note,
     )
@@ -118,6 +118,15 @@ COVERAGE: dict[str, list[Fixture]] = {
         F("election", "pie", "top_n; column=district; rank_by=total; n=10; other_label=Other", names="district", values="total"),
         F("gapminder_manycats", "pie", "group_by; by=town; agg=sum(pop)", names="town", values="pop", note="72 slices: capped by the app"),
         F("hostile", "pie", "group_by; by=category; agg=sum(amount)", names="category", values="amount", note="hostile column name and cell values"),
+        F("pie_launches", "pie", "group_by; by=MissionStatus; agg=count(Mission) as Launches", names="MissionStatus", values="Launches",
+          note="count-based: total 499 in the hole; three thin slices (2.2%, 0.4%) get fanned-out labels"),
+        F("pie_launches", "pie", names="MissionStatus", note="no values column: rows are counted and the hole says 'rows'"),
+        F("pie_launches", "pie", "group_by; by=Company; agg=sum(CostMillions) as Cost", names="Company", values="Cost",
+          note="sum-based, 20 slices: the top 8 plus a grey Other, total still the full sum"),
+        F("pie_launches", "pie", "group_by; by=MissionStatus; agg=mean(CostMillions) as AvgCost", names="MissionStatus", values="AvgCost",
+          note="mean-based: slices are labelled but the hole stays empty, since a sum of means means nothing"),
+        F("pie_launches", "pie", "group_by; by=MissionStatus; agg=count(Mission) as Launches", names="MissionStatus", values="Launches",
+          colors=["#2a9d8f", "orange", "grey", "purple"], note="user colours win over the palette"),
     ],
     "funnel_area": [
         F("funnel", "funnel_area", "filter; column=channel; operator===; value=Search", names="stage", values="users"),

@@ -125,9 +125,9 @@ def sessions(tmp_path, monkeypatch):
 def slow_render(monkeypatch, seconds):
     original = dispatch.render
 
-    def render(spec, df):
+    def render(spec, df, transformed=False):
         time.sleep(seconds)
-        return original(spec, df)
+        return original(spec, df, transformed)
     monkeypatch.setattr(dispatch, "render", render)
 
 

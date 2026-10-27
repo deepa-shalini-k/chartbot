@@ -53,6 +53,15 @@ Nothing defaults to a rainbow, jet, hsv or red-green scale, including heatmaps, 
 
 The model is told to put colours in the spec only when your words name them, so a request such as "make it colourful" keeps the CVD-friendly defaults.
 
+## Pie charts
+
+Pies are always donuts, drawn by a handwritten recipe (`chartbot/recipes/handwritten.py`, geometry in `pie_layout.py`) instead of Plotly's own labels:
+
+- **Labels outside, with leader lines.** Every slice is labelled "Name, 9.6%" (slices under 0.1% read "<0.1%") on a line from the ring's edge, so even a 0.2% slice can be matched to its label. Labels sit in a left and a right column, spread out so neighbouring thin slices never overlap, and long names are shortened with an ellipsis (hover shows the full name, the value and the share). There is no legend and no text inside a slice. The chart needs about 1,000 px of width for the longest labels; narrower windows crop them.
+- **The total in the hole.** The hole shows the sum of the slices drawn (including a grouped Other) as a big number, with a caption: the values column's label, or "rows" when the chart counts rows. Large and small totals are shortened (3.4B, 0.0034) and the text scales with the hole. Rows a pie cannot draw (missing, zero or negative values) are left out, and a chart note says so.
+- **When the hole is empty.** A total is only shown when adding the slices makes sense. A column made by a mean, median, min, max or distinct-count step, or named like a rate, ratio, share or average, leaves the hole empty, and so does a column from a model-written transform unless its name says it is a count or a sum.
+- Slices run largest first, clockwise from 12 o'clock, with the grey Other last. Colours work as everywhere else.
+
 ## How it works
 
 1. **Upload**: the CSV streams to the server with a progress bar, is converted to Parquet, and a full-dataset profile is computed (types, nulls, ranges, top values, geographic and date columns, first rows).

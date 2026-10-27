@@ -62,6 +62,11 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | part_of_whole | `pie` | `election` | names=district, values=total | top_n(column=district, rank_by=total, n=10, other_label=Other) |
 | part_of_whole | `pie` | `gapminder_manycats` (72 slices: capped by the app) | names=town, values=pop | group_by(by=['town'], agg=[{'column': 'pop', 'func': 'sum'}]) |
 | part_of_whole | `pie` | `hostile` (hostile column name and cell values) | names=category, values=amount | group_by(by=['category'], agg=[{'column': 'amount', 'func': 'sum'}]) |
+| part_of_whole | `pie` | `pie_launches` (count-based: total 499 in the hole; three thin slices (2.2%, 0.4%) get fanned-out labels) | names=MissionStatus, values=Launches | group_by(by=['MissionStatus'], agg=[{'column': 'Mission', 'func': 'count', 'as_name': 'Launches'}]) |
+| part_of_whole | `pie` | `pie_launches` (no values column: rows are counted and the hole says 'rows') | names=MissionStatus | none |
+| part_of_whole | `pie` | `pie_launches` (sum-based, 20 slices: the top 8 plus a grey Other, total still the full sum) | names=Company, values=Cost | group_by(by=['Company'], agg=[{'column': 'CostMillions', 'func': 'sum', 'as_name': 'Cost'}]) |
+| part_of_whole | `pie` | `pie_launches` (mean-based: slices are labelled but the hole stays empty, since a sum of means means nothing) | names=MissionStatus, values=AvgCost | group_by(by=['MissionStatus'], agg=[{'column': 'CostMillions', 'func': 'mean', 'as_name': 'AvgCost'}]) |
+| part_of_whole | `pie` | `pie_launches` (user colours win over the palette) | names=MissionStatus, values=Launches | group_by(by=['MissionStatus'], agg=[{'column': 'Mission', 'func': 'count', 'as_name': 'Launches'}]) |
 | part_of_whole | `funnel_area` | `funnel` | names=stage, values=users | filter(column=channel, operator===, value=Search) |
 | hierarchical | `sunburst` | `gapminder_2007` | values=pop, path=[continent, country] | none |
 | hierarchical | `sunburst` | `tips` | values=total_bill, path=[day, time] | none |
@@ -104,4 +109,4 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | hand_written | `dumbbell` | `election` | category=district, start=Coderre, end=Bergeron | top_n(column=district, rank_by=total, n=15, other_label=Other) |
 | hand_written | `dumbbell` | `medals_wide` | category=nation, start=silver, end=gold | none |
 
-37 chart types, 99 fixtures.
+37 chart types, 104 fixtures.

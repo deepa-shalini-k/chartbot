@@ -171,6 +171,18 @@ for dataset, prompt, chart in [
 ]:
     add("styling", dataset, prompt, chart=chart, stratum="palette", check="no_colors")
 
+# --- pie charts: a count, a sum, a mean (the hole stays empty), a thin-slice cluster, many categories, user colours. Their own
+# stratum, so the holdout split of every other stratum is unchanged. The offline render path for all six is in coverage.py.
+for dataset, prompt in [
+    ("pie_launches", "Pie chart of the number of launches by mission status"),
+    ("pie_launches", "Pie chart of total launch cost by company"),
+    ("pie_launches", "Pie chart of average launch cost by mission status"),
+    ("pie_launches", "Donut chart showing how launches split between success and every kind of failure"),
+    ("pie_launches", "Pie chart of how many launches each company flew"),
+    ("pie_launches", "Pie chart of launches by mission status in teal, orange, grey and purple"),
+]:
+    add("styling", dataset, prompt, chart="pie", stratum="pie")
+
 # --- phrasing robustness: typos, capitals, a long prompt, and non-English prompts
 LONG = (
     "So I have been collecting measurements of iris flowers for a few years now as part of a small hobby project at home, "

@@ -15,6 +15,12 @@ Run `python app.py`, open http://127.0.0.1:8050 and tick each item. Use any CSV 
 - [ ] Visualise is locked while a run is in flight and unlocks afterwards.
 - [ ] A question such as "What is the average of <column>?" shows a headline above the chart.
 - [ ] A 40-category pie shows an "Adjusted for you" note and a donut with Other.
+- [ ] A pie with thin slices (for example launches by mission status, where one status is under 1%) labels every slice outside the ring with a leader line that touches its slice; no label overlaps another or sits inside a slice, and there is no legend.
+- [ ] The number in the donut hole equals the sum of the data (for a count, the number of rows; for 40 categories, the full total including Other) and its caption names what is counted ("Launches", "rows").
+- [ ] A pie of an average (for example "average cost by status") shows labels but an empty hole.
+- [ ] A pie with very long category names truncates them with an ellipsis, nothing is clipped at the left or right edge, and hovering a slice or its label shows the full name, value and percentage.
+- [ ] A pie with a huge total (billions) or a tiny one (0.003) shows a short number that fits inside the hole.
+- [ ] The text in the hole is centred on the ring, also after resizing the browser window.
 
 **Declines**
 - [ ] "What's the weather?" shows the off-topic message and up to three suggestions.

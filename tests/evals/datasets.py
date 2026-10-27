@@ -169,6 +169,22 @@ def _palette_sets() -> dict[str, pd.DataFrame]:
     return out
 
 
+def _launches() -> pd.DataFrame:
+    """499 rocket launches, for the pie cases: a skewed status column (one slice under 0.5%, two more under 3%), 20 companies for
+    Other grouping, and a numeric cost whose mean is meaningful but whose sum over slices is also well defined."""
+    rng = np.random.default_rng(499)
+    statuses = ["Success"] * 441 + ["Failure"] * 45 + ["Partial Failure"] * 11 + ["Prelaunch Failure"] * 2
+    rng.shuffle(statuses)
+    companies = [f"Company {c + 1:02d}" for c in range(20)]
+    weights = np.array([0.5 ** (c / 3) for c in range(20)])
+    return pd.DataFrame({
+        "Mission": [f"Mission {i + 1:03d}" for i in range(499)],
+        "MissionStatus": statuses,
+        "Company": rng.choice(companies, 499, p=weights / weights.sum()),
+        "CostMillions": np.round(rng.gamma(4.0, 25.0, 499), 1),
+    })
+
+
 def datasets() -> dict[str, pd.DataFrame]:
     out = {**_original(), **_builtins()}
     out.update({
@@ -176,6 +192,7 @@ def datasets() -> dict[str, pd.DataFrame]:
         "iris_corr": _corr(out["iris"].drop(columns="species_id"), "feature"),
         "gapminder_corr": _corr(out["gapminder"][["year", "lifeExp", "pop", "gdpPercap"]], "measure"),
         "hostile_cells": _hostile_cells(),
+        "pie_launches": _launches(),
         **_messy(), **_palette_sets(),
     })
     return out

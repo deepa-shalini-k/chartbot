@@ -4,7 +4,9 @@ Sort Bar Graphs: When the bar graphs have categorical x-axes, always sort the ba
 placing the highest y-axis values at the top (for horizontal bars - ascending order) or the left (for vertical bars - descending order).
 
 Pie charts should always have a hole in it.
-Limit Donut Chart Slices: Use donut charts sparingly, with 5 or fewer slices, and set the hole size to 0.5.
+Limit Donut Chart Slices: Use donut charts sparingly, with 5 or fewer slices (the app keeps at most 8 and groups the rest into Other), and set the hole size to 0.5, which leaves room for the total.
+Label Donut Slices Outside: Put every slice's name and percentage outside the ring on a leader line, never inside the slice, so thin slices stay readable. The legend is not needed.
+Show the Total in the Donut Hole: The hole shows the whole as a big number with a short caption (what it counts), so a donut should plot values that add up to a meaningful whole: a count or a sum. Averages, medians, minimums, maximums, rates and ratios do not add up, so the app leaves the hole empty for them; prefer a bar chart for those.
 
 Use Consistent Intervals: Maintain consistent axis intervals to avoid misleading or confusing viewers.
 
