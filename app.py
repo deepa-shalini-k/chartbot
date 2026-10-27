@@ -222,7 +222,7 @@ def _gallery_page():
 def _header():
     return html.Header(dmc.Group(justify="space-between", align="center", wrap="wrap", gap="md", children=[
         dmc.Group(gap="sm", wrap="nowrap", children=[
-            _logo(96),
+            _logo(120),
             html.Div([html.H1(ui_shell.APP_NAME, className="cb-title"), html.Div(ui_shell.TAGLINE, className="cb-tagline")]),
         ]),
         dmc.Group(gap="xs", wrap="wrap", children=[

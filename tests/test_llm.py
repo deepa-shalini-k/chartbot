@@ -218,3 +218,15 @@ def test_usage_is_summed_over_calls(profile):
     model.classify("bar of sales by region", profile)
     model.classify("bar of sales by region", profile)
     assert model.usage == {"input_tokens": 56, "cache_read_input_tokens": 16000, "cache_creation_input_tokens": 600, "output_tokens": 120}
+
+
+def test_a_single_equals_operator_is_read_as_equality():
+    # "operator==" splits at the first "=", leaving "=", which the model means as "=="
+    assert prep_from_wire("filter; column=a; operator==; value=5").operator == "=="
+    assert prep_from_wire("filter; column=a; operator===; value=5").operator == "=="
+
+
+def test_a_label_for_a_role_without_a_label_slot_is_dropped():
+    from chartbot.schema import WireSpec, spec_from_wire
+    wire = WireSpec(chart_type="sankey", title="Flows", args=["source=a", "target=b", "value=c"], labels=["value=Flow", "x=Stage"])
+    assert spec_from_wire(wire).label_dict() == {"x": "Stage"}

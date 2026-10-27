@@ -298,7 +298,8 @@ def prep_from_wire(text: str) -> PrepStep:
             func, column, as_name = found.groups()
             aggs.append({"column": column, "func": func, **({"as_name": as_name} if as_name else {})})
         else:
-            pairs.append((name, raw))
+            # "operator==" splits at its first "=", so a model that writes it means the equality operator
+            pairs.append((name, "==" if name == "operator" and raw == "=" else raw))
     data = _collect(PrepStep, pairs, "prep field")
     if aggs:
         data["agg"] = aggs
@@ -307,7 +308,9 @@ def prep_from_wire(text: str) -> PrepStep:
 
 def spec_from_wire(wire: WireSpec) -> ChartSpec:
     args = _collect(Args, [_split_pair(a, "argument") for a in wire.args], "argument")
-    labels = _collect(Labels, [_split_pair(l, "label") for l in wire.labels or []], "label")
+    # Labels are cosmetic and only some roles can carry one (a Sankey's "value" cannot), so an unknown role is dropped, not fatal
+    label_pairs = [p for p in (_split_pair(l, "label") for l in wire.labels or []) if p[0] in Labels.model_fields]
+    labels = _collect(Labels, label_pairs, "label")
     colors = [c.strip() for c in wire.colors or [] if c.strip()]
     return ChartSpec(
         chart_type=wire.chart_type,
