@@ -94,5 +94,14 @@ def dumbbell(args: dict, df: pd.DataFrame, colours: list[str] | None, labels: di
         go.Scatter(x=data[start], y=names, mode="markers", name=start_name, marker={"color": start_colour, "size": 12}),
         go.Scatter(x=data[end], y=names, mode="markers", name=end_name, marker={"color": end_colour, "size": 12}),
     ])
+    # Arrowhead at the end value shows the direction of movement; stand off so it clears the markers.
+    for name, a, b in zip(names, data[start], data[end]):
+        if a == b:
+            continue
+        fig.add_annotation(
+            x=b, y=name, ax=a, ay=name, xref="x", yref="y", axref="x", ayref="y",
+            showarrow=True, arrowhead=2, arrowsize=1.2, arrowwidth=3, arrowcolor="#98A2B3",
+            standoff=8, startstandoff=8,
+        )
     fig.update_layout(legend_itemclick=False, xaxis_title=labels.get(end) or "Value", yaxis_title=labels.get(category) or str(category))
     return fig, notes
