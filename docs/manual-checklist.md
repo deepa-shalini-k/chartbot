@@ -49,7 +49,7 @@ Run `python app.py`, open http://127.0.0.1:8050 and tick each item. Use any CSV 
 - [ ] Changing a column picker and pressing Apply redraws instantly (no processing states).
 - [ ] The pickers list only columns of the data after grouping (not the original columns).
 - [ ] Changing the chart type to one that fits the data redraws; one that does not shows a red message and keeps the old chart.
-- [ ] On a wide screen (1100 px and up) the edit panel sits beside the chart and stays in view while scrolling; on a narrow screen it is below the chart.
+- [ ] The edit panel sits below the chart at full width on every screen size, so the chart keeps the whole row.
 - [ ] Colours: each colour is a picker row with the Okabe-Ito swatches and an eye-dropper (where the browser has one). "Add colour" adds a row, the x removes a row, the other rows keep what was typed. With no rows the helper text says the colour-blind-friendly defaults are used.
 - [ ] Asking for "orange bars" in the prompt, then opening the editor, shows `orange` in the picker (not rewritten to a hex code) until it is touched.
 - [ ] Typing `notacolour` shows an inline error under the box; Apply refuses and the chart is unchanged.

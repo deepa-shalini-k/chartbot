@@ -137,7 +137,7 @@ def _editor_panel():
                     html.Div(id="role-pickers"),
                     dmc.Text("Columns come from your data after the chart's preparation steps (grouping, aggregation).", className="cb-caption", mt="xs"),
                 ]),
-                dmc.Fieldset(legend="Labels", children=dmc.SimpleGrid(cols={"base": 1, "sm": 2, "lg": 1, "xl": 2}, spacing="sm", children=[
+                dmc.Fieldset(legend="Labels", children=dmc.SimpleGrid(cols={"base": 1, "sm": 2}, spacing="sm", children=[
                     dmc.TextInput(id="editor-label-x", label="X axis label"),
                     dmc.TextInput(id="editor-label-y", label="Y axis label"),
                 ])),
@@ -157,7 +157,7 @@ def _results_section():
     return html.Div(id="result-section", style=HIDDEN, children=dmc.Stack(gap="md", children=[
         html.Div(id="result-message"),
         html.Div(id="result-suggestions"),
-        html.Div(className="cb-result-grid", children=[
+        html.Div(className="cb-result-stack", children=[
             dmc.Paper(id="chart-card", className="cb-card cb-chart-card", radius="lg", p="md", children=[
                 html.Div(id="result-headline"),
                 html.Div(id="result-adjustments"),
@@ -225,7 +225,7 @@ def _gallery_page():
 def _header():
     return html.Header(dmc.Group(justify="space-between", align="center", wrap="wrap", gap="md", children=[
         dmc.Group(gap="sm", wrap="nowrap", children=[
-            _logo(40),
+            _logo(64),
             html.Div([html.H1(ui_shell.APP_NAME, className="cb-title"), html.Div(ui_shell.TAGLINE, className="cb-tagline")]),
         ]),
         dmc.Group(gap="xs", wrap="wrap", children=[
@@ -678,7 +678,7 @@ def build_role_pickers(chart_type, columns, spec):
             pickers.append(dmc.Select(value=value if value in names else None, clearable=True, **common))
     if not pickers:
         return dmc.Text("This chart type uses every numeric column, so there are no columns to pick.", className="cb-caption")
-    return dmc.SimpleGrid(cols={"base": 1, "sm": 2, "lg": 1, "xl": 2}, spacing="sm", children=pickers)
+    return dmc.SimpleGrid(cols={"base": 1, "sm": 2, "lg": 3}, spacing="sm", children=pickers)
 
 
 @callback(

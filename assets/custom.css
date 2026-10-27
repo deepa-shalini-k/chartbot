@@ -213,20 +213,8 @@ body {
 .cb-empty.is-hidden { display: none; }
 
 /* ---------------------------------------------------------------- results */
-.cb-result-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--cb-space-md);
-  align-items: start;
-}
-@media (min-width: 1100px) {
-  /* The editor column collapses to nothing while the editor is hidden, so the chart then takes the full width */
-  .cb-result-grid { grid-template-columns: minmax(0, 1fr) auto; }
-}
+.cb-result-stack { display: flex; flex-direction: column; gap: var(--cb-space-md); }
 .cb-editor { width: 100%; }
-@media (min-width: 1100px) {
-  .cb-editor { width: 400px; position: sticky; top: var(--cb-space-md); max-height: calc(100vh - 2 * var(--cb-space-md)); overflow-y: auto; }
-}
 
 .cb-chart-card { overflow: hidden; }
 .cb-chart-card .js-plotly-plot { border-radius: var(--cb-radius-md); overflow: hidden; }
