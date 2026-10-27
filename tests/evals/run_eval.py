@@ -1,10 +1,10 @@
 """Live eval of the classification call. Costs real API calls, so it only runs on request:
 
-    CHARTBOT_EVAL=1 python -m tests.evals.run_eval
+    CHARTBOT_EVAL=1 CHARTBOT_EVAL_OUT=bench/eval_expanded.json python -m tests.evals.run_eval
 
-Reports outcome accuracy, reason accuracy (on cases that expect a reason), the extra checks in cases.CHECKS (adjustments,
-headline, needs_transform) and latency. Set CHARTBOT_EVAL_OUT=path.json to also save every result for a before/after diff
-(see tests/evals/compare.py).
+Reports outcome accuracy, reason accuracy (on cases that expect a reason), chart_type_accuracy (on cases in
+cases.EXPECTED_CHART), the extra checks in cases.CHECKS (adjustments, headline, needs_transform) and latency. Set
+CHARTBOT_EVAL_OUT=path.json to also save every result for a before/after diff (see tests/evals/compare.py).
 """
 import json
 import os
@@ -13,15 +13,44 @@ import time
 
 from chartbot import llm
 from chartbot.profiler import profile_dataframe
-from tests.evals.cases import CASES, CHECKS, datasets
+from tests.evals.cases import CASES, CHECKS, EXPECTED_CHART, datasets
+from tests.evals.registry import PLOT
+
+
+def _rate(flags: list) -> float | None:
+    return (sum(bool(f) for f in flags) / len(flags)) if flags else None
+
+
+def summarise(saved: list[dict]) -> dict:
+    """Every metric over a list of saved result rows. Pure: no API, no clock, so it is unit-tested offline."""
+    with_reason = [r["reason_ok"] for r in saved if r.get("reason_ok") is not None]
+    with_chart = [r["chart_ok"] for r in saved if r.get("chart_ok") is not None]
+    times = sorted(r["seconds"] for r in saved)
+    summary = {
+        "cases": len(saved),
+        "outcome_accuracy": _rate([r["outcome_ok"] for r in saved]),
+        "reason_accuracy": _rate(with_reason),
+        "chart_type_accuracy": _rate(with_chart),
+        "chart_type_cases": len(with_chart),
+        "p50_s": times[len(times) // 2] if times else None,
+        "p95_s": times[min(len(times) - 1, int(len(times) * 0.95))] if times else None,
+        "checks": {},
+    }
+    for kind in ("adjustments", "headline", "transform"):
+        checked = [r for r in saved if r.get("check") == kind]
+        summary["checks"][kind] = f"{sum(bool(r['check_ok']) for r in checked)}/{len(checked)}"
+    return summary
 
 
 def run(limit: int | None = None) -> dict:
     if os.getenv("CHARTBOT_EVAL") != "1":
         raise SystemExit("Set CHARTBOT_EVAL=1 to run the live eval (it calls the Anthropic API).")
-    profiles = {name: profile_dataframe(df) for name, df in datasets().items()}
+    if hasattr(sys.stdout, "reconfigure"):  # prompts include Hindi; a Windows console would otherwise raise on print
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    frames = datasets()
+    profiles = {name: profile_dataframe(df) for name, df in frames.items()}
     model = llm.LLM()
-    rows, saved = [], []
+    saved = []
     for dataset, prompt, outcomes, reason in CASES[:limit]:
         started = time.time()
         try:
@@ -38,27 +67,18 @@ def run(limit: int | None = None) -> dict:
         check = CHECKS.get(prompt)
         watched = {"adjustments": fields.get("adjustments"), "headline": fields.get("headline"), "transform": fields.get("needs_transform")}
         check_ok = None if check is None else bool(watched[check])
-        rows.append((prompt, got_outcome, got_reason, outcome_ok, reason_ok, seconds))
+        expected = EXPECTED_CHART.get(prompt)
+        chart_ok = None if expected is None else (got_outcome in PLOT and fields.get("chart_type") in expected)
         saved.append({"dataset": dataset, "prompt": prompt, "outcome": got_outcome, "reason": got_reason, "outcome_ok": outcome_ok,
-                      "reason_ok": reason_ok, "check": check, "check_ok": check_ok, "seconds": round(seconds, 2), **fields})
-        flag = "ok " if outcome_ok and reason_ok is not False and check_ok is not False else "BAD"
-        print(f"{flag} {seconds:5.1f}s {got_outcome:13} {str(got_reason or ''):24} {prompt[:70]}")
-    with_reason = [r for r in rows if r[4] is not None]
-    times = sorted(r[5] for r in rows)
-    summary = {
-        "cases": len(rows),
-        "outcome_accuracy": sum(r[3] for r in rows) / len(rows),
-        "reason_accuracy": (sum(r[4] for r in with_reason) / len(with_reason)) if with_reason else None,
-        "p50_s": times[len(times) // 2],
-        "p95_s": times[min(len(times) - 1, int(len(times) * 0.95))],
-    }
-    for kind in ("adjustments", "headline", "transform"):
-        checked = [r for r in saved if r["check"] == kind]
-        summary.setdefault("checks", {})[kind] = f"{sum(bool(r['check_ok']) for r in checked)}/{len(checked)}"
+                      "reason_ok": reason_ok, "check": check, "check_ok": check_ok, "expected_chart": sorted(expected or []) or None,
+                      "chart_ok": chart_ok, "seconds": round(seconds, 2), **fields})
+        flag = "ok " if outcome_ok and reason_ok is not False and check_ok is not False and chart_ok is not False else "BAD"
+        print(f"{flag} {seconds:5.1f}s {got_outcome:13} {str(got_reason or fields.get('chart_type') or ''):24} {prompt[:70]}")
+    summary = summarise(saved)
     print(summary)
     if os.getenv("CHARTBOT_EVAL_OUT"):
         with open(os.environ["CHARTBOT_EVAL_OUT"], "w", encoding="utf-8") as handle:
-            json.dump({"summary": summary, "results": saved}, handle, indent=2)
+            json.dump({"summary": summary, "results": saved}, handle, indent=2, ensure_ascii=False)
     return summary
 
 
