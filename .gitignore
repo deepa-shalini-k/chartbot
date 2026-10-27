@@ -14,3 +14,6 @@ temp*pytest_cache/
 
 # local stage traces (CHARTBOT_TRACE_DIR)
 logs/
+
+# live eval runs (commit one deliberately: *.csv goes to Git LFS)
+bench/eval_runs/

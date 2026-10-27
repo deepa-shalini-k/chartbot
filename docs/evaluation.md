@@ -53,24 +53,113 @@ All 31 datasets are built in code by `tests/evals/datasets.py`: seeded, determin
 
 ### Metrics
 
-`run_eval` reports, overall and separately for the tuning set and the holdout set:
+`run_eval` reports, overall and separately for the `original` set (the 49 tuned cases), the new `tuning` set and the `holdout` set:
 
 - `outcome_accuracy`, `reason_accuracy` and the `checks` (adjustments, headline, transform), as before.
 - `chart_type_accuracy`: over the 156 cases in `EXPECTED_CHART`. A named chart must come back as exactly that type; an intent-only prompt accepts every defensible type; a decline or error counts as a miss.
-- `render_ok`: for each plot or plot_adjusted result that needs no model-written transform, the returned spec is rendered through prep, validate and render on the case's dataset. No extra API call. `needs_transform` results are marked `skipped` (rendering them needs more model calls) and counted in `render_skipped`.
+- `render_ok`: in `classify` mode, each plot or plot_adjusted result that needs no model-written transform is rendered through prep, validate and render on the case's dataset (no extra API call); `needs_transform` results are marked `skipped` and counted in `render_skipped`. In `pipeline` mode the real render is measured, transform cases included.
 
 ### Holdout
 
-`HOLDOUT` in `tests/evals/cases.py` holds 68 of the 209 new prompts (about 33%), chosen deterministically: one positive per chart type, rotating the phrasing style so the three styles are equally represented, and about 30% of every other stratum (each decline reason and each bucket). The original 49 are all tuning. **Never tune the wording in `chartbot/prompts.py` against a holdout failure**; read tuning-set failures only. A holdout failure that exposes a real bug should be fixed from the general principle and covered by a new tuning case, not by copying the holdout prompt.
+`HOLDOUT` in `tests/evals/cases.py` holds 68 of the 209 new prompts (about 33%), chosen deterministically: one positive per chart type, rotating the phrasing style so the three styles are equally represented, and about 30% of every other stratum (each decline reason and each bucket). The original 49 are their own split (`original`), not part of the holdout. **Never tune the wording in `chartbot/prompts.py` against a holdout failure**; read tuning-set failures only. A holdout failure that exposes a real bug should be fixed from the general principle and covered by a new tuning case, not by copying the holdout prompt.
 
 ### Running it
 
 ```
 CHARTBOT_EVAL=1 CHARTBOT_EVAL_OUT=bench/eval_expanded.json python -m tests.evals.run_eval
 python -m tests.evals.compare bench/eval_after.json bench/eval_expanded.json
+python -m tests.evals.report bench/eval_runs/<timestamp>/results.csv     # regenerate summary.md, no API calls
 ```
 
 The live eval refuses to start without `CHARTBOT_EVAL=1`. The 209 new cases were not used for prompt tuning, so the first run on them is the real score. The 100% on the original cases was reached by tuning against them and is only a regression floor. No live run of the expanded set has been recorded yet; add its numbers here when it exists.
+
+## Per-case results report
+
+### Run modes
+
+`CHARTBOT_EVAL_MODE` selects what a case runs through.
+
+- `pipeline` (default): `chartbot.pipeline.run(session_id, prompt, on_state, llm)` per case, so rendering and timing come from the real code path. One session per dataset is created in a temporary `SESSION_ROOT` (the real one is never touched, and the temp directory is deleted afterwards). Each dataset is written to a temp CSV and loaded with `upload.ingest`, so messy-data cases go through the same tidy and ingest path as an upload. **The resulting profile can differ slightly from `classify` mode's `profile_dataframe(df)` on the raw DataFrame**: for example `gapminder_strings` keeps only `gdpPercap` as text, because the CSV round trip turns the `"72.4"` strings in `lifeExp` back into numbers.
+- `classify`: the original behaviour (classify call only, then the local render check). Use it to stay comparable with `bench/eval_before.json` and `eval_after.json`.
+
+Cases run strictly one after another (no thread pool), because parallel runs would distort per-case timings and cache behaviour. Tracing is left off. Each case gets a fresh `LLM` instance, an eval-only subclass (`tests/evals/harness.py`; nothing under `chartbot/` is modified) that overrides `_parse` to count API calls and time each one. It also wraps the client to read `response.model`, so `model_served` records the model that actually answered (the fallback can answer instead of the configured one) whenever the response carries it, and is empty otherwise.
+
+`needs_transform` cases make extra model calls (write the transform, possibly a stronger-model rewrite) and run the sandbox, so they cost more and run slower by design.
+
+### Output
+
+Every live run writes `bench/eval_runs/<UTC timestamp>/` (git-ignored; `*.csv` goes to Git LFS, so commit a run deliberately):
+
+- `results.csv`: one row per case, written and flushed as each case finishes, so a crash or Ctrl-C leaves a usable partial file. Encoding is utf-8-sig (opens correctly in Excel on Windows, Hindi prompts included); `csv.DictWriter` escapes commas, quotes and newlines.
+- `summary.md`: human-readable; regenerate it from any `results.csv` with `python -m tests.evals.report`.
+- `summary.json`: the summary dict. `CHARTBOT_EVAL_OUT` still writes the older results JSON in its old format.
+
+### Pass or fail
+
+`judge(case, result)` in `tests/evals/judge.py` is one pure function. A case PASSES only if every applicable check holds on the final pipeline outcome:
+
+| Check | Fail code |
+| --- | --- |
+| outcome in the case's allowed set | `outcome_mismatch` |
+| reason equals the expected one, when one is expected | `reason_mismatch` |
+| chart type in `EXPECTED_CHART`, when defined | `chart_type_mismatch` |
+| the `CHECKS` condition (adjustments, headline, transform), when defined | `check_failed:<name>` |
+| the model said plot but the validator declined it, on a case that expects a plot | `validator_declined:<detail>` |
+| a plot outcome has a figure; a render-stage error | `render_error:<message>` |
+| any other pipeline error (rate limit, model error, transform failed, ingest failed) | `pipeline_error:<code>` |
+
+`fail_reasons` joins the codes with semicolons. The `adjustments` check reads the final adjustments, so a note the app adds when it caps or sanitises (for example grouping 142 slices into Other) counts as well as one the model wrote.
+
+### Columns of results.csv (in this order)
+
+| Column | Meaning |
+| --- | --- |
+| `case_id` | index plus a short hash of dataset and prompt; stable while the case list is unchanged |
+| `split` | `original` (the 49 tuned cases), `tuning` (new, outside the holdout), `holdout` |
+| `bucket` | a chart type, a decline reason, or a category: `adjusted`, `headline`, `transform`, `injection`, `messy_data`, `styling`, `phrasing`, `original_plot` |
+| `dataset`, `prompt` | the case |
+| `expected_outcomes`, `expected_reason`, `expected_chart_types` | what the case allows (sets joined with a vertical bar) |
+| `actual_outcome`, `actual_reason`, `actual_chart_type` | the final pipeline outcome (`error` for a handled failure) |
+| `result`, `fail_reasons` | `PASS` or `FAIL`, and the codes above |
+| `detail` | the decline or error message, whitespace collapsed, truncated to 200 characters |
+| `headline_present`, `needs_transform`, `adjustments_count` | what the model and pipeline returned |
+| `api_calls` | model calls in the case: classify attempts, transform write, stronger-model retry |
+| `input_tokens`, `cache_read_tokens`, `cache_write_tokens` | from the API usage object, summed over every call. `input_tokens` is the uncached input only |
+| `input_tokens_total` | `input_tokens + cache_read_tokens + cache_write_tokens` |
+| `output_tokens` | as reported by the API; if the API counts thinking tokens in it, they are included |
+| `total_tokens` | `input_tokens_total + output_tokens` |
+| `cache_state` | `cold` if `cache_read_tokens` is 0, otherwise `warm` |
+| `t_total_s`, `t_understand_s`, `t_transform_s`, `t_render_s`, `t_other_s`, `t_model_s` | seconds, defined below; empty (not 0) when a stage was not entered |
+| `transform_retried` | the stronger-model retry ran (a `retrying` event was seen) |
+| `model_configured`, `model_served` | the configured main model; the model(s) that answered, if the response says |
+
+In `classify` mode the stage columns and `transform_retried` are empty, and `t_total_s` is the classify call.
+
+### How time is measured
+
+All times use `time.perf_counter`. The stages split one `pipeline.run` call at its `on_state` events. The code between events, read from `chartbot/pipeline.py`:
+
+- `t_total_s`: just before `pipeline.run(...)` to just after it returns.
+- `t_understand_s`: start to the first later `preparing` or `rendering` event (or to the end, for a decline or error). `_run` touches the session and loads `profile.json`, emits `understanding`, then calls `llm.classify` (including its one retry after an invalid reply). A decline then builds its suggestions. Otherwise `_build_chart` loads the dataframe and runs `prep.run_prep`; this happens **before** the `preparing` event, which `_run_transform` emits, so declarative prep is counted here and not under transform.
+- `t_transform_s`: `preparing` to `rendering` (or the end). `_run_transform` calls the model to write `transform(df)` and runs it in the sandbox; on failure it emits `retrying`, asks the stronger model for a rewrite and runs that, all inside this stage. Empty when the transform path did not run.
+- `t_render_s`: `rendering` to the end. `_render` emits `rendering`, then validates (so a spec the validator rejects still shows render time), applies hooks and caps, and builds and styles the figure. Afterwards `_build_chart` runs `_persist` (spec, run info, optional transform code, chart data as Parquet), still before `run` returns. Empty if rendering was never reached.
+- `t_other_s`: `t_total_s` minus the stages present. The stages partition the run at the events, so it should be about 0; the tests require under 0.05 s.
+- `t_model_s`: total time inside model API calls (the per-call timings from `_parse`, including the client's own retries). `t_total_s - t_model_s` is local code.
+
+The first case on a dataset writes the prompt cache and the first case of the run may include client start-up. `cache_state` exposes it and `summary.md` reports cold and warm latencies separately.
+
+### summary.md
+
+1. Total PASS and FAIL, and the same by `original`, `tuning` and `holdout`.
+2. Pass rate per chart type (all 37), per decline reason and per other bucket.
+3. A failures table: case, bucket, prompt, expected versus actual, fail reasons.
+4. Token totals; mean, p50 and p95 of `input_tokens_total` and `output_tokens` by actual outcome.
+5. p50, p95 and max of `t_total_s`, the stage times and `t_model_s`, by cold or warm cache and by path (declined, plot, plot with transform).
+6. How time is measured, as above.
+
+### Live gate
+
+`test_live_eval_meets_floor` (`CHARTBOT_EVAL=1` only) uses constants at the top of `tests/evals/test_eval.py`: overall pass rate at least 0.85; every chart type has at least 2 passes (or all, if it has fewer) and never zero; every decline reason passes at least 60%; and a holdout pass rate more than 10 points from the new-tuning pass rate prints a warning.
 
 ## Shared disk across workers
 

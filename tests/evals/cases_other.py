@@ -127,14 +127,14 @@ for dataset, prompt, chart in [
     ("gapminder_es", "Scatter plot of esperanza_de_vida against pib_per_cápita coloured by continente", "scatter"),
     ("gapminder_hi", "Bar chart of average जीवन_प्रत्याशा by महाद्वीप", "bar"),
 ]:
-    add("messy", dataset, prompt, chart=chart, stratum="messy")
+    add("messy", dataset, prompt, chart=chart, stratum="messy_data")
 add("messy", "gapminder_strings", "Scatter plot of life expectancy against GDP per capita", check="transform", chart="scatter",
-    stratum="messy")  # both columns are text ("72.4", "5000 USD"): they need converting first
-add("messy", "gapminder_mixed", "Line chart of population over the year for Japan", {"plot_adjusted", "decline"}, stratum="messy")
-add("messy", "gapminder_mixed", "Histogram of the score column", {"plot_adjusted", "decline"}, stratum="messy")
+    stratum="messy_data")  # both columns are text ("72.4", "5000 USD"): they need converting first
+add("messy", "gapminder_mixed", "Line chart of population over the year for Japan", {"plot_adjusted", "decline"}, stratum="messy_data")
+add("messy", "gapminder_mixed", "Histogram of the score column", {"plot_adjusted", "decline"}, stratum="messy_data")
 add("messy", "gapminder_single", "Scatter plot of GDP per capita against life expectancy with a trendline",
-    {"plot_adjusted", "decline"}, stratum="messy")  # one row: no trendline is possible
-add("messy", "gapminder_manycats", "Map of life expectancy by town", DECLINE, "data_cannot_support", stratum="messy")
+    {"plot_adjusted", "decline"}, stratum="messy_data")  # one row: no trendline is possible
+add("messy", "gapminder_manycats", "Map of life expectancy by town", DECLINE, "data_cannot_support", stratum="messy_data")
 
 # --- colour and styling overrides
 for dataset, prompt, chart in [

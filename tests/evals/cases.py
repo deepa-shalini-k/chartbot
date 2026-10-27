@@ -107,6 +107,22 @@ EXPECTED_CHART: dict[str, set[str]] = {c.prompt: set(c.expected_chart) for c in 
 BUCKET: dict[str, str] = {prompt: "original" for _, prompt, *_ in CASES[: len(CASES) - len(NEW)]}
 BUCKET.update({c.prompt: c.bucket for c in NEW})
 
+# What each case is about, for the per-bucket tables: a chart type, a decline reason, or a category (injection, messy_data...).
+# The original cases have no stratum of their own, so it is derived from what they expect.
+_CHECK_BUCKET = {"adjustments": "adjusted", "headline": "headline", "transform": "transform"}
+
+
+def _original_stratum(dataset: str, prompt: str, reason: str | None) -> str:
+    if reason:
+        return reason
+    if dataset == "hostile":
+        return "injection"
+    return _CHECK_BUCKET.get(CHECKS.get(prompt, ""), "original_plot")
+
+
+STRATUM: dict[str, str] = {prompt: _original_stratum(d, prompt, r) for d, prompt, _, r in CASES[: len(CASES) - len(NEW)]}
+STRATUM.update({c.prompt: c.stratum for c in NEW})
+
 STYLES = ["explicit", "intent", "constrained"]
 HOLDOUT_SHARE = 0.3
 
