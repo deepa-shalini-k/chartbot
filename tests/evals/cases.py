@@ -2,7 +2,7 @@
 import hashlib
 
 from chartbot.schema import CHART_TYPES
-from tests.evals import cases_positive  # noqa: F401  (importing registers the cases)
+from tests.evals import cases_other, cases_positive  # noqa: F401  (importing registers the cases)
 from tests.evals.datasets import datasets  # noqa: F401  (re-exported: run_eval and the tests import it from here)
 from tests.evals.registry import NEW, PLOT
 
