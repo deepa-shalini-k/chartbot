@@ -22,9 +22,36 @@ ChaRtBot is deliberately not a chat. You attach exactly one CSV (up to 100 MB) a
 - **Every chart is built by tested code**: all Plotly Express chart types, plus Sankey and dumbbell. Quality does not depend on the model remembering Plotly details.
 - **Honest outcomes**: a chart, a chart with a list of adjustments (for example "80 categories shown as the top 15 plus Other"), or a decline with a reason.
 - **Edit without waiting**: change chart type, columns, colours, title and labels with form controls, or edit the full spec as JSON. Edits are validated and redrawn with no model call.
-- **Colour-vision-friendly by default**: Okabe-Ito and Safe palettes, Viridis, RdBu. Colours you name always win.
+- **Colour-vision-friendly by default**: every chart uses a palette that stays distinguishable under protan, deutan and tritan vision, from 2 to 20 categories. Colours you name always win. See [Colour and accessibility](#colour-and-accessibility).
 - **Safe transforms**: when a request needs more than the declarative steps, the model writes a pandas function that runs in a sandboxed subprocess (timeout, memory limit, pandas and numpy only).
 - **Export**: download the interactive chart as HTML, or the spec as JSON.
+
+## Colour and accessibility
+
+Every chart is drawn in a colour-vision-deficiency (CVD) friendly palette unless you ask for something else. All of it lives in `chartbot/theme.py`.
+
+| Data | Default |
+| --- | --- |
+| One colour (no colour column) | the first palette colour, Okabe-Ito blue `#0072B2` |
+| 2 categories | blue `#0072B2` and orange `#E69F00`: different hue and different lightness |
+| 3 to 8 categories | Okabe-Ito, most distinguishable first; yellow and black are the last two picks |
+| 9 to 10 categories | the Paul Tol "Safe" set |
+| 11 to 20 categories | see below |
+| Numeric, one sign | Viridis |
+| Numeric with negative and positive values | a blue-orange diverging scale centred on 0 (never red-green) |
+
+Nothing defaults to a rainbow, jet, hsv or red-green scale, including heatmaps, density plots and maps. A safety net in `apply_layout` also sets the figure's colour sequence and default colour scales, so a trace that was never coloured explicitly still draws in the palette.
+
+**11 to 20 categories.** Hue alone cannot separate that many colours under CVD, so ChaRtBot never relies on colour alone, and never repeats a colour silently:
+
+- Bars, pies, treemaps, sunbursts, boxes, histograms and other charts that can merge categories keep the 8 largest and group the rest into a neutral grey **Other**. A chart note says so.
+- Scatter, line, area and similar charts keep every category, switch to a 20-colour palette that varies in lightness as well as hue, and add **marker symbols** (scatter), **line dashes** (line) or **fill patterns** (area). A chart note says so.
+- Above 20 categories even that would repeat a colour, so those charts keep 19 plus Other.
+- Sankey nodes are labelled directly, so they use the same palette and only repeat colours (with a note) above 20 nodes.
+
+**Choosing your own colours.** Name them in the prompt ("bars in red and orange", "#2a9d8f", "using the Viridis scale") or type them in the **Colours** box of the edit panel (comma or semicolon separated). They win over every default, for every chart type, and are passed to Plotly as written: hex codes, `rgb()` and CSS colour names such as `red` or `hotpink` are not remapped. A spaced name such as "sky blue" is tidied to `skyblue`. A single entry that names a scale (`Blues`, `viridis`) colours a continuous chart. Fewer colours than categories: yours come first and the rest are filled from the default palette, skipping any that look like one you chose (with a note). More colours than categories: the first ones are used. A colour Plotly cannot draw is ignored, with a note. ChaRtBot does not second-guess your colours.
+
+The model is told to put colours in the spec only when your words name them, so a request such as "make it colourful" keeps the CVD-friendly defaults.
 
 ## How it works
 
