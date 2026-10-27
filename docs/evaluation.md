@@ -27,9 +27,9 @@ Typical 6 to 15 s: classify 2.5 to 3.5 s, Sonnet writes `transform(df)` about 3 
 
 The second run is on the same prompts the wording was tuned against, so it is optimistic. Treat it as a regression floor, not a held-out score.
 
-## Expanded classification eval (270 cases)
+## Expanded classification eval (276 cases)
 
-The original 49 cases (41 adversarial prompts, plus 8 added for the lean-schema comparison; `bench/eval_before.json` and `eval_after.json` hold exactly these) are kept unchanged, so `tests/evals/compare.py` still works across old and new runs. 221 cases were added on top:
+The original 49 cases (41 adversarial prompts, plus 8 added for the lean-schema comparison; `bench/eval_before.json` and `eval_after.json` hold exactly these) are kept unchanged, so `tests/evals/compare.py` still works across old and new runs. 227 cases were added on top:
 
 | Bucket | New cases | Of which holdout | Notes |
 | --- | --- | --- | --- |
@@ -42,29 +42,32 @@ The original 49 cases (41 adversarial prompts, plus 8 added for the lean-schema 
 | Messy data | 13 | 4 | NaN-heavy, numbers as text, mixed types, duplicate rows, one row, 72 categories, Spanish and Hindi column names |
 | Colour and styling overrides | 8 | 2 | named, hex and scale colours, per-category colours, an unrecognised colour |
 | Colour and accessibility (stratum `palette`, check `no_colors` on three) | 12 | 4 | the default palette at 2, 8, 15 and 20 categories (`palette_2` to `palette_20`), a colour named in the prompt, a continuous colour column and scale, and three requests ("colourful", "pretty", "nice distinct colours") where the model must leave `colors` empty |
+| Pie charts (stratum `pie`) | 6 | 3 | a count of launches, a sum by company (20 slices, so Other), a mean (the hole must stay empty), a thin-slice cluster, launches by company, user colours; all on `pie_launches` |
 | Phrasing robustness | 8 | 2 | typos, ALL CAPS, a 150-word prompt, Hindi, Spanish and French prompts, text-speak |
 
 `tests/evals/cases.py` builds `CASES` (same `(dataset, prompt, outcomes, reason)` tuples as before) from the original list plus the cases registered in `cases_positive.py` and `cases_other.py`. Prompts are unique because `CHECKS`, `EXPECTED_CHART` and `compare.py` key on the prompt text.
 
 ### Datasets and fixtures
 
-All 35 datasets are built in code by `tests/evals/datasets.py`: seeded, deterministic, offline, at most 1,704 rows, no CSV files (those go to Git LFS) and no new dependencies. The built-ins come from `plotly.express.data`, which ships inside the plotly wheel (gapminder, tips, iris, wind, election, stocks, carshare, medals). Synthetic fixtures exist only where no built-in fits: a project timeline, a funnel, a road-trip route two correlation matrices and `palette_2`, `palette_8`, `palette_15` and `palette_20` (the same table with that many groups, for the colour cases). US-state choropleths reuse `sales` (`sample_df()`). Eight messy variants of gapminder cover NaN-heavy columns, numbers stored as text, mixed types, duplicate rows, a single row, 72 categories in one column and non-English column names.
+All 36 datasets are built in code by `tests/evals/datasets.py`: seeded, deterministic, offline, at most 1,704 rows, no CSV files (those go to Git LFS) and no new dependencies. The built-ins come from `plotly.express.data`, which ships inside the plotly wheel (gapminder, tips, iris, wind, election, stocks, carshare, medals). Synthetic fixtures exist only where no built-in fits: a project timeline, a funnel, a road-trip route two correlation matrices and `palette_2`, `palette_8`, `palette_15` and `palette_20` (the same table with that many groups, for the colour cases) and `pie_launches` (499 launches with a skewed status column, 20 companies and a cost, for the pie cases). US-state choropleths reuse `sales` (`sample_df()`). Eight messy variants of gapminder cover NaN-heavy columns, numbers stored as text, mixed types, duplicate rows, a single row, 72 categories in one column and non-English column names.
 
 `docs/eval_coverage.md` maps every one of the 37 chart types to the datasets and column roles that can render it. `tests/evals/test_fixtures.py` renders each of those hand-written specs through prep, validate and render with no model (`pytest`, offline), so a live failure on a covered dataset and chart pair is the model's, not the fixture's.
 
 The colour cases cost no extra live calls to verify: their `palette_*` datasets and a continuous-colour `sales` fixture are rows in the coverage matrix, so the same offline render path draws them, and `tests/test_palette.py` (no model, no network) checks the drawn colours under protan, deutan and tritan simulation for 2 to 20 categories. The live eval only has to show that the model picks a sensible chart for those prompts, honours a colour the user named, and leaves `colors` empty otherwise.
+
+The pie cases work the same way. Five `pie_launches` rows in the coverage matrix (count of launches, no `values` column, sum with 20 slices grouped into Other, mean, user colours) are drawn by the offline render path, and `tests/evals/test_fixtures.py` asserts what the hole shows for each: 499 captioned "Launches", 499 captioned "rows", the full sum with Other included, and nothing for the mean. `tests/test_pie.py` covers the label and leader-line geometry. The live eval only has to show that the model asks for a pie, with the right aggregation (a count or sum for a total, a mean for the mean-based prompt), and that nothing breaks on the way. No extra live calls are needed to verify the pie itself.
 
 ### Metrics
 
 `run_eval` reports, overall and separately for the `original` set (the 49 tuned cases), the new `tuning` set and the `holdout` set:
 
 - `outcome_accuracy`, `reason_accuracy` and the `checks` (adjustments, headline, transform, no_colors), as before.
-- `chart_type_accuracy`: over the 168 cases in `EXPECTED_CHART`. A named chart must come back as exactly that type; an intent-only prompt accepts every defensible type; a decline or error counts as a miss.
+- `chart_type_accuracy`: over the 174 cases in `EXPECTED_CHART`. A named chart must come back as exactly that type; an intent-only prompt accepts every defensible type; a decline or error counts as a miss.
 - `render_ok`: in `classify` mode, each plot or plot_adjusted result that needs no model-written transform is rendered through prep, validate and render on the case's dataset (no extra API call); `needs_transform` results are marked `skipped` and counted in `render_skipped`. In `pipeline` mode the real render is measured, transform cases included.
 
 ### Holdout
 
-`HOLDOUT` in `tests/evals/cases.py` holds 72 of the 221 new prompts (about 33%), chosen deterministically: one positive per chart type, rotating the phrasing style so the three styles are equally represented, and about 30% of every other stratum (each decline reason and each bucket). The original 49 are their own split (`original`), not part of the holdout. **Never tune the wording in `chartbot/prompts.py` against a holdout failure**; read tuning-set failures only. A holdout failure that exposes a real bug should be fixed from the general principle and covered by a new tuning case, not by copying the holdout prompt.
+`HOLDOUT` in `tests/evals/cases.py` holds 74 of the 227 new prompts (about 33%), chosen deterministically: one positive per chart type, rotating the phrasing style so the three styles are equally represented, and about 30% of every other stratum (each decline reason and each bucket). The original 49 are their own split (`original`), not part of the holdout. **Never tune the wording in `chartbot/prompts.py` against a holdout failure**; read tuning-set failures only. A holdout failure that exposes a real bug should be fixed from the general principle and covered by a new tuning case, not by copying the holdout prompt.
 
 ### Running it
 
@@ -74,7 +77,7 @@ python -m tests.evals.compare bench/eval_after.json bench/eval_expanded.json
 python -m tests.evals.report bench/eval_runs/<timestamp>/results.csv     # regenerate summary.md, no API calls
 ```
 
-The live eval refuses to start without `CHARTBOT_EVAL=1`. The 221 new cases were not used for prompt tuning, so the first run on them is the real score. The 100% on the original cases was reached by tuning against them and is only a regression floor. No live run of the expanded set has been recorded yet; add its numbers here when it exists.
+The live eval refuses to start without `CHARTBOT_EVAL=1`. The 227 new cases were not used for prompt tuning, so the first run on them is the real score. The 100% on the original cases was reached by tuning against them and is only a regression floor. No live run of the expanded set has been recorded yet; add its numbers here when it exists.
 
 ## Per-case results report
 
