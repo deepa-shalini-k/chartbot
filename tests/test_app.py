@@ -14,7 +14,7 @@ from tests.fixtures import sample_df
 from tests.test_pipeline import FakeLLM, bar
 
 # Components created at run time by callbacks (pattern-matched or rendered inside results)
-DYNAMIC_IDS = {"suggestion", "role"}
+DYNAMIC_IDS = {"suggestion", "role", "colour", "colour-remove"}
 
 
 @pytest.fixture
@@ -207,8 +207,8 @@ def test_reset_deletes_the_upload(client):
     sess = upload_csv(client)
     call(client,
          [("session-store", "data"), ("run-store", "data"), ("poll", "disabled"), ("prompt-textarea", "value"),
-          ("run-status", "style"), ("result-section", "style"), ("upload-status", "style")],
-         [{"id": "new-chart-button", "property": "n_clicks", "value": 1}],
+          ("run-status", "style"), ("result-section", "style"), ("upload-status", "className")],
+         [{"id": "new-chart-button", "property": "n_clicks", "value": 1}, {"id": "file-remove", "property": "n_clicks", "value": 0}],
          [{"id": "session-store", "property": "data", "value": sess}], "new-chart-button.n_clicks")
     assert not session.exists(sess["session_id"])
 
@@ -237,6 +237,11 @@ def test_every_input_of_a_callback_exists_in_the_initial_layout(client):
                 assert ident in layout_ids, f"Input {ident} is only created at run time, so its callback would never fire"
 
 
+def _json(component) -> str:
+    from plotly.utils import PlotlyJSONEncoder
+    return json.dumps(component, cls=PlotlyJSONEncoder)
+
+
 def _prepared_session(client, monkeypatch):
     monkeypatch.setattr(pipeline, "LLM", lambda: FakeLLM(ModelResponse(outcome="plot", spec=bar())))
     sess = upload_csv(client)
@@ -251,7 +256,7 @@ def test_apply_form_redraws_without_a_model_call(client, monkeypatch):
     def boom(*a, **k):
         raise AssertionError("the editor must not call the model")
     monkeypatch.setattr(pipeline, "LLM", boom)
-    values = appmodule.apply_form(1, "bar", "Retitled", "#0072B2", "Region", "Total", ["region", "sales", None],
+    values = appmodule.apply_form(1, "bar", "Retitled", "colours", None, ["#0072B2"], "Region", "Total", ["region", "sales", None],
                                   [{"type": "role", "role": r} for r in ("x", "y", "color")], spec, sess)
     out = dict(zip(appmodule.RESULT_OUTPUT_IDS, values))
     assert out[("chart-graph", "figure")]["layout"]["title"]["text"] == "Retitled"
@@ -260,9 +265,9 @@ def test_apply_form_redraws_without_a_model_call(client, monkeypatch):
 
 def test_apply_form_with_unknown_column_reports_error(client, monkeypatch):
     sess, spec, _ = _prepared_session(client, monkeypatch)
-    values = appmodule.apply_form(1, "bar", "t", None, None, None, ["region", "ghost"], [{"type": "role", "role": r} for r in ("x", "y")], spec, sess)
+    values = appmodule.apply_form(1, "bar", "t", "colours", None, [], None, None, ["region", "ghost"], [{"type": "role", "role": r} for r in ("x", "y")], spec, sess)
     out = dict(zip(appmodule.RESULT_OUTPUT_IDS, values))
-    assert "ghost" in json.dumps(out[("edit-error", "children")].to_plotly_json())
+    assert "ghost" in _json(out[("edit-error", "children")])
 
 
 def test_role_pickers_list_post_prep_columns_only(client, monkeypatch):
@@ -270,3 +275,168 @@ def test_role_pickers_list_post_prep_columns_only(client, monkeypatch):
     grid = appmodule.build_role_pickers("bar", columns, spec)
     selects = [c for c in _all(grid) if isinstance(getattr(c, "id", None), dict)]
     assert selects and all(set(c.data) == {"region", "sales"} for c in selects)  # `category`, `units` etc. were aggregated away
+
+
+# ---------------------------------------------------------------------------------------------------------------- UI structure
+def _by_id(component_id):
+    return next(c for c in _all(appmodule.app.layout) if getattr(c, "id", None) == component_id)
+
+
+def test_layout_is_built_from_mantine_components():
+    import dash_mantine_components as dmc
+    expected = {
+        "prompt-textarea": dmc.Textarea, "submit-button": dmc.Button, "upload-button": dmc.Button, "new-chart-button": dmc.Button,
+        "page-switch": dmc.SegmentedControl, "info-icon": dmc.ActionIcon, "info-drawer": dmc.Drawer, "upload-progress": dmc.Progress,
+        "chart-skeleton": None, "editor-section": dmc.Paper, "apply-form": dmc.Button, "apply-json": dmc.Button,
+        "editor-chart-type": dmc.Select, "colour-mode": dmc.SegmentedControl, "colour-scale": dmc.Select, "spec-json": dmc.Textarea,
+    }
+    for component_id, kind in expected.items():
+        component = _by_id(component_id)
+        assert kind is None or isinstance(component, kind), component_id
+    assert isinstance(appmodule.app.layout, dmc.MantineProvider)
+    assert appmodule.app.layout.theme["primaryColor"] == "forest" and appmodule.app.layout.forceColorScheme == "light"
+
+
+def test_prompt_box_has_no_debounce_and_is_labelled():
+    textarea = _by_id("prompt-textarea")
+    assert not getattr(textarea, "debounce", False) and textarea.label
+
+
+def test_the_download_actions_are_gone():
+    from dash import dcc
+    assert not [c for c in _all(appmodule.app.layout) if isinstance(c, dcc.Download)]
+    ids = _layout_ids(appmodule.app.layout)
+    assert not {"download-html", "download-spec", "download-html-button", "download-spec-button", "chart-actions"} & ids
+    assert not hasattr(appmodule, "download_html") and not hasattr(appmodule, "download_spec")
+    assert "Download" not in _json(appmodule.app.layout) and "export" not in _json(appmodule._how_it_works()).lower()
+
+
+def test_status_slot_is_a_live_region_holding_both_status_lines():
+    slot = _by_id("status-slot")
+    assert getattr(slot, "aria-live") == "polite"
+    assert {c.id for c in slot.children} == {"upload-status", "run-status"}
+
+
+def test_progress_bar_sits_in_the_prompt_card():
+    card = _by_id("prompt-card")
+    assert "upload-progress" in _layout_ids(card) and "submit-button" in _layout_ids(card) and "upload-button" in _layout_ids(card)
+
+
+def test_alert_uses_the_semantic_kind():
+    alert = appmodule._alert("x", "Title", "warning")
+    assert "cb-alert--warning" in alert.className and alert.color == "ochre"
+
+
+def test_the_logo_has_alt_text():
+    avatars = [c for c in _all(appmodule.app.layout) if type(c).__name__ == "Avatar"]
+    assert avatars and all(a.alt == "ChaRtBot logo" for a in avatars)
+
+
+def test_head_has_icons_manifest_and_social_tags(client):
+    page = client.get("/").get_data(as_text=True)
+    for fragment in ("favicon.ico", "apple-touch-icon.png", "/site.webmanifest", 'property="og:image"', 'name="twitter:card"', 'name="theme-color"',
+                     "<title>ChaRtBot</title>", "cb-tokens"):
+        assert fragment in page, fragment
+    assert "fonts.googleapis" not in page
+    manifest = client.get("/site.webmanifest").get_json()
+    assert manifest["name"] == "ChaRtBot" and manifest["theme_color"].startswith("#") and len(manifest["icons"]) == 2
+
+
+def test_every_icon_the_head_names_exists():
+    from pathlib import Path
+    for name in ("favicon.ico", "favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "og-image.png", "brand/brain-circuit-square.svg"):
+        assert (Path(appmodule.__file__).parent / "assets" / name).exists(), name
+
+
+# ---------------------------------------------------------------------------------------------------------------- colour pickers
+@pytest.mark.parametrize("mode,rows,scale,expected", [
+    ("colours", ["#0072B2", "#E69F00"], None, ["#0072B2", "#E69F00"]),
+    ("colours", ["orange"], None, ["orange"]),                       # a CSS name is kept as typed
+    ("colours", ["sky blue", "rgb(0, 114, 178)"], None, ["sky blue", "rgb(0, 114, 178)"]),
+    ("colours", [], None, None),                                      # empty means the defaults
+    ("colours", ["", None, "  "], None, None),
+    ("scale", ["#0072B2"], "Blues", ["Blues"]),                       # the scale wins in scale mode
+])
+def test_apply_form_colour_rows_round_trip(client, monkeypatch, mode, rows, scale, expected):
+    sess, spec, _ = _prepared_session(client, monkeypatch)
+    values = appmodule.apply_form(1, "bar", "t", mode, scale, rows, None, None, ["region", "sales"], [{"type": "role", "role": r} for r in ("x", "y")], spec, sess)
+    out = dict(zip(appmodule.RESULT_OUTPUT_IDS, values))
+    assert json.loads(out[("spec-json", "value")]).get("colors") == expected
+    assert out[("editor-colours", "data")] == appmodule.editor.colours_text(expected)
+
+
+def test_apply_form_rejects_an_invalid_colour_without_changing_the_chart(client, monkeypatch):
+    sess, spec, _ = _prepared_session(client, monkeypatch)
+    values = appmodule.apply_form(1, "bar", "t", "colours", None, ["#0072B2", "notacolour"], None, None, ["region", "sales"],
+                                  [{"type": "role", "role": r} for r in ("x", "y")], spec, sess)
+    out = dict(zip(appmodule.RESULT_OUTPUT_IDS, values))
+    assert "notacolour" in _json(out[("edit-error", "children")]) and "Nothing was changed" in _json(out[("edit-error", "children")])
+    from dash import no_update
+    assert out[("chart-graph", "figure")] is no_update and out[("spec-store", "data")] is no_update
+
+
+COLOUR_OUTPUTS = [("colour-rows", "children"), ("colour-mode", "value"), ("colour-scale", "value"), ("colour-scale", "data")]
+
+
+def _colour_rows_call(client, trigger, colours_text, current=(), spec=None, remove=()):
+    inputs = [{"id": "editor-colours", "property": "data", "value": colours_text},
+              {"id": "colour-add", "property": "n_clicks", "value": 1 if trigger == "colour-add.n_clicks" else 0},
+              [{"id": {"type": "colour-remove", "index": i}, "property": "n_clicks", "value": n} for i, n in enumerate(remove)],
+              {"id": "editor-reset", "property": "n_clicks", "value": 1 if trigger == "editor-reset.n_clicks" else 0}]
+    state = [[{"id": {"type": "colour", "index": i}, "property": "value", "value": v} for i, v in enumerate(current)],
+             {"id": "spec-store", "property": "data", "value": spec}]
+    return call(client, COLOUR_OUTPUTS, inputs, state, trigger)
+
+
+def _colour_values(response):
+    rows = response["colour-rows"]["children"]
+    return [node["props"]["value"] for node in _walk_json(rows) if node.get("type") == "ColorInput"]
+
+
+def _walk_json(node):
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from _walk_json(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk_json(value)
+
+
+def test_colour_rows_show_the_spec_colours_as_written(client):
+    response = _colour_rows_call(client, "editor-colours.data", "orange, #0072B2")
+    assert _colour_values(response) == ["orange", "#0072B2"] and response["colour-mode"]["value"] == "colours"
+
+
+def test_colour_rows_show_a_scale_name_in_scale_mode(client):
+    response = _colour_rows_call(client, "editor-colours.data", "Blues")
+    assert _colour_values(response) == [] and response["colour-mode"]["value"] == "scale" and response["colour-scale"]["value"] == "Blues"
+    assert "Blues" in response["colour-scale"]["data"]
+
+
+def test_colour_rows_add_and_remove_keep_what_is_typed(client):
+    added = _colour_rows_call(client, "colour-add.n_clicks", "x", current=["orange", "#0072B2"])
+    assert _colour_values(added) == ["orange", "#0072B2", ""]
+    removed = _colour_rows_call(client, '{"index":1,"type":"colour-remove"}.n_clicks', "x", current=["orange", "#0072B2", "red"], remove=[0, 1, 0])
+    assert _colour_values(removed) == ["orange", "red"]
+
+
+def test_reset_rebuilds_the_colours_from_the_spec(client):
+    response = _colour_rows_call(client, "editor-reset.n_clicks", "x", current=["red"], spec={"colors": ["#E69F00"]})
+    assert _colour_values(response) == ["#E69F00"]
+
+
+def test_the_colour_pickers_offer_the_okabe_ito_swatches():
+    from chartbot import theme
+    inputs = [c for c in _all(appmodule._colour_row(0, "orange")) if type(c).__name__ == "ColorInput"]
+    assert inputs and inputs[0].swatches == theme.OKABE_ITO and inputs[0].withPicker is True and inputs[0].format == "hex"
+    assert inputs[0].fixOnBlur is False  # a typed CSS name must not be wiped on blur
+
+
+def test_scale_names_keep_the_spec_spelling():
+    assert "Blues" in appmodule.editor.scale_options("Blues") and "viridis" in appmodule.editor.scale_options("Viridis") + ["viridis"]
+
+
+def test_check_colours_flags_only_the_bad_boxes():
+    errors = appmodule.check_colours(["#0072B2", "orange", "nope", "", None])
+    assert errors[:2] == [None, None] and errors[2] and errors[3:] == [None, None]

@@ -2,6 +2,9 @@
 import json
 import re
 
+from plotly.colors import named_colorscales
+
+from chartbot import theme
 from chartbot.schema import CHART_FAMILIES, ChartSpec
 
 COLUMN, COLUMNS = "column", "columns"
@@ -75,6 +78,38 @@ def parse_colours(text: str | None) -> list[str] | None:
 
 def colours_text(colors: list[str] | None) -> str:
     return ", ".join(colors or [])
+
+
+COLOUR_MODE, SCALE_MODE = "colours", "scale"
+
+
+def colour_form_state(colors: list[str] | None) -> tuple[str, list[str], str | None]:
+    """(mode, colour rows, scale name) the colour pickers show for a spec's colours, exactly as the spec spells them."""
+    scale = theme.named_scale(colors)
+    if scale:
+        return SCALE_MODE, [], scale
+    return COLOUR_MODE, list(colors or []), None
+
+
+def scale_options(current: str | None = None) -> list[str]:
+    """Plotly's continuous scales, plus the spec's own spelling of its scale if that differs ("Blues" vs "blues")."""
+    names = list(named_colorscales())
+    return names + [current] if current and current not in names else names
+
+
+def colours_from_form(mode: str | None, rows: list[str | None] | None, scale: str | None) -> str:
+    """The pickers' state as the single colours string that apply_form takes. Blank rows are ignored; none means defaults."""
+    if mode == SCALE_MODE:
+        return (scale or "").strip()
+    return colours_text([r.strip() for r in rows or [] if r and r.strip()])
+
+
+def invalid_colours(text: str | None) -> list[str]:
+    """Entries Plotly cannot draw. A single scale name is valid; so is any hex, rgb() or CSS name."""
+    colours = parse_colours(text)
+    if not colours or theme.named_scale(colours):
+        return []
+    return theme.split_valid_colours(theme.user_colours(colours))[1]
 
 
 def apply_form(spec: dict, chart_type: str, title: str | None, colours: str | None, label_x: str | None,
