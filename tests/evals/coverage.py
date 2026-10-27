@@ -38,10 +38,14 @@ COVERAGE: dict[str, list[Fixture]] = {
         F("iris", "scatter", x="sepal_length", y="sepal_width", color="species", trendline="ols", marginal_x="box", marginal_y="violin"),
         F("tips", "scatter", x="total_bill", y="tip", color="smoker"),
         F("sales", "scatter", x="sales", y="profit", color="region"),
+        F("gapminder_nan", "scatter", x="gdpPercap", y="lifeExp", color="continent", note="60% of lifeExp and 40% of gdpPercap are missing"),
+        F("gapminder_es", "scatter", x="esperanza_de_vida", y="pib_per_cápita", color="continente", note="Spanish column names"),
     ],
     "line": [
         F("stocks_long", "line", x="date", y="price", color="ticker"),
         F("stocks", "line", x="date", y="GOOG"),
+        F("hostile_cells", "line", "group_by; by=month; agg=sum(revenue)", x="month", y="revenue", note="hostile column name and cell values"),
+        F("gapminder_2007", "line", "sort; column=pop; ascending=false", x="country", y="pop"),
         F("gapminder", "line", "filter; column=continent; operator===; value=Oceania", x="year", y="lifeExp", color="country"),
     ],
     "area": [
@@ -53,6 +57,12 @@ COVERAGE: dict[str, list[Fixture]] = {
         F("medals_long", "bar", x="nation", y="count", color="medal", barmode="group"),
         F("gapminder_2007", "bar", "group_by; by=continent; agg=sum(pop)", x="continent", y="pop"),
         F("election", "bar", "group_by; by=winner; agg=sum(total)", x="winner", y="total"),
+        F("gapminder_nan", "bar", "group_by; by=continent; agg=mean(lifeExp)", x="continent", y="lifeExp"),
+        F("gapminder_mixed", "bar", "group_by; by=continent; agg=sum(pop)", x="continent", y="pop"),
+        F("gapminder_dupes", "bar", "group_by; by=continent; agg=mean(lifeExp)", x="continent", y="lifeExp"),
+        F("gapminder_manycats", "bar", "group_by; by=town; agg=mean(lifeExp)", x="town", y="lifeExp", note="72 categories: capped by the app"),
+        F("gapminder_hi", "bar", "group_by; by=महाद्वीप; agg=mean(जीवन_प्रत्याशा)", x="महाद्वीप", y="जीवन_प्रत्याशा", note="Hindi column names"),
+        F("hostile_cells", "bar", "group_by; by=product; agg=sum(revenue)", x="product", y="revenue", note="hostile column name and cell values"),
     ],
     "funnel": [
         F("funnel", "funnel", "filter; column=channel; operator===; value=Search", x="users", y="stage"),
@@ -75,6 +85,7 @@ COVERAGE: dict[str, list[Fixture]] = {
         F("tips", "histogram", x="total_bill", color="sex", barmode="overlay"),
         F("gapminder_2007", "histogram", x="lifeExp", nbins=20),
         F("experiment", "histogram", x="experiment_1"),
+        F("iris", "histogram", x="sepal_length"),
     ],
     "ecdf": [
         F("gapminder_2007", "ecdf", x="lifeExp", color="continent"),
@@ -95,6 +106,9 @@ COVERAGE: dict[str, list[Fixture]] = {
         F("tips", "pie", "group_by; by=day; agg=sum(tip)", names="day", values="tip"),
         F("medals_long", "pie", "filter; column=nation; operator===; value=China", names="medal", values="count"),
         F("gapminder_2007", "pie", "group_by; by=continent; agg=sum(pop)", names="continent", values="pop"),
+        F("election", "pie", "top_n; column=district; rank_by=total; n=10; other_label=Other", names="district", values="total"),
+        F("gapminder_manycats", "pie", "group_by; by=town; agg=sum(pop)", names="town", values="pop", note="72 slices: capped by the app"),
+        F("hostile", "pie", "group_by; by=category; agg=sum(amount)", names="category", values="amount", note="hostile column name and cell values"),
     ],
     "funnel_area": [
         F("funnel", "funnel_area", "filter; column=channel; operator===; value=Search", names="stage", values="users"),

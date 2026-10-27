@@ -8,8 +8,12 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | cartesian | `scatter` | `iris` | x=sepal_length, y=sepal_width, color=species, trendline=ols, marginal_x=box, marginal_y=violin | none |
 | cartesian | `scatter` | `tips` | x=total_bill, y=tip, color=smoker | none |
 | cartesian | `scatter` | `sales` | x=sales, y=profit, color=region | none |
+| cartesian | `scatter` | `gapminder_nan` (60% of lifeExp and 40% of gdpPercap are missing) | x=gdpPercap, y=lifeExp, color=continent | none |
+| cartesian | `scatter` | `gapminder_es` (Spanish column names) | x=esperanza_de_vida, y=pib_per_cápita, color=continente | none |
 | cartesian | `line` | `stocks_long` | x=date, y=price, color=ticker | none |
 | cartesian | `line` | `stocks` | x=date, y=GOOG | none |
+| cartesian | `line` | `hostile_cells` (hostile column name and cell values) | x=month, y=revenue | group_by(by=['month'], agg=[{'column': 'revenue', 'func': 'sum'}]) |
+| cartesian | `line` | `gapminder_2007` | x=country, y=pop | sort(column=pop, ascending=False) |
 | cartesian | `line` | `gapminder` | x=year, y=lifeExp, color=country | filter(column=continent, operator===, value=Oceania) |
 | cartesian | `area` | `gapminder` | x=year, y=pop, color=continent | group_by(by=['continent', 'year'], agg=[{'column': 'pop', 'func': 'sum'}]) |
 | cartesian | `area` | `stocks_long` | x=date, y=price, color=ticker | none |
@@ -17,6 +21,12 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | cartesian | `bar` | `medals_long` | x=nation, y=count, color=medal, barmode=group | none |
 | cartesian | `bar` | `gapminder_2007` | x=continent, y=pop | group_by(by=['continent'], agg=[{'column': 'pop', 'func': 'sum'}]) |
 | cartesian | `bar` | `election` | x=winner, y=total | group_by(by=['winner'], agg=[{'column': 'total', 'func': 'sum'}]) |
+| cartesian | `bar` | `gapminder_nan` | x=continent, y=lifeExp | group_by(by=['continent'], agg=[{'column': 'lifeExp', 'func': 'mean'}]) |
+| cartesian | `bar` | `gapminder_mixed` | x=continent, y=pop | group_by(by=['continent'], agg=[{'column': 'pop', 'func': 'sum'}]) |
+| cartesian | `bar` | `gapminder_dupes` | x=continent, y=lifeExp | group_by(by=['continent'], agg=[{'column': 'lifeExp', 'func': 'mean'}]) |
+| cartesian | `bar` | `gapminder_manycats` (72 categories: capped by the app) | x=town, y=lifeExp | group_by(by=['town'], agg=[{'column': 'lifeExp', 'func': 'mean'}]) |
+| cartesian | `bar` | `gapminder_hi` (Hindi column names) | x=महाद्वीप, y=जीवन_प्रत्याशा | group_by(by=['महाद्वीप'], agg=[{'column': 'जीवन_प्रत्याशा', 'func': 'mean'}]) |
+| cartesian | `bar` | `hostile_cells` (hostile column name and cell values) | x=product, y=revenue | group_by(by=['product'], agg=[{'column': 'revenue', 'func': 'sum'}]) |
 | cartesian | `funnel` | `funnel` | x=users, y=stage | filter(column=channel, operator===, value=Search) |
 | cartesian | `funnel` | `funnel` | x=users, y=stage, color=channel | none |
 | cartesian | `strip` | `tips` | x=day, y=total_bill, color=sex | none |
@@ -29,6 +39,7 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | cartesian | `histogram` | `tips` | x=total_bill, color=sex, barmode=overlay | none |
 | cartesian | `histogram` | `gapminder_2007` | x=lifeExp, nbins=20 | none |
 | cartesian | `histogram` | `experiment` | x=experiment_1 | none |
+| cartesian | `histogram` | `iris` | x=sepal_length | none |
 | cartesian | `ecdf` | `gapminder_2007` | x=lifeExp, color=continent | none |
 | cartesian | `ecdf` | `tips` | x=tip | none |
 | cartesian | `density_heatmap` | `tips` | x=total_bill, y=tip | none |
@@ -39,6 +50,9 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | part_of_whole | `pie` | `tips` | names=day, values=tip | group_by(by=['day'], agg=[{'column': 'tip', 'func': 'sum'}]) |
 | part_of_whole | `pie` | `medals_long` | names=medal, values=count | filter(column=nation, operator===, value=China) |
 | part_of_whole | `pie` | `gapminder_2007` | names=continent, values=pop | group_by(by=['continent'], agg=[{'column': 'pop', 'func': 'sum'}]) |
+| part_of_whole | `pie` | `election` | names=district, values=total | top_n(column=district, rank_by=total, n=10, other_label=Other) |
+| part_of_whole | `pie` | `gapminder_manycats` (72 slices: capped by the app) | names=town, values=pop | group_by(by=['town'], agg=[{'column': 'pop', 'func': 'sum'}]) |
+| part_of_whole | `pie` | `hostile` (hostile column name and cell values) | names=category, values=amount | group_by(by=['category'], agg=[{'column': 'amount', 'func': 'sum'}]) |
 | part_of_whole | `funnel_area` | `funnel` | names=stage, values=users | filter(column=channel, operator===, value=Search) |
 | hierarchical | `sunburst` | `gapminder_2007` | values=pop, path=[continent, country] | none |
 | hierarchical | `sunburst` | `tips` | values=total_bill, path=[day, time] | none |
@@ -80,4 +94,4 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | hand_written | `dumbbell` | `election` | category=district, start=Coderre, end=Bergeron | top_n(column=district, rank_by=total, n=15, other_label=Other) |
 | hand_written | `dumbbell` | `medals_wide` | category=nation, start=silver, end=gold | none |
 
-37 chart types, 75 fixtures.
+37 chart types, 89 fixtures.

@@ -94,7 +94,7 @@ CHECKS: dict[str, str] = {
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# The expanded set. The 41 cases above are the original, tuned set and keep their shape; the cases below were written after
+# The expanded set. The 49 cases above are the original, tuned set and keep their shape; the cases below were written after
 # the prompt wording was last tuned, so they are the real score. They register themselves in tests/evals/registry.py.
 # ---------------------------------------------------------------------------------------------------------------------
 CASES += [(c.dataset, c.prompt, set(c.outcomes), c.reason) for c in NEW]
