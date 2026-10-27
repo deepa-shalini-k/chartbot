@@ -117,6 +117,8 @@ def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str
             scale = theme.SEQUENTIAL
         if "color_continuous_scale" in accepted:
             out["color_continuous_scale"] = scale
+        if colour_col not in df.columns and "color_discrete_sequence" in accepted:  # density_contour draws plain lines
+            out["color_discrete_sequence"] = [sample_colorscale(scale_name, [0.6])[0]] if scale_name else [user[0]] if user else theme.categorical_palette(1)
         return out, args, df, notes
 
     column = _category_column(chart_type, args, df)

@@ -67,7 +67,7 @@ def resolve_colour(text: str) -> str:
     and the few words in NAMED_COLOURS are translated. Anything else comes back as written, for split_valid_colours to judge."""
     colour = text.strip()
     bare = re.sub(r"[\s_-]+", "", colour).lower()
-    if re.fullmatch(r"[A-Za-z][A-Za-z \-_]*", colour) and bare != colour:
+    if re.fullmatch(r"[A-Za-z][A-Za-z \-_]*", colour) and re.search(r"[\s_-]", colour):
         if colour.lower() in NAMED_COLOURS:
             return NAMED_COLOURS[colour.lower()]
         if bare in _CSS:
