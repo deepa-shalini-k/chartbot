@@ -8,7 +8,7 @@ from tests.evals.cases import CASES, CHECKS, datasets
 
 def test_case_set_is_well_formed():
     from chartbot.schema import REASON_CODES
-    assert 38 <= len(CASES) <= 55
+    assert 38 <= len(CASES)
     sets = datasets()
     for dataset, prompt, outcomes, reason in CASES:
         assert dataset in sets and prompt and outcomes

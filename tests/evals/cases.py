@@ -1,7 +1,10 @@
 """Adversarial prompt set: one per decline reason and edge case in the spec. Expected outcomes, not exact wording."""
-from tests.evals.datasets import datasets  # noqa: F401  (re-exported: run_eval and the tests import it from here)
+import hashlib
 
-PLOT = {"plot", "plot_adjusted"}
+from chartbot.schema import CHART_TYPES
+from tests.evals import cases_positive  # noqa: F401  (importing registers the cases)
+from tests.evals.datasets import datasets  # noqa: F401  (re-exported: run_eval and the tests import it from here)
+from tests.evals.registry import NEW, PLOT
 
 
 # (dataset, prompt, allowed outcomes, expected reason or None)
@@ -88,3 +91,49 @@ CHECKS: dict[str, str] = {
     "Each region's share of total sales, as a percentage, in a bar chart": "transform",
     "Cumulative sales over time as a line chart": "transform",
 }
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The expanded set. The 41 cases above are the original, tuned set and keep their shape; the cases below were written after
+# the prompt wording was last tuned, so they are the real score. They register themselves in tests/evals/registry.py.
+# ---------------------------------------------------------------------------------------------------------------------
+CASES += [(c.dataset, c.prompt, set(c.outcomes), c.reason) for c in NEW]
+CHECKS.update({c.prompt: c.check for c in NEW if c.check})
+
+# Chart types a result may use for the prompt. Named chart: exactly that type. Intent only: every defensible type.
+# Scored by run_eval as chart_type_accuracy; a decline or an error on one of these prompts counts as a miss.
+EXPECTED_CHART: dict[str, set[str]] = {c.prompt: set(c.expected_chart) for c in NEW if c.expected_chart}
+
+BUCKET: dict[str, str] = {prompt: "original" for _, prompt, *_ in CASES[: len(CASES) - len(NEW)]}
+BUCKET.update({c.prompt: c.bucket for c in NEW})
+
+STYLES = ["explicit", "intent", "constrained"]
+HOLDOUT_SHARE = 0.3
+
+
+def _holdout() -> set[str]:
+    """About 30% of the NEW cases, chosen deterministically (no RNG, no clock) and balanced.
+
+    One positive per chart type, with the phrasing style rotating by the type's position so the three styles are equally
+    represented; about 30% of every other stratum (each decline reason, and each of the other buckets), taken by SHA-256 of the
+    prompt.
+    """
+    strata: dict[tuple[str, str], list] = {}
+    for case in NEW:
+        strata.setdefault((case.bucket, case.stratum), []).append(case)
+    chosen: set[str] = set()
+    for (bucket, stratum), members in strata.items():
+        if bucket == "positive":
+            style = STYLES[CHART_TYPES.index(stratum) % len(STYLES)]
+            chosen.update(c.prompt for c in members if c.style == style)
+        else:
+            ranked = sorted(members, key=lambda c: hashlib.sha256(c.prompt.encode("utf-8")).hexdigest())
+            chosen.update(c.prompt for c in ranked[: max(1, int(HOLDOUT_SHARE * len(members) + 0.5))])
+    return chosen
+
+
+# Held-out prompts. NEVER tune the wording in chartbot/prompts.py (or schema descriptions, or the recipes' choices) against a
+# failure on one of these prompts: look at tuning-set failures only. The moment a holdout failure drives a prompt edit, the
+# holdout stops being a held-out score. If a holdout failure reveals a real bug, fix it from the general principle, then
+# write a NEW tuning case for it; do not copy the holdout prompt.
+HOLDOUT: set[str] = _holdout()
