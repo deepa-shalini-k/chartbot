@@ -9,7 +9,7 @@ import sys
 def main(before_path: str, after_path: str) -> None:
     before, after = (json.load(open(p, encoding="utf-8")) for p in (before_path, after_path))
     print(f"{'':18} {'before':>30} {'after':>30}")
-    for key in ("outcome_accuracy", "reason_accuracy", "chart_type_accuracy", "p50_s", "p95_s", "checks"):
+    for key in ("outcome_accuracy", "reason_accuracy", "chart_type_accuracy", "render_ok", "p50_s", "p95_s", "checks"):
         print(f"{key:18} {str(before['summary'].get(key)):>30} {str(after['summary'].get(key)):>30}")
     old = {r["prompt"]: r for r in before["results"]}
     changed = 0
@@ -17,7 +17,7 @@ def main(before_path: str, after_path: str) -> None:
         prev = old.get(new["prompt"])
         if prev is None:
             continue
-        diffs = [f"{k}: {prev[k]} -> {new[k]}" for k in ("outcome", "reason", "chart_type", "check_ok", "outcome_ok", "reason_ok", "chart_ok")
+        diffs = [f"{k}: {prev[k]} -> {new[k]}" for k in ("outcome", "reason", "chart_type", "check_ok", "outcome_ok", "reason_ok", "chart_ok", "render_ok")
                  if prev.get(k) != new.get(k)]
         if bool(prev.get("headline")) != bool(new.get("headline")):
             diffs.append(f"headline: {prev.get('headline')!r} -> {new.get('headline')!r}")
