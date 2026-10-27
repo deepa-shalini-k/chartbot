@@ -161,7 +161,7 @@ def _results_section():
             dmc.Paper(id="chart-card", className="cb-card cb-chart-card", radius="lg", p="md", children=[
                 html.Div(id="result-headline"),
                 html.Div(id="result-adjustments"),
-                dcc.Graph(id="chart-graph", figure={}, style=HIDDEN, responsive=True, config={"displaylogo": False}),
+                dcc.Graph(id="chart-graph", figure={}, style=HIDDEN, config={"displaylogo": False}),
                 html.Div(id="result-summary", className="cb-summary"),
             ]),
             _editor_panel(),
