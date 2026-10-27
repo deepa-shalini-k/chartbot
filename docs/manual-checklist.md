@@ -28,6 +28,9 @@ Run `python app.py`, open http://127.0.0.1:8050 and tick each item. Use any CSV 
 - [ ] The pickers list only columns of the data after grouping (not the original columns).
 - [ ] Changing the chart type to one that fits the data redraws; one that does not shows a red message and keeps the old chart.
 - [ ] Typing a colour such as `#D55E00` in Colours applies it; clearing it restores the defaults.
+- [ ] `red, green` in Colours draws exactly CSS red and green (no remapping); `rgb(0, 114, 178), orange` is read as two colours.
+- [ ] A coloured scatter of 15 categories shows different marker symbols as well as colours; a line chart shows dashes; a bar or pie shows a grey Other with a note.
+- [ ] Browser DevTools, Rendering, "Emulate vision deficiencies" (protanopia, deuteranopia, tritanopia): categories stay distinguishable and no chart looks rainbow or red-green.
 - [ ] The JSON tab shows the whole spec; invalid JSON shows "The JSON is not valid".
 
 **Export and reset**

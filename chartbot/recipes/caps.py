@@ -2,8 +2,7 @@
 import pandas as pd
 
 from chartbot.config import config
-
-OTHER = "Other"
+from chartbot.theme import OTHER_LABEL as OTHER, RANK_BY_SUM
 SAMPLED_TYPES = {
     "scatter", "line", "area", "scatter_3d", "line_3d", "scatter_geo", "line_geo", "scatter_map", "line_map",
     "scatter_polar", "line_polar", "scatter_ternary", "line_ternary", "strip",
@@ -24,6 +23,22 @@ def _group_other(df: pd.DataFrame, category: str, value: str | None, keep: int) 
     out = df.copy()
     out[category] = out[category].astype(object).where(out[category].isin(top), OTHER)
     return out
+
+
+def _rank_value(chart_type: str, args: dict, df: pd.DataFrame, column: str) -> str | None:
+    """The numeric column that says which categories are largest, or None to rank by row count."""
+    if chart_type not in RANK_BY_SUM:
+        return None
+    for role in ("values", "y", "x", "r"):
+        name = args.get(role)
+        if name in df.columns and name != column and _is_numeric(df[name]):
+            return name
+    return None
+
+
+def group_category(chart_type: str, args: dict, df: pd.DataFrame, column: str, keep: int) -> pd.DataFrame:
+    """Colour needs: keep the `keep` largest categories of `column` and relabel the rest as Other."""
+    return _group_other(df, column, _rank_value(chart_type, args, df, column), keep)
 
 
 def apply_caps(chart_type: str, args: dict, df: pd.DataFrame) -> tuple[pd.DataFrame, dict, list[str]]:

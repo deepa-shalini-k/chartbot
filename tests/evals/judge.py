@@ -19,7 +19,7 @@ class EvalCase:
     outcomes: frozenset
     reason: Optional[str]
     expected_chart: Optional[frozenset]
-    check: Optional[str]            # adjustments | headline | transform
+    check: Optional[str]            # adjustments | headline | transform | no_colors
 
 
 @dataclass
@@ -31,6 +31,7 @@ class Observed:
     headline: Optional[str] = None
     adjustments: list = field(default_factory=list)
     needs_transform: bool = False
+    colors: list = field(default_factory=list)  # the colours the model put in the spec
     render_ok: object = None                    # True | False | "skipped" | None (not applicable)
     detail: str = ""                            # decline or error message
     model_outcome: Optional[str] = None         # what the classify call said, before validation and rendering
@@ -49,7 +50,7 @@ def judge(case: EvalCase, observed: Observed) -> tuple[bool, list[str]]:
         reasons.append("chart_type_mismatch")
     if case.check is not None:
         watched = {"adjustments": bool(observed.adjustments), "headline": bool(observed.headline),
-                   "transform": bool(observed.needs_transform)}[case.check]
+                   "transform": bool(observed.needs_transform), "no_colors": not observed.colors}[case.check]
         if not watched:
             reasons.append(f"check_failed:{case.check}")
 

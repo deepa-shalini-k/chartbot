@@ -26,11 +26,6 @@ def _has_cycle(links: pd.DataFrame) -> bool:
     return any(node not in state and visit(node) for node in list(graph))
 
 
-def _rgba(hex_colour: str, alpha: float) -> str:
-    h = hex_colour.lstrip("#")
-    return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha})"
-
-
 def sankey(args: dict, df: pd.DataFrame, colours: list[str] | None, labels: dict) -> tuple[go.Figure, list[str]]:
     notes: list[str] = []
     source, target, value = args["source"], args["target"], args.get("value")
@@ -53,15 +48,16 @@ def sankey(args: dict, df: pd.DataFrame, colours: list[str] | None, labels: dict
 
     nodes = list(pd.unique(pd.concat([links["source"], links["target"]])))
     index = {node: i for i, node in enumerate(nodes)}
-    palette = colours or theme.categorical_palette(len(nodes))
-    node_colours = [palette[i % len(palette)] for i in range(len(nodes))]
+    mapping, colour_notes = theme.colour_map(nodes, colours, grey_other=not colours)
+    notes += colour_notes
+    node_colours = [mapping[node] for node in nodes]
     fig = go.Figure(go.Sankey(
         node={"label": nodes, "color": node_colours, "pad": 18, "thickness": 18, "line": {"color": "white", "width": 0.5}},
         link={
             "source": [index[s] for s in links["source"]],
             "target": [index[t] for t in links["target"]],
             "value": links["value"].tolist(),
-            "color": [_rgba(node_colours[index[s]], 0.4) for s in links["source"]],
+            "color": [theme.rgba(node_colours[index[s]], 0.4) for s in links["source"]],
         },
     ))
     return fig, notes
@@ -86,11 +82,12 @@ def dumbbell(args: dict, df: pd.DataFrame, colours: list[str] | None, labels: di
     for name, a, b in zip(names, data[start], data[end]):
         line_x += [a, b, None]
         line_y += [name, name, None]
-    start_colour, end_colour = (colours or theme.OKABE_ITO)[0], (colours or theme.OKABE_ITO)[1 % len(colours or theme.OKABE_ITO)]
+    (start_colour, end_colour), colour_notes = theme.fill_colours(colours, 2) if colours else (theme.categorical_palette(2), [])
+    notes += colour_notes
     start_name = args.get("start_label") or labels.get(start) or str(start)
     end_name = args.get("end_label") or labels.get(end) or str(end)
     fig = go.Figure([
-        go.Scatter(x=line_x, y=line_y, mode="lines", line={"color": "#98A2B3", "width": 3}, showlegend=False, hoverinfo="skip"),
+        go.Scatter(x=line_x, y=line_y, mode="lines", line={"color": theme.CONNECTOR_GREY, "width": 3}, showlegend=False, hoverinfo="skip"),
         go.Scatter(x=data[start], y=names, mode="markers", name=start_name, marker={"color": start_colour, "size": 12}),
         go.Scatter(x=data[end], y=names, mode="markers", name=end_name, marker={"color": end_colour, "size": 12}),
     ])
@@ -100,7 +97,7 @@ def dumbbell(args: dict, df: pd.DataFrame, colours: list[str] | None, labels: di
             continue
         fig.add_annotation(
             x=b, y=name, ax=a, ay=name, xref="x", yref="y", axref="x", ayref="y",
-            showarrow=True, arrowhead=2, arrowsize=1.2, arrowwidth=3, arrowcolor="#98A2B3",
+            showarrow=True, arrowhead=2, arrowsize=1.2, arrowwidth=3, arrowcolor=theme.CONNECTOR_GREY,
             standoff=8, startstandoff=8,
         )
     fig.update_layout(legend_itemclick=False, xaxis_title=labels.get(end) or "Value", yaxis_title=labels.get(category) or str(category))

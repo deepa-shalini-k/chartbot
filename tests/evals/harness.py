@@ -197,6 +197,7 @@ def run_pipeline_case(case: EvalCase, sessions: Sessions, make_llm=EvalLLM) -> t
         headline=result.headline,
         adjustments=list(result.adjustments),
         needs_transform=bool(response and response.needs_transform),
+        colors=list(result.spec.colors or []) if result.spec else [],
         render_ok=(result.figure is not None) if plotted else (False if response and response.outcome in PLOT else None),
         detail=result.message or "",
         model_outcome=response.outcome if response else None,
@@ -223,6 +224,7 @@ def run_classify_case(case: EvalCase, profiles: dict, frames: dict, make_llm=Eva
     observed = Observed(
         outcome=response.outcome, reason=response.reason, chart_type=response.spec.chart_type if response.spec else None,
         headline=response.headline, adjustments=list(response.adjustments), needs_transform=response.needs_transform,
+        colors=list(response.spec.colors or []) if response.spec else [],
         render_ok=render_ok, detail=render_error or response.detail or "", model_outcome=response.outcome,
     )
     return observed, _metrics(llm, t0, t_end)

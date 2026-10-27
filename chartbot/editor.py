@@ -1,5 +1,6 @@
 """Spec editor logic, kept free of Dash so it can be tested: which controls a chart type gets, and how a form becomes a spec."""
 import json
+import re
 
 from chartbot.schema import CHART_FAMILIES, ChartSpec
 
@@ -67,7 +68,8 @@ def chart_type_options() -> list[dict]:
 
 
 def parse_colours(text: str | None) -> list[str] | None:
-    parts = [p.strip() for p in (text or "").replace(";", ",").split(",") if p.strip()]
+    """Colours separated by commas or semicolons. A comma inside brackets, as in rgb(0, 114, 178), belongs to the colour."""
+    parts = [p.strip() for p in re.split(r"[,;](?![^(]*\))", text or "") if p.strip()]
     return parts or None
 
 

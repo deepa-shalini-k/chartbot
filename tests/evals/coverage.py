@@ -38,11 +38,17 @@ COVERAGE: dict[str, list[Fixture]] = {
         F("iris", "scatter", x="sepal_length", y="sepal_width", color="species", trendline="ols", marginal_x="box", marginal_y="violin"),
         F("tips", "scatter", x="total_bill", y="tip", color="smoker"),
         F("sales", "scatter", x="sales", y="profit", color="region"),
+        F("sales", "scatter", x="sales", y="units", color="profit", note="a continuous colour column with both signs"),
+        F("palette_2", "scatter", x="x", y="y", color="group", note="2 categories"),
+        F("palette_8", "scatter", x="x", y="y", color="group", note="8 categories: the full Okabe-Ito set"),
+        F("palette_20", "scatter", x="x", y="y", color="group", note="20 categories: marker symbols are added"),
         F("gapminder_nan", "scatter", x="gdpPercap", y="lifeExp", color="continent", note="60% of lifeExp and 40% of gdpPercap are missing"),
         F("gapminder_es", "scatter", x="esperanza_de_vida", y="pib_per_cápita", color="continente", note="Spanish column names"),
     ],
     "line": [
         F("stocks_long", "line", x="date", y="price", color="ticker"),
+        F("palette_2", "line", x="date", y="value", color="group", note="2 categories"),
+        F("palette_15", "line", x="date", y="value", color="group", note="15 categories: line dashes are added"),
         F("stocks", "line", x="date", y="GOOG"),
         F("hostile_cells", "line", "group_by; by=month; agg=sum(revenue)", x="month", y="revenue", note="hostile column name and cell values"),
         F("gapminder_2007", "line", "sort; column=pop; ascending=false", x="country", y="pop"),
@@ -54,6 +60,8 @@ COVERAGE: dict[str, list[Fixture]] = {
     ],
     "bar": [
         F("tips", "bar", "group_by; by=day; agg=sum(tip)", x="day", y="tip"),
+        F("sales", "bar", "group_by; by=region; agg=sum(sales)", x="region", y="sales"),
+        F("palette_8", "bar", "group_by; by=group; agg=sum(value)", x="group", y="value", note="8 categories"),
         F("medals_long", "bar", x="nation", y="count", color="medal", barmode="group"),
         F("gapminder_2007", "bar", "group_by; by=continent; agg=sum(pop)", x="continent", y="pop"),
         F("election", "bar", "group_by; by=winner; agg=sum(total)", x="winner", y="total"),
@@ -94,6 +102,7 @@ COVERAGE: dict[str, list[Fixture]] = {
     "density_heatmap": [
         F("tips", "density_heatmap", x="total_bill", y="tip"),
         F("iris", "density_heatmap", x="sepal_length", y="sepal_width"),
+        F("palette_8", "density_heatmap", x="x", y="y"),
     ],
     "density_contour": [
         F("iris", "density_contour", x="sepal_length", y="sepal_width", color="species"),
@@ -121,6 +130,7 @@ COVERAGE: dict[str, list[Fixture]] = {
     "treemap": [
         F("gapminder_2007", "treemap", path=["continent", "country"], values="pop", color="lifeExp"),
         F("tips", "treemap", path=["day", "sex", "smoker"], values="total_bill"),
+        F("palette_20", "treemap", path=["group"], values="value", note="20 categories: the top 8 plus a grey Other"),
     ],
     "icicle": [
         F("gapminder_2007", "icicle", path=["continent", "country"], values="pop"),

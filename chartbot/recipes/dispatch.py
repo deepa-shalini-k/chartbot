@@ -16,6 +16,7 @@ from chartbot.errors import EmptyResult, RecipeError
 from chartbot.recipes import caps, handwritten, hooks
 from chartbot.schema import CHART_TYPES, ChartSpec
 
+theme.set_express_defaults(px)
 logger = logging.getLogger(__name__)
 IMPORT_MS = round((time.perf_counter() - _import_started) * 1000, 1)  # plotly is imported once, at startup
 
@@ -77,10 +78,25 @@ def _is_numeric(series: pd.Series) -> bool:
     return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
 
 
+def _category_column(chart_type: str, args: dict, df: pd.DataFrame) -> str | None:
+    """The column whose values need distinct colours: the colour column, or what Plotly Express colours by default (pie slices,
+    the outermost level of a treemap, sunburst or icicle)."""
+    if chart_type in ("pie", "funnel_area"):
+        return args.get("names") if args.get("names") in df.columns else None
+    if args.get("color") in df.columns:
+        return args["color"]
+    path = args.get("path")
+    if chart_type in ("sunburst", "treemap", "icicle") and path and path[0] in df.columns:
+        return path[0]
+    return None
+
+
 def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str] | None, accepted: set[str],
-                   scale_name: str | None = None) -> dict:
-    """Always set colours explicitly: never rely on Plotly's default sequence."""
+                   scale_name: str | None = None) -> tuple[dict, dict, pd.DataFrame, list[str]]:
+    """Always set colours explicitly: never rely on Plotly's default sequence.
+    Returns the colour keyword arguments, the (possibly extended) args, the (possibly grouped) data and any notes."""
     out: dict = {}
+    notes: list[str] = []
     colour_col = args.get("color")
     continuous = colour_col in df.columns and _is_numeric(df[colour_col]) and chart_type not in ("histogram",)
     if chart_type in ("density_heatmap", "density_contour", "density_map", "imshow", "choropleth"):
@@ -101,14 +117,41 @@ def _colour_kwargs(chart_type: str, args: dict, df: pd.DataFrame, user: list[str
             scale = theme.SEQUENTIAL
         if "color_continuous_scale" in accepted:
             out["color_continuous_scale"] = scale
-    else:
-        n = df[colour_col].nunique() if colour_col in df.columns else 1
-        if scale_name and not user:
-            user = sample_colorscale(scale_name, [0.3 + 0.6 * i / max(n - 1, 1) for i in range(max(n, 1))])
-        palette = user or theme.categorical_palette(n)
+        if colour_col not in df.columns and "color_discrete_sequence" in accepted:  # density_contour draws plain lines
+            out["color_discrete_sequence"] = [sample_colorscale(scale_name, [0.6])[0]] if scale_name else [user[0]] if user else theme.categorical_palette(1)
+        return out, args, df, notes
+
+    column = _category_column(chart_type, args, df)
+    if column and chart_type in DISCRETE_ONLY and _is_numeric(df[column]):
+        df = df.assign(**{column: df[column].astype(str)})  # slices named by numbers: `color` would otherwise turn continuous
+    categories = list(pd.unique(df[column].dropna())) if column else []
+    if scale_name and not user:
+        user = sample_colorscale(scale_name, [0.3 + 0.6 * i / max(len(categories) - 1, 1) for i in range(max(len(categories), 1))])
+    if column is None or len(categories) <= 1:
         if "color_discrete_sequence" in accepted:
-            out["color_discrete_sequence"] = palette
-    return out
+            out["color_discrete_sequence"] = [user[0]] if user else theme.categorical_palette(1)
+        return out, args, df, notes
+
+    n = len(categories)
+    plan = theme.plan_categories(chart_type, column, n, accepted, args, fully_specified=bool(user) and len(user) >= n)
+    if plan.keep:
+        df = caps.group_category(chart_type, args, df, column, plan.keep)
+        categories = list(pd.unique(df[column].dropna()))
+        notes.append(f"{n} categories of '{column}' were grouped into the {plan.keep} largest plus Other so the colours stay distinguishable.")
+    if chart_type in DISCRETE_ONLY and args.get("color") != column:
+        args = {**args, "color": column}  # Plotly Express only applies a colour map to slices and root nodes through `color`
+    if plan.channel:
+        channel, sequence, options = plan.channel
+        args = {**args, channel: column}
+        out[sequence] = options
+        notes.append(plan.note)
+    mapping, fill_notes = theme.colour_map(categories, user, grey_other=not user or bool(plan.keep))
+    notes += fill_notes
+    if "color_discrete_sequence" in accepted:
+        out["color_discrete_sequence"] = list(mapping.values())
+    if "color_discrete_map" in accepted:
+        out["color_discrete_map"] = mapping
+    return out, args, df, notes
 
 
 def _bar_ordering(args: dict, df: pd.DataFrame) -> tuple[dict, dict]:
@@ -232,12 +275,14 @@ def _render_px(chart_type, args, df, user_colours, labels, scale_name=None):
         if not _is_numeric(matrix[first]):
             matrix = matrix.set_index(first)
         matrix = matrix.select_dtypes("number")
-        kwargs = _colour_kwargs(chart_type, {}, matrix.melt()[["value"]].rename(columns={"value": "z"}), user_colours, accepted, scale_name)
+        kwargs, *_ = _colour_kwargs(chart_type, {}, matrix.melt()[["value"]].rename(columns={"value": "z"}), user_colours, accepted, scale_name)
         kwargs.pop("color_discrete_sequence", None)
         kwargs.setdefault("color_continuous_scale", theme.SEQUENTIAL)
         fig = px.imshow(matrix, aspect="auto", **kwargs)
         return fig, notes, layout_hint
 
+    colour_kwargs, args, df, colour_notes = _colour_kwargs(chart_type, args, df, user_colours, accepted, scale_name)
+    notes += colour_notes
     kwargs = {k: v for k, v in args.items() if k in accepted}
     dropped = [k for k in args if k not in accepted]
     if dropped:
@@ -247,8 +292,7 @@ def _render_px(chart_type, args, df, user_colours, labels, scale_name=None):
     for key, value in extra.items():
         if key in accepted:
             kwargs[key] = value
-    colour_args = dict(args)
-    kwargs.update({k: v for k, v in _colour_kwargs(chart_type, colour_args, df, user_colours, accepted, scale_name).items() if k not in kwargs})
+    kwargs.update({k: v for k, v in colour_kwargs.items() if k not in kwargs})
     if chart_type in hooks.TILE_MAPS and "map_style" in accepted:
         kwargs["map_style"] = "carto-positron"
         kwargs.update(layout_hint.get("view", {}))

@@ -31,7 +31,7 @@ def test_case_set_is_well_formed():
         assert reason is None or reason in REASON_CODES
     assert {reason for *_, reason in CASES if reason} == MODEL_REASONS
     assert set(CHECKS) <= set(PROMPTS)
-    for check, minimum in {"adjustments": 8, "headline": 8, "transform": 10}.items():
+    for check, minimum in {"adjustments": 8, "headline": 8, "transform": 10, "no_colors": 3}.items():
         assert sum(1 for v in CHECKS.values() if v == check) >= minimum, check
 
 
