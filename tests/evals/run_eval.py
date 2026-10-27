@@ -55,7 +55,7 @@ def summarise(saved: list[dict]) -> dict:
         "p95_s": times[min(len(times) - 1, int(len(times) * 0.95))] if times else None,
         "checks": {},
     }
-    for kind in ("adjustments", "headline", "transform"):
+    for kind in ("adjustments", "headline", "transform", "no_colors"):
         checked = [r for r in saved if r.get("check") == kind]
         summary["checks"][kind] = f"{sum(bool(r['check_ok']) for r in checked)}/{len(checked)}"
     return summary
@@ -71,7 +71,8 @@ def by_split(saved: list[dict]) -> dict:
 def legacy_row(case, observed, metrics) -> dict:
     """The row format of the older results JSON, so compare.py and bench/eval_*.json keep working."""
     chart_ok = None if case.expected_chart is None else (observed.outcome in PLOT and observed.chart_type in case.expected_chart)
-    watched = {"adjustments": observed.adjustments, "headline": observed.headline, "transform": observed.needs_transform}
+    watched = {"adjustments": observed.adjustments, "headline": observed.headline, "transform": observed.needs_transform,
+               "no_colors": not observed.colors}
     return {
         "dataset": case.dataset, "prompt": case.prompt, "split": case.split, "bucket": case.bucket,
         "outcome": f"error:{observed.error_code}" if observed.outcome == "error" else observed.outcome, "reason": observed.reason,

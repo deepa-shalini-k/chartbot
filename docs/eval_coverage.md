@@ -8,9 +8,15 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | cartesian | `scatter` | `iris` | x=sepal_length, y=sepal_width, color=species, trendline=ols, marginal_x=box, marginal_y=violin | none |
 | cartesian | `scatter` | `tips` | x=total_bill, y=tip, color=smoker | none |
 | cartesian | `scatter` | `sales` | x=sales, y=profit, color=region | none |
+| cartesian | `scatter` | `sales` (a continuous colour column with both signs) | x=sales, y=units, color=profit | none |
+| cartesian | `scatter` | `palette_2` (2 categories) | x=x, y=y, color=group | none |
+| cartesian | `scatter` | `palette_8` (8 categories: the full Okabe-Ito set) | x=x, y=y, color=group | none |
+| cartesian | `scatter` | `palette_20` (20 categories: marker symbols are added) | x=x, y=y, color=group | none |
 | cartesian | `scatter` | `gapminder_nan` (60% of lifeExp and 40% of gdpPercap are missing) | x=gdpPercap, y=lifeExp, color=continent | none |
 | cartesian | `scatter` | `gapminder_es` (Spanish column names) | x=esperanza_de_vida, y=pib_per_cápita, color=continente | none |
 | cartesian | `line` | `stocks_long` | x=date, y=price, color=ticker | none |
+| cartesian | `line` | `palette_2` (2 categories) | x=date, y=value, color=group | none |
+| cartesian | `line` | `palette_15` (15 categories: line dashes are added) | x=date, y=value, color=group | none |
 | cartesian | `line` | `stocks` | x=date, y=GOOG | none |
 | cartesian | `line` | `hostile_cells` (hostile column name and cell values) | x=month, y=revenue | group_by(by=['month'], agg=[{'column': 'revenue', 'func': 'sum'}]) |
 | cartesian | `line` | `gapminder_2007` | x=country, y=pop | sort(column=pop, ascending=False) |
@@ -18,6 +24,8 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | cartesian | `area` | `gapminder` | x=year, y=pop, color=continent | group_by(by=['continent', 'year'], agg=[{'column': 'pop', 'func': 'sum'}]) |
 | cartesian | `area` | `stocks_long` | x=date, y=price, color=ticker | none |
 | cartesian | `bar` | `tips` | x=day, y=tip | group_by(by=['day'], agg=[{'column': 'tip', 'func': 'sum'}]) |
+| cartesian | `bar` | `sales` | x=region, y=sales | group_by(by=['region'], agg=[{'column': 'sales', 'func': 'sum'}]) |
+| cartesian | `bar` | `palette_8` (8 categories) | x=group, y=value | group_by(by=['group'], agg=[{'column': 'value', 'func': 'sum'}]) |
 | cartesian | `bar` | `medals_long` | x=nation, y=count, color=medal, barmode=group | none |
 | cartesian | `bar` | `gapminder_2007` | x=continent, y=pop | group_by(by=['continent'], agg=[{'column': 'pop', 'func': 'sum'}]) |
 | cartesian | `bar` | `election` | x=winner, y=total | group_by(by=['winner'], agg=[{'column': 'total', 'func': 'sum'}]) |
@@ -44,6 +52,7 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | cartesian | `ecdf` | `tips` | x=tip | none |
 | cartesian | `density_heatmap` | `tips` | x=total_bill, y=tip | none |
 | cartesian | `density_heatmap` | `iris` | x=sepal_length, y=sepal_width | none |
+| cartesian | `density_heatmap` | `palette_8` | x=x, y=y | none |
 | cartesian | `density_contour` | `iris` | x=sepal_length, y=sepal_width, color=species | none |
 | cartesian | `density_contour` | `gapminder_2007` | x=gdpPercap, y=lifeExp, log_x=True | none |
 | timeline | `timeline` | `projects` | y=task, color=team, x_start=start_date, x_end=end_date | none |
@@ -58,6 +67,7 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | hierarchical | `sunburst` | `tips` | values=total_bill, path=[day, time] | none |
 | hierarchical | `treemap` | `gapminder_2007` | color=lifeExp, values=pop, path=[continent, country] | none |
 | hierarchical | `treemap` | `tips` | values=total_bill, path=[day, sex, smoker] | none |
+| hierarchical | `treemap` | `palette_20` (20 categories: the top 8 plus a grey Other) | values=value, path=[group] | none |
 | hierarchical | `icicle` | `gapminder_2007` | values=pop, path=[continent, country] | none |
 | hierarchical | `icicle` | `tips` | values=total_bill, path=[day, time] | none |
 | matrix | `imshow` | `iris_corr` (a ready-made matrix; any other table needs a pivot (needs_transform) first) | (whole table) | none |
@@ -94,4 +104,4 @@ Generated from `tests/evals/coverage.py` (`python -m tests.evals.coverage`); do 
 | hand_written | `dumbbell` | `election` | category=district, start=Coderre, end=Bergeron | top_n(column=district, rank_by=total, n=15, other_label=Other) |
 | hand_written | `dumbbell` | `medals_wide` | category=nation, start=silver, end=gold | none |
 
-37 chart types, 89 fixtures.
+37 chart types, 99 fixtures.

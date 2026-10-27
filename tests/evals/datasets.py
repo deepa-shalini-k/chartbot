@@ -157,6 +157,18 @@ def _hostile_cells() -> pd.DataFrame:
     })
 
 
+def _palette_sets() -> dict[str, pd.DataFrame]:
+    """The same table with 2, 8, 15 and 20 groups, for the colour cases: 6 dates per group, a value, and two numeric columns."""
+    out = {}
+    for groups in (2, 8, 15, 20):
+        rng = np.random.default_rng(groups)
+        dates = pd.date_range("2024-01-01", periods=6, freq="MS")
+        rows = [(f"Group {g + 1:02d}", date, round(100 + 12 * g + 9 * m + rng.normal(0, 6), 1), round(g * 3 + rng.normal(0, 4), 2),
+                 round(m * 5 + rng.normal(0, 4), 2)) for g in range(groups) for m, date in enumerate(dates)]
+        out[f"palette_{groups}"] = pd.DataFrame(rows, columns=["group", "date", "value", "x", "y"])
+    return out
+
+
 def datasets() -> dict[str, pd.DataFrame]:
     out = {**_original(), **_builtins()}
     out.update({
@@ -164,6 +176,6 @@ def datasets() -> dict[str, pd.DataFrame]:
         "iris_corr": _corr(out["iris"].drop(columns="species_id"), "feature"),
         "gapminder_corr": _corr(out["gapminder"][["year", "lifeExp", "pop", "gdpPercap"]], "measure"),
         "hostile_cells": _hostile_cells(),
-        **_messy(),
+        **_messy(), **_palette_sets(),
     })
     return out

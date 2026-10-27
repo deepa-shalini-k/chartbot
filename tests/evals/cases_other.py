@@ -149,6 +149,28 @@ for dataset, prompt, chart in [
 ]:
     add("styling", dataset, prompt, chart=chart)
 
+# --- colour and accessibility: the default palette at 2, 8, 15 and 20 categories, a colour named in the prompt, continuous
+# colour, and requests that must NOT make the model invent colours (check "no_colors": the spec's `colors` stays empty).
+# Their own stratum, so the holdout split of the "styling" cases above is unchanged.
+for dataset, prompt, chart in [
+    ("palette_2", "Line chart of value over date for each group", "line"),
+    ("palette_8", "Scatter plot of x against y coloured by group", "scatter"),
+    ("palette_15", "Line chart of value over date with one line per group", "line"),
+    ("palette_20", "Treemap of total value by group", "treemap"),
+    ("palette_20", "Scatter of x against y with a colour for each group", "scatter"),
+    ("palette_2", "Scatter of x against y coloured by group, with Group 01 in orange and Group 02 in blue", "scatter"),
+    ("palette_8", "Bar chart of total value by group in #2a9d8f", "bar"),
+    ("sales", "Scatter of sales against units coloured by profit", "scatter"),
+    ("palette_8", "Density heatmap of x and y using the Blues colour scale", "density_heatmap"),
+]:
+    add("styling", dataset, prompt, chart=chart, stratum="palette")
+for dataset, prompt, chart in [
+    ("sales", "Make a colourful bar chart of total sales by region", "bar"),
+    ("sales", "Scatter of sales against profit by region, make it pretty and eye-catching", "scatter"),
+    ("palette_15", "Pie chart of total value by group with nice distinct colours", {"pie", "bar", "treemap"}),
+]:
+    add("styling", dataset, prompt, chart=chart, stratum="palette", check="no_colors")
+
 # --- phrasing robustness: typos, capitals, a long prompt, and non-English prompts
 LONG = (
     "So I have been collecting measurements of iris flowers for a few years now as part of a small hobby project at home, "

@@ -42,6 +42,7 @@ def test_judge_passes_when_every_check_holds():
     (case(check="adjustments"), seen(), "check_failed:adjustments"),
     (case(check="headline"), seen(), "check_failed:headline"),
     (case(check="transform"), seen(), "check_failed:transform"),
+    (case(check="no_colors"), seen(colors=["red"]), "check_failed:no_colors"),
     (case(), seen(outcome="decline", reason="data_cannot_support", chart_type=None, render_ok=None, detail="No  dates\nfound"),
      "validator_declined:No dates found"),
     (case(), seen(render_ok=False, detail="boom"), "render_error:boom"),
@@ -52,6 +53,10 @@ def test_judge_passes_when_every_check_holds():
 def test_judge_reports_each_failure_code(c, o, expected):
     passed, reasons = judge(c, o)
     assert not passed and expected in reasons
+
+
+def test_no_colors_check_passes_when_the_model_left_colours_to_the_app():
+    assert judge(case(check="no_colors"), seen())[0]
 
 
 def test_a_decline_the_model_chose_is_not_a_validator_decline():
