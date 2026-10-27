@@ -9,7 +9,7 @@ Run `python app.py`, open http://127.0.0.1:8050 and tick each item. Use any CSV 
 - [ ] A valid CSV shows a thin progress bar along the bottom edge of the prompt card, with "Uploading n%" in the toolbar next to Visualise (never under the Choose file button), then "Reading your data…" with the bar turning terracotta, then "N rows · M columns".
 - [ ] Wrong file type and too-large errors appear in the same toolbar slot, in the error colour with an icon.
 - [ ] Once attached, Choose file becomes a pill with the file name and size; clicking the name opens the picker to replace the file, and the x removes the file and locks the prompt again.
-- [ ] Before a file is attached the page shows the faint logo and "Attach a CSV to begin"; it disappears after attaching.
+- [ ] Before a file is attached the page shows "Attach a CSV to begin" (no logo); it disappears after attaching.
 - [ ] The prompt box unlocks; "Explore Dataset" shows the first 500 rows, in the app's fonts and colours.
 
 **Prompt and states**
@@ -34,7 +34,7 @@ Run `python app.py`, open http://127.0.0.1:8050 and tick each item. Use any CSV 
 - [ ] The hint "Enter to send · Shift+Enter for a new line" is visible under the toolbar.
 
 **Running state**
-- [ ] While a chart is generated: the toolbar shows a small loader and the stage text, Visualise shows its loading state and cannot be clicked, a skeleton holds the chart's place so the page does not jump, and the logo avatar pulses.
+- [ ] While a chart is generated: the toolbar shows a small loader and the stage text, Visualise shows its loading state and cannot be clicked, a skeleton holds the chart's place so the page does not jump, and the header logo pulses.
 - [ ] With "prefers-reduced-motion" on, the avatar shows a static ring and nothing animates.
 - [ ] A run error, or a missing upload, shows in the same toolbar slot with the error colour and icon, not as a stray line elsewhere.
 
@@ -72,6 +72,6 @@ Run `python app.py`, open http://127.0.0.1:8050 and tick each item. Use any CSV 
 - [ ] The Gallery page shows cards in a grid (one column on a phone) with a hover lift; Tab reaches each card and shows a focus ring.
 - [ ] The "How it works" icon in the header opens the drawer; it has no "Share or export" step.
 - [ ] The browser tab shows the ChaRtBot icon and title; adding to a phone home screen uses the Apple touch icon.
-- [ ] The logo appears in the header, as the avatar in the prompt box (with the ring while running), in the drawer title and on the Gallery page.
+- [ ] The logo appears once only, large at the top left of the header (with a pulsing ring while a chart is generated); not in the prompt box, empty state, drawer or Gallery.
 - [ ] Tab through the whole page: every control shows a visible focus ring, in a sensible order.
 - [ ] The disclaimer says uploads are deleted automatically after one hour.

@@ -440,3 +440,8 @@ def test_scale_names_keep_the_spec_spelling():
 def test_check_colours_flags_only_the_bad_boxes():
     errors = appmodule.check_colours(["#0072B2", "orange", "nope", "", None])
     assert errors[:2] == [None, None] and errors[2] and errors[3:] == [None, None]
+
+
+def test_there_is_exactly_one_logo_in_the_page():
+    avatars = [c for c in _all(appmodule.app.layout) if type(c).__name__ == "Avatar"]
+    assert len(avatars) == 1 and avatars[0].size >= 96
