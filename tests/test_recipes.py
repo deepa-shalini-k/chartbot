@@ -213,3 +213,52 @@ def test_choropleth_coloured_by_a_text_column_is_categorical():
     df["winner"] = ["Party A" if i % 2 else "Party B" for i in range(len(df))]
     fig, _ = dispatch.render(make("choropleth", {"locations": "state", "color": "winner"}), df)
     assert len(fig.data) == 2  # one trace per party, drawn with the categorical palette
+
+
+# --- fonts and chart text: one stack, shared with the app's UI -----------------------------------------------------------------
+from chartbot import theme, ui_theme  # noqa: E402
+
+
+def _font_families(fig):
+    """Every font family a figure sets explicitly (None means "inherit the layout font")."""
+    return [fig.layout.font.family, fig.layout.title.font.family, fig.layout.xaxis.title.font.family, fig.layout.xaxis.tickfont.family,
+            fig.layout.legend.font.family, fig.layout.hoverlabel.font.family]
+
+
+def test_the_chart_font_is_the_ui_font_stack():
+    assert theme.FONT_FAMILY == ui_theme.FONT_STACK
+    fig, _ = dispatch.render(make("bar"), sample_df())
+    assert fig.layout.font.family == ui_theme.FONT_STACK and fig.layout.font.color == ui_theme.COLOURS["ink"]
+    # title, axes, ticks and colourbar inherit the layout font (None), so none may override it with another family
+    for family in (fig.layout.title.font.family, fig.layout.xaxis.title.font.family, fig.layout.xaxis.tickfont.family, fig.layout.yaxis.tickfont.family):
+        assert family in (None, ui_theme.FONT_STACK)
+    assert fig.layout.legend.font.family == ui_theme.FONT_STACK and fig.layout.hoverlabel.font.family == ui_theme.FONT_STACK
+
+
+@pytest.mark.parametrize("chart_type", ["scatter", "line", "bar", "pie", "dumbbell", "sankey", "density_heatmap", "imshow"])
+def test_no_chart_overrides_the_font_family_with_something_else(chart_type):
+    fig, _ = dispatch.render(make(chart_type), frame_for(chart_type))
+    for family in _font_families(fig):
+        assert family in (None, ui_theme.FONT_STACK)
+    for annotation in fig.layout.annotations:
+        assert annotation.font.family in (None, ui_theme.FONT_STACK)
+    for trace in fig.data:
+        for attr in ("textfont", "insidetextfont", "outsidetextfont"):
+            font = getattr(trace, attr, None)
+            assert font is None or font.family in (None, ui_theme.FONT_STACK)
+
+
+def test_pie_labels_and_total_use_the_ui_font_explicitly():
+    fig, _ = dispatch.render(make("pie", {"names": "region", "values": "sales"}), sample_df())
+    assert fig.layout.annotations and all(a.font.family == ui_theme.FONT_STACK for a in fig.layout.annotations)
+
+
+def test_sankey_labels_use_the_ui_font_explicitly():
+    fig, _ = dispatch.render(make("sankey"), sample_df())
+    assert fig.data[0].textfont.family == ui_theme.FONT_STACK
+
+
+def test_the_canvas_stays_white_and_the_grid_uses_warm_tokens():
+    fig, _ = dispatch.render(make("bar"), sample_df())
+    assert fig.layout.plot_bgcolor == "white" and fig.layout.paper_bgcolor == "white"
+    assert fig.layout.xaxis.gridcolor == ui_theme.COLOURS["hairline"] and fig.layout.yaxis.linecolor == ui_theme.COLOURS["sand"]

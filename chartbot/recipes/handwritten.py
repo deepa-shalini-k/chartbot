@@ -53,6 +53,7 @@ def sankey(args: dict, df: pd.DataFrame, colours: list[str] | None, labels: dict
     notes += colour_notes
     node_colours = [mapping[node] for node in nodes]
     fig = go.Figure(go.Sankey(
+        textfont={"family": theme.FONT_FAMILY},
         node={"label": nodes, "color": node_colours, "pad": 18, "thickness": 18, "line": {"color": "white", "width": 0.5}},
         link={
             "source": [index[s] for s in links["source"]],
@@ -157,14 +158,14 @@ def pie(args: dict, df: pd.DataFrame, colour_map: dict, fallback_colour: str, la
             x=slot.anchor[0], y=slot.anchor[1], xref="x", yref="y", showarrow=False, captureevents=True,
             text=f"{pie_layout.shorten(name, pie_layout.LABEL_MAX_CHARS)}, {pct}",
             xanchor="left" if slot.side > 0 else "right", yanchor="middle", align="left" if slot.side > 0 else "right",
-            font={"size": pie_layout.LABEL_FONT, "color": theme.LABEL_TEXT},
+            font={"family": theme.FONT_FAMILY, "size": pie_layout.LABEL_FONT, "color": theme.LABEL_TEXT},
             hovertext=f"<b>{name}</b><br>{pie_layout.format_full(value)}<br>{pct}",
         )
     if show_total and hole >= pie_layout.MIN_HOLE:
         centre = pie_layout.centre_text(pie_layout.format_total(total), caption or "", 2 * radius * hole)
         fig.add_annotation(x=0, y=centre.total_y, xref="x", yref="y", showarrow=False, text=f"<b>{centre.total}</b>",
-                           font={"size": centre.total_size, "color": theme.TOTAL_TEXT})
+                           font={"family": theme.FONT_FAMILY, "size": centre.total_size, "color": theme.TOTAL_TEXT})
         if centre.caption:
             fig.add_annotation(x=0, y=centre.caption_y, xref="x", yref="y", showarrow=False, text=centre.caption,
-                               font={"size": centre.caption_size, "color": theme.CAPTION_TEXT})
+                               font={"family": theme.FONT_FAMILY, "size": centre.caption_size, "color": theme.CAPTION_TEXT})
     return fig, notes

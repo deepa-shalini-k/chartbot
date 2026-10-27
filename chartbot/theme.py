@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import plotly.graph_objects as go
 from _plotly_utils.basevalidators import ColorscaleValidator, ColorValidator
 
+from chartbot import ui_theme
 from chartbot.config import config
 
 # Okabe-Ito, ordered so the most distinguishable colours come first (the blue/orange pair differs in hue AND lightness and
@@ -35,11 +36,16 @@ SEQUENTIAL_ALT = "Cividis"
 # and blue/orange survives every common deficiency. Never red-green.
 DIVERGING = ["#08519C", "#4292C6", "#C6DBEF", "#F7F7F7", "#FDD0A2", "#F16913", "#A63603"]
 
-GRID_GREY = "#EAECF0"       # structure, not data: gridlines
-CONNECTOR_GREY = "#98A2B3"  # structure, not data: dumbbell connectors and arrows, pie leader lines
-LABEL_TEXT = "#344054"      # dark neutral for direct labels: readable on white, never the colour of the thing it names
-TOTAL_TEXT = "#101828"      # the number in a donut's hole
-CAPTION_TEXT = "#667085"    # the small line under it
+# Structure, not data: gridlines, axis lines, connectors and text take the app's warm neutrals (chartbot/ui_theme.py). They are
+# never series colours; the data palettes above are unchanged.
+FONT_FAMILY = ui_theme.FONT_STACK                  # the same stack as the app, so a chart reads as part of the page
+GRID_GREY = ui_theme.COLOURS["hairline"]           # gridlines
+AXIS_LINE = ui_theme.COLOURS["sand"]               # axis and zero lines
+CONNECTOR_GREY = ui_theme.TOKENS["control_border"]  # dumbbell connectors and arrows, pie leader lines (3:1 on white)
+INK_TEXT = ui_theme.COLOURS["ink"]                 # chart text
+LABEL_TEXT = INK_TEXT                              # direct labels: readable on white, never the colour of the thing they name
+TOTAL_TEXT = INK_TEXT                              # the number in a donut's hole
+CAPTION_TEXT = ui_theme.COLOURS["muted"]           # the small line under it
 
 # Words people type that CSS does not define. Everything else (hex, rgb(), CSS names such as red, green, hotpink) reaches Plotly as written.
 NAMED_COLOURS = {
@@ -259,7 +265,9 @@ def apply_layout(fig: go.Figure, title: str, has_legend_var: bool = False) -> go
         height=config.CHART_HEIGHT,
         plot_bgcolor="white",
         paper_bgcolor="white",
-        font={"family": "Inter, Arial, sans-serif"},
+        font={"family": FONT_FAMILY, "color": INK_TEXT},
+        legend={"font": {"family": FONT_FAMILY}},
+        hoverlabel={"font": {"family": FONT_FAMILY}},
         # Safety net: a trace nobody coloured explicitly still draws in the palette, never in Plotly's default sequence or
         # a rainbow-like default scale.
         colorway=palette,
@@ -270,8 +278,8 @@ def apply_layout(fig: go.Figure, title: str, has_legend_var: bool = False) -> go
         fig.update_layout(coloraxis_colorscale=SEQUENTIAL)
     fig.update_geos(bgcolor="white")
     fig.update_polars(bgcolor="white", radialaxis={"gridcolor": GRID_GREY}, angularaxis={"gridcolor": GRID_GREY})
-    fig.update_xaxes(gridcolor=GRID_GREY)
-    fig.update_yaxes(gridcolor=GRID_GREY)
+    fig.update_xaxes(gridcolor=GRID_GREY, linecolor=AXIS_LINE, zerolinecolor=AXIS_LINE)
+    fig.update_yaxes(gridcolor=GRID_GREY, linecolor=AXIS_LINE, zerolinecolor=AXIS_LINE)
     if not has_legend_var:
         fig.update_layout(showlegend=False if len(fig.data) <= 1 else fig.layout.showlegend)
     _readable_text(fig)
