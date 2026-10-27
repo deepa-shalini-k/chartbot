@@ -3,6 +3,7 @@ import logging
 
 import dash
 import dash_mantine_components as dmc
+from dotenv import load_dotenv
 import plotly.graph_objects as go
 from dash import ALL, ClientsideFunction, Input, Output, State, callback, ctx, dcc, html, no_update
 
@@ -10,6 +11,8 @@ from chartbot import editor, jobs, pipeline, session, tracing, upload
 from chartbot.config import config
 from gallery_data import GALLERY_DATA
 from utils import helpers
+
+load_dotenv()  # so CHARTBOT_TRACE_DIR from .env is set before the first request, not only at the first model call
 
 app = dash.Dash(__name__, suppress_callback_exceptions=True)
 server = app.server
@@ -92,10 +95,10 @@ def _results_section():
         html.Div(id="result-headline"),
         html.Div(id="result-adjustments", style={"marginTop": "8px"}),
         dcc.Graph(id="chart-graph", figure={}, style=HIDDEN, config={"displaylogo": False}),
+        html.Div(id="result-summary", style={"fontSize": "12px", "color": "#667085", "marginTop": "4px"}),
         html.Div([
             html.Button("Download chart (HTML)", id="download-html-button", className="pickBtn", type="button", style={"height": "36px", "padding": "0 16px", "fontFamily": "inherit"}),
             html.Button("Download spec (JSON)", id="download-spec-button", className="pickBtn", type="button", style={"height": "36px", "padding": "0 16px", "fontFamily": "inherit"}),
-        html.Div(id="result-summary", style={"fontSize": "12px", "color": "#667085", "marginTop": "4px"}),
             dcc.Download(id="download-html"),
             dcc.Download(id="download-spec"),
         ], id="chart-actions", style={**HIDDEN, "gap": "10px", "marginTop": "8px", "justifyContent": "flex-end"}),
@@ -232,10 +235,10 @@ app.layout = dmc.MantineProvider(html.Div([
                 dcc.Store(id="spec-store"),
                 dcc.Store(id="columns-store"),
                 dcc.Store(id="suggestions-store"),
+                dcc.Store(id="usage-store"),
                 dcc.Interval(id="poll", interval=POLL_MS, disabled=True, n_intervals=0),
             ], id="visualizer-page", style={"marginTop": "10px"}),
             _gallery_page(),
-                dcc.Store(id="usage-store"),
         ], className="card", role="main"),
     ], className="shell"),
 ], className="viewport"))
@@ -357,9 +360,6 @@ app.clientside_callback(
 )
 
 
-@callback(Output("dataset-explorer", "children"), Input("session-store", "data"))
-def show_dataset(data):
-    """Preview the first rows from the saved Parquet, never the whole dataset."""
 # "Done in 9.4 s · ..." under the chart; assets/summary.js measures the time from the click to the chart being drawn
 app.clientside_callback(
     ClientsideFunction("chartbot", "summary"),
@@ -369,6 +369,9 @@ app.clientside_callback(
 )
 
 
+@callback(Output("dataset-explorer", "children"), Input("session-store", "data"))
+def show_dataset(data):
+    """Preview the first rows from the saved Parquet, never the whole dataset."""
     if not data or not data.get("session_id") or not session.exists(data["session_id"]):
         return None
     try:
@@ -434,10 +437,10 @@ def start_run(_submit, suggestion_clicks, prompt_text, session_data, suggestions
     Output("run-status", "children", allow_duplicate=True),
     Output("run-status", "style", allow_duplicate=True),
     Output("poll", "disabled", allow_duplicate=True),
+    Output("usage-store", "data"),
     *_result_outputs(),
     Input("poll", "n_intervals"),
     State("run-store", "data"),
-    Output("usage-store", "data"),
     State("session-store", "data"),
     prevent_initial_call=True,
 )
@@ -593,4 +596,4 @@ def switch_tabs(visualizer_clicks, gallery_clicks):
 
 
 if __name__ == "__main__":
-    app.run(debug=False)
+    app.run(debug=True)

@@ -43,6 +43,7 @@ def apply_layout(fig: go.Figure, title: str, has_legend_var: bool = False) -> go
         font={"family": "Inter, Arial, sans-serif"},
     )
     fig.update_geos(bgcolor="white")
+    fig.update_polars(bgcolor="white", radialaxis={"gridcolor": "#EAECF0"}, angularaxis={"gridcolor": "#EAECF0"})
     fig.update_xaxes(gridcolor="#EAECF0")
     fig.update_yaxes(gridcolor="#EAECF0")
     if not has_legend_var:
