@@ -135,7 +135,7 @@ TYPE_SCALE = {
     "caption": (12.5, 400, 0.005, 1.45),
 }
 
-RADIUS = {"xs": "4px", "sm": "6px", "md": "10px", "lg": "16px", "xl": "24px"}
+RADIUS = {"xs": "4px", "sm": "6px", "md": "10px", "lg": "16px", "xl": "999px"}  # xl is a full pill or circle (avatars)
 SPACING = {"xs": "8px", "sm": "12px", "md": "16px", "lg": "24px", "xl": "32px"}
 _SHADOW_RGB = "38, 42, 36"  # Ink, as r, g, b, for soft warm shadows
 SHADOWS = {

@@ -95,7 +95,8 @@ body {
   border: 1px solid var(--cb-sand);
   flex: none;
 }
-.cb-avatar img { object-fit: contain; padding: 3px; }
+.cb-avatar.mantine-Avatar-root { border-radius: 50%; }
+.cb-avatar img { object-fit: contain; padding: 3px; border-radius: 50%; }
 .cb-avatar--lg { width: 96px !important; height: 96px !important; min-width: 96px !important; opacity: 0.6; }
 
 .cb-page-switch label {
