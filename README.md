@@ -4,6 +4,8 @@ emoji: 📊
 sdk: docker
 app_file: app.py
 pinned: true
+license: mit
+short_description: Generative Analytics
 ---
 
 # ChaRtBot 📊
