@@ -19,15 +19,15 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/3_image.png",
-        "prompt": "Who was the winning candidate per state in the year 1988?",
+        "prompt": "Who was the winning candidate per state in 1988? Use red for republican and blue for Democrat",
         "csv_link": "/assets/gallery/datasets/1976-2020_president.csv",
         "badge": "Choropleth"
     },
     {
         "image": "/assets/gallery/4_image.png",
-        "prompt": "Create a sunburst chart showing the launch ecosystem hierarchy for the year 2005 Use Company as the first level, Rocket as the second level, Mission as the third level, and MissionStatus as the outer level.",
+        "prompt": "Create a treemap of the agencies as the outer level, the missions they launched as the mid-level and the statuses of these missions as the inner level for the year 2005",
         "csv_link": "/assets/gallery/datasets/space_missions_data.csv",
-        "badge": "Hierarchical"
+        "badge": "Treemap"
     },
     {
         "image": "/assets/gallery/5_image.png",
@@ -37,9 +37,9 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/6_image.png",
-        "prompt": "Create a bubble chart that visualises rocket launch prices over the years Use Date on the x-axis and Price on the y-axis. Size each bubble by Price to reflect the relative cost of each mission. colour the bubbles by Company. Ensure bubbles are semi-transparent to avoid overlap issues. Add detailed hover tooltips showing Company, Rocket, Mission, Location, MissionStatus, and Price.",
+        "prompt": "Depict in a sunburst, the agencies as the inner level, the missions they launched as the mid-level and the statuses of these missions as the outer level for the year 2000",
         "csv_link": "/assets/gallery/datasets/space_missions_data.csv",
-        "badge": "Bubble"
+        "badge": "Sunburst"
     },
     {
         "image": "/assets/gallery/7_image.png",
