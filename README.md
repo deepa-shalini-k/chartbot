@@ -8,7 +8,7 @@ pinned: true
 
 # ChaRtBot 📊
 
-**Upload your data, describe the chart, and voila!**
+**Ask questions about your data. Get answers as charts.**
 
 ChaRtBot turns one CSV and one prompt into one interactive Plotly chart. The model writes a small JSON *spec*; tested recipe code draws it. You can then edit the spec and redraw instantly, with no further AI call.
 

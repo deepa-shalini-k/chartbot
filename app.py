@@ -169,7 +169,7 @@ def _header():
     return html.Header([
         html.Div([
             html.Div(className="mark", **{"aria-hidden": "true"}),
-            html.Div([html.H1("ChaRtBot"), html.Div("Upload your data, describe the chart, and voila!", className="sub")]),
+            html.Div([html.H1("ChaRtBot"), html.Div("Ask questions about your data. Get answers as charts.", className="sub")]),
         ], className="brand"),
         html.Div([
             html.Button("New Chart", id="new-chart-button", className="pill", n_clicks=0,
@@ -193,7 +193,7 @@ app.layout = dmc.MantineProvider(html.Div([
             html.Div([
                 html.Div(dcc.Textarea(
                     id="prompt-textarea", disabled=True,
-                    placeholder='Attach a CSV first. Then try: "Create a heatmap of weekly sales by month, highlighting high-volume days"',
+                    placeholder="Attach a CSV, then ask ChaRtBot a question about your data.",
                     style={"width": "100%", "height": "120px", "resize": "none", "border": "none", "outline": "none",
                            "background": "transparent", "color": "var(--ink)", "fontSize": "15px", "lineHeight": "1.55"},
                 ), className="prompt"),
