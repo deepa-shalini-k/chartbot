@@ -17,3 +17,6 @@ logs/
 
 # live eval runs (commit one deliberately: *.csv goes to Git LFS)
 bench/eval_runs/
+
+.claude
+bench/
