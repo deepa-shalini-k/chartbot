@@ -19,7 +19,7 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/3_image.png",
-        "prompt": "Who was the winning candidate per state in 1988? Use red for republican and blue for Democrat",
+        "prompt": "Who was the winning candidate per state in 1988? Use red for republican and blue for democrat",
         "csv_link": "/assets/gallery/datasets/1976-2020_president.csv",
         "badge": "Choropleth"
     },

@@ -220,83 +220,100 @@ def _gallery_page():
 
 
 def _header():
-    tab_style = {"height": "30px", "padding": "0 16px"}
-    return html.Header([
-        html.Div([
-            html.Div(className="mark", **{"aria-hidden": "true"}),
-            html.Div([html.H1("ChaRtBot"), html.Div("Ask questions about your data. Get answers as charts.", className="sub")]),
-        ], className="brand"),
-        html.Div([
-            html.Button("New Chart", id="new-chart-button", className="pill", n_clicks=0,
-                        style={"cursor": "pointer", "border": "none", "fontFamily": "inherit"}),
-            html.Div([
-                html.Button("CREATE", id="tab-create", className="tab active", type="button", style=tab_style,
-                            **{"role": "tab", "aria-selected": "true"}),
-                html.Button("GALLERY", id="tab-gallery", className="tab", type="button", style=tab_style,
-                            **{"role": "tab", "aria-selected": "false"}),
-            ], className="tabs", role="tablist", **{"aria-label": "ChaRtBot pages"}),
-        ], style={"display": "flex", "alignItems": "center", "gap": "12px"}),
+    return html.Header(dmc.Group(justify="space-between", align="center", wrap="wrap", gap="md", children=[
+        dmc.Group(gap="sm", wrap="nowrap", children=[
+            _logo(120),
+            html.Div([html.H1(ui_shell.APP_NAME, className="cb-title"), html.Div(ui_shell.TAGLINE, className="cb-tagline")]),
+        ]),
+        dmc.Group(gap="xs", wrap="wrap", children=[
+            dmc.Button("New Chart", id="new-chart-button", variant="light", color="forest", leftSection=_icon("plus", 16), n_clicks=0),
+            dmc.Tooltip(label="How it works", withArrow=True, children=dmc.ActionIcon(
+                _icon("info-circle", 20), id="info-icon", variant="subtle", color="walnut", size="lg", n_clicks=0, **{"aria-label": "How it works"})),
+            dmc.SegmentedControl(
+                id="page-switch", className="cb-page-switch", value="create", color="forest",
+                data=[{"value": "create", "label": "Create"}, {"value": "gallery", "label": "Gallery"}],
+            ),
+        ]),
+    ]))
+
+
+def _prompt_card():
+    attach = dmc.Group(gap="xs", wrap="wrap", children=[
+        dmc.Tooltip(label=f"One CSV file, up to {config.MAX_UPLOAD_MB} MB", position="bottom", withArrow=True, children=dmc.Button(
+            "Choose file", id="upload-button", variant="default", leftSection=_icon("paperclip", 16), n_clicks=0)),
+        html.Div(id="file-pill", className="cb-filepill is-hidden", children=[
+            html.Button([_icon("file-spreadsheet", 16), html.Span(id="file-pill-name")], id="upload-replace", type="button",
+                        className="cb-filepill__name", title="Replace file"),
+            dmc.ActionIcon(_icon("x", 14), id="file-remove", variant="subtle", color="walnut", size="sm", radius="xl", n_clicks=0,
+                           **{"aria-label": "Remove file"}),
+        ]),
+    ])
+    status = html.Div(id="status-slot", className="cb-status", role="status", **{"aria-live": "polite"}, children=[
+        html.Div(id="upload-status", className="cb-status-line is-hidden"),
+        html.Div(id="run-status", className="cb-status-line", style=HIDDEN),
+    ])
+    return dmc.Paper(id="prompt-card", className="cb-card cb-prompt-card", radius="lg", p="md", children=[
+        html.Div(className="cb-prompt-field", children=[
+            dmc.Textarea(
+                id="prompt-textarea", disabled=True, autosize=True, minRows=3, maxRows=8, variant="unstyled",
+                label="Describe the chart you want", placeholder=PROMPT_PLACEHOLDER,
+                classNames={"label": "cb-sr-only", "input": "cb-prompt-textarea"},
+            ),
+        ]),
+        dmc.Group(className="cb-toolbar", justify="space-between", align="center", gap="sm", children=[
+            attach,
+            dmc.Group(gap="sm", wrap="nowrap", children=[
+                status,
+                dmc.Button("Visualise", id="submit-button", disabled=True, n_clicks=0, size="md", leftSection=_icon("sparkles", 16)),
+            ]),
+        ]),
+        dmc.Text("Enter to send · Shift+Enter for a new line", className="cb-hint", mt="xs"),
+        dmc.Progress(id="upload-progress", className="cb-progress", value=0, size=3, radius=0, color="forest",
+                     **{"aria-label": "Upload progress"}),
+        html.Div(id="upload-config", style=HIDDEN, **{"data-max-mb": str(config.MAX_UPLOAD_MB)}),
     ])
 
 
-app.layout = dmc.MantineProvider(html.Div([
-    html.Div([
-        html.Div(className="ribbon a", **{"aria-hidden": "true"}),
-        html.Div(className="ribbon b", **{"aria-hidden": "true"}),
-        html.Main([
+def _empty_state():
+    return html.Div(id="empty-state", className="cb-empty", children=dmc.Stack(gap="xs", align="center", children=[
+        dmc.Text("Attach a CSV to begin", fw=600, size="lg"),
+        dmc.Text("Ask about your data or describe the chart you want, then press Enter.", size="sm", c="dimmed"),
+    ]))
+
+
+def _visualizer_page():
+    return html.Div(id="visualizer-page", children=dmc.Stack(gap="lg", children=[
+        _prompt_card(),
+        _empty_state(),
+        html.Div(id="dataset-explorer"),
+        html.Div(id="chart-skeleton", className="cb-skeleton is-hidden", **{"aria-hidden": "true"},
+                 children=dmc.Skeleton(height=config.CHART_HEIGHT, radius="lg")),
+        _results_section(),
+        _footer(),
+        dcc.Store(id="session-store"),
+        dcc.Store(id="run-store"),
+        dcc.Store(id="spec-store"),
+        dcc.Store(id="columns-store"),
+        dcc.Store(id="suggestions-store"),
+        dcc.Store(id="usage-store"),
+        dcc.Interval(id="poll", interval=POLL_MS, disabled=True, n_intervals=0),
+    ]))
+
+
+app.layout = dmc.MantineProvider(
+    theme=ui_theme.mantine_theme(), forceColorScheme="light",
+    children=html.Div(className="cb-page", children=[
+        html.A("Skip to prompt", href="#prompt-textarea", className="cb-skip"),
+        dmc.Container(size=1240, px={"base": "md", "sm": "xl"}, py={"base": "md", "sm": "xl"}, children=dmc.Stack(gap="lg", children=[
             _header(),
-            html.Div([
-                html.Div(dcc.Textarea(
-                    id="prompt-textarea", disabled=True,
-                    placeholder="Attach a CSV, then ask ChaRtBot a question about your data.",
-                    style={"width": "100%", "height": "120px", "resize": "none", "border": "none", "outline": "none",
-                           "background": "transparent", "color": "var(--ink)", "fontSize": "15px", "lineHeight": "1.55"},
-                ), className="prompt"),
-                html.Div([
-                    html.Span("How it works ", style={"fontSize": "13px", "color": "#667085", "fontWeight": "500"}),
-                    html.Span("ⓘ", id="info-icon", style={"cursor": "pointer", "fontSize": "14px", "color": "#6941C6", "marginLeft": "2px"}),
-                ], style={"marginTop": "8px", "marginBottom": "16px"}),
-                dmc.Drawer(title="How it works", id="info-drawer", padding="md", size="400px", position="right", children=[_how_it_works()]),
-                html.Div([
-                    html.Div([
-                        html.Div([
-                            dmc.Tooltip(
-                                label=f"One CSV file, up to {config.MAX_UPLOAD_MB} MB", position="right", withArrow=True,
-                                children=[html.Button(
-                                    [html.Span("Choose file", id="upload-label")],
-                                    id="upload-button", className="pickBtn", type="button",
-                                    style={"height": "40px", "padding": "0 20px", "minWidth": "120px", "fontFamily": "inherit"},
-                                )],
-                            ),
-                            html.Div(id="file-name-display", style={"fontSize": "12px", "color": "#067A55", "fontWeight": "600"}),
-                        ], style={"display": "flex", "alignItems": "center", "gap": "12px"}),
-                        html.Div(id="upload-progress", children=html.Div(id="upload-progress-bar"), style=HIDDEN),
-                        html.Div(id="upload-status", style=HIDDEN),
-                        html.Div(id="upload-config", style=HIDDEN, **{"data-max-mb": str(config.MAX_UPLOAD_MB)}),
-                    ]),
-                    html.Button(
-                        [dmc.Loader(id="viz-spinner", type="oval", size=14, color="#FFFFFF", style=SPINNER_HIDDEN), html.Span("Visualise", id="viz-label")],
-                        id="submit-button", className="submitBtn", type="button", n_clicks=0, disabled=True,
-                        style={"height": "40px", "padding": "0 20px", "minWidth": "120px", "fontFamily": "inherit"},
-                        **{"aria-live": "polite"},
-                    ),
-                ], className="row"),
-                html.Div(id="run-status", style=HIDDEN),
-                html.Div(id="dataset-explorer", style={"marginTop": "10px"}),
-                html.Div(_results_section(), style={"marginTop": "10px"}),
-                _footer(),
-                dcc.Store(id="session-store"),
-                dcc.Store(id="run-store"),
-                dcc.Store(id="spec-store"),
-                dcc.Store(id="columns-store"),
-                dcc.Store(id="suggestions-store"),
-                dcc.Store(id="usage-store"),
-                dcc.Interval(id="poll", interval=POLL_MS, disabled=True, n_intervals=0),
-            ], id="visualizer-page", style={"marginTop": "10px"}),
-            _gallery_page(),
-        ], className="card", role="main"),
-    ], className="shell"),
-], className="viewport"))
+            html.Main(id="main", children=[_visualizer_page(), _gallery_page()]),
+            dmc.Drawer(
+                id="info-drawer", padding="lg", size="min(420px, 100vw)", position="right", children=_how_it_works(),
+                title=dmc.Text("How it works", fw=600, size="lg"),
+            ),
+        ])),
+    ]),
+)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
