@@ -7,29 +7,27 @@ The grid is 3 columns wide, so keep the list at a multiple of 3
 GALLERY_DATA = [
     {
         "image": "/assets/gallery/1_image.png",
-        "prompt": "Create an Animated Choropleth map of the USA displaying state-wise percentage of votes (in a blue colour scale) for DEMOCRAT over the years.",
+        "prompt": "What was the vote share for each party in 2020?",
         "csv_link": "/assets/gallery/datasets/1976-2020_president.csv",
-        "badge": "Animated choropleth"
+        "badge": "Donut"
     },
     {
-        # PLACEHOLDER: replace all four values once the pie chart assets are added
-        "image": "/assets/gallery/placeholder.svg",  # <PIE_IMAGE_PATH>
-        "prompt": "<PIE_PROMPT>",
-        "csv_link": "#",  # <PIE_CSV_PATH>
-        "badge": "<PIE_BADGE>"
+        "image": "/assets/gallery/2_image.png",
+        "prompt": "Visualise in a sankey diagram.",
+        "csv_link": "/assets/gallery/datasets/sankey_energy.csv",
+        "badge": "Sankey"
     },
     {
         "image": "/assets/gallery/3_image.png",
+        "prompt": "Who was the winning candidate per state in the year 1988?",
+        "csv_link": "/assets/gallery/datasets/1976-2020_president.csv",
+        "badge": "Choropleth"
+    },
+    {
+        "image": "/assets/gallery/4_image.png",
         "prompt": "Create a sunburst chart showing the launch ecosystem hierarchy for the year 2005 Use Company as the first level, Rocket as the second level, Mission as the third level, and MissionStatus as the outer level.",
         "csv_link": "/assets/gallery/datasets/space_missions_data.csv",
         "badge": "Hierarchical"
-    },
-    {
-        # PLACEHOLDER: replace all four values once the Sankey assets are added
-        "image": "/assets/gallery/placeholder.svg",  # <SANKEY_IMAGE_PATH>
-        "prompt": "<SANKEY_PROMPT>",
-        "csv_link": "#",  # <SANKEY_CSV_PATH>
-        "badge": "<SANKEY_BADGE>"
     },
     {
         "image": "/assets/gallery/5_image.png",
@@ -45,7 +43,7 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/7_image.png",
-        "prompt": "Create a dumbbell chart showing the teams' scores over the years. Each team shall have only two data points in their dumbbells, the first point and the last. Each point must be a sum of goals scored by the team in the specific season. Use blue colour for the first point and red for the second point in the dumbbell. In the tooltips show the following information: - Team name - Score - Season - Year",
+        "prompt": "Depict the difference in the number of goals scored by the teams in 2011 and 2015 in a dumbbell chart",
         "csv_link": "/assets/gallery/datasets/ewf_appearances.csv",
         "badge": "Dumbbell"
     },
@@ -57,8 +55,8 @@ GALLERY_DATA = [
     },
     {
         "image": "/assets/gallery/9_image.png",
-        "prompt": "Create an animated bubble chart where Categories are represented as bubbles that grow, shrink, and gently reposition over time based on total Order_Value, revealing how category importance changes month by month.",
+        "prompt": "Depict each category by order value for the month of December in a horizontal bar chart, remove the category Other",
         "csv_link": "/assets/gallery/datasets/amazon-purchases-2021-sample-5k.csv",
-        "badge": "Animated bubbles"
+        "badge": "Bar"
     }
 ]
