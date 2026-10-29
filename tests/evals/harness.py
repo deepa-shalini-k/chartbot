@@ -45,7 +45,8 @@ def build_cases() -> list[EvalCase]:
             outcomes=frozenset(outcomes), reason=reason, expected_chart=frozenset(expected) if expected else None,
             check=CHECKS.get(prompt),
         ))
-    return cases
+    from tests.evals import newcases
+    return cases + newcases.eval_cases()  # the bench/cases suite follows the legacy cases; legacy ids and order never change
 
 
 # ------------------------------------------------------------------------------------------------------ the model, timed
@@ -202,6 +203,7 @@ def run_pipeline_case(case: EvalCase, sessions: Sessions, make_llm=EvalLLM) -> t
         detail=result.message or "",
         model_outcome=response.outcome if response else None,
         error_code=result.reason if result.outcome == "error" else None,
+        spec=result.spec, figure=result.figure,
     )
     return observed, _metrics(llm, t0, t_end, events)
 

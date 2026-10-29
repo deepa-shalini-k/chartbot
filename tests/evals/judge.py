@@ -3,7 +3,7 @@
 A case passes only if every applicable check holds, judged on the FINAL pipeline outcome (what the user would have seen).
 """
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 PLOT = {"plot", "plot_adjusted"}
 RENDER_ERROR_CODES = {"render_failed", "invalid_spec"}  # pipeline `error` results that come from drawing, not from the model or sandbox
@@ -20,6 +20,7 @@ class EvalCase:
     reason: Optional[str]
     expected_chart: Optional[frozenset]
     check: Optional[str]            # adjustments | headline | transform | no_colors
+    suite: Any = field(default=None, compare=False, hash=False)  # the bench/cases SuiteCase, for cases that come from there
 
 
 @dataclass
@@ -36,6 +37,8 @@ class Observed:
     detail: str = ""                            # decline or error message
     model_outcome: Optional[str] = None         # what the classify call said, before validation and rendering
     error_code: Optional[str] = None            # the pipeline error code, when outcome == "error"
+    spec: Any = None                            # the final ChartSpec (pipeline mode), for the layered grader
+    figure: Any = None                          # the final plotly Figure (pipeline mode), for the layered grader
 
 
 def judge(case: EvalCase, observed: Observed) -> tuple[bool, list[str]]:

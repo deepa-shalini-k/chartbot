@@ -1,3 +1,4 @@
 pytest
 kaleido
 pillow
+pyyaml

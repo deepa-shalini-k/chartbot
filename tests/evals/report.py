@@ -8,7 +8,7 @@ import sys
 
 from chartbot.schema import CHART_TYPES, REASON_CODES
 
-SPLITS = ("original", "tuning", "holdout")
+SPLITS = ("original", "tuning", "dev", "holdout")
 STAGES = [("t_total_s", "total"), ("t_understand_s", "understand"), ("t_transform_s", "transform"), ("t_render_s", "render"),
           ("t_model_s", "model calls")]
 NUMERIC = {"adjustments_count", "api_calls", "input_tokens", "cache_read_tokens", "cache_write_tokens", "input_tokens_total",
