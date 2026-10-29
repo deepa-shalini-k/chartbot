@@ -39,3 +39,24 @@ Missing values are always the empty string. pandas dtypes on read: object for st
 - `t_total_s`: `perf_counter` just before to just after `pipeline.run(...)` (`run_pipeline_case`). Stage split (`stage_times`) uses the `on_state` events: understand = start to first PREPARING/RENDERING; transform = PREPARING to RENDERING; render = RENDERING to end; other = remainder (about 0).
 - Classify mode: stage columns empty, `t_total_s` is the classify call.
 - Cases run strictly sequentially so timings and cache behaviour are not distorted.
+
+## What changed with the expanded suite (results.csv format did NOT change)
+The 34 columns, their order, dtypes, number formats, encoding (UTF-8 with BOM), CRLF line endings and the empty-string convention are identical.
+`bench/tests/test_report_compat.py` runs the real runner on a stub model and fails on any drift from `bench/tests/fixtures/golden_report.csv`.
+Only values are new, never columns:
+- `split` can now also be `dev` (cases from `bench/cases/dev`); `holdout` also covers `bench/cases/holdout`. `bucket` for those cases is the chart type.
+- `case_id` of suite cases is their stable id (`heatmap-style` ids such as `imshow-hard-001`); legacy ids (`000-d7ae39`) are unchanged.
+- For suite cases `result` is PASS only if the legacy judge AND the layered grader pass; a failing layer is appended to `fail_reasons`
+  as `layer:<name>:<detail>`. Legacy cases are judged exactly as before.
+- The default run leaves holdout cases out (legacy holdout included); `--include-holdout` or `--split holdout` adds them.
+
+## results_extended.csv (new, same folder, joined by case_id; also UTF-8 with BOM, CRLF)
+`case_id, origin, chart_type, difficulty, split, dataset, signature, tags, tests, strict_result, failure_layer, failure_detail,
+layer_1_execution, layer_2_figure, layer_3_chart_type, layer_4_mapping, layer_5_numbers, layer_6_formatting, cvd_result, cvd_detail,
+reference_result, reference_detail, judge_honest, judge_specific, judge_helpful, judge_notes, n_runs, n_pass, consistency, flaky, run_results`
+- layer values: `pass`, `fail`, `na` (could not or need not be checked). `failure_layer` is the first `fail`, empty on a pass. For declines the
+  slots mean: 2 figure = no chart drawn, 3 chart_type = decline reason accepted, 4 mapping = message matches the expected patterns.
+- `cvd_result` / `reference_result`: `pass`, `fail`, `na`. `judge_*`: 1 to 5, empty unless `--llm-judge`.
+- `n_runs`, `n_pass`, `consistency` (share of runs agreeing with the majority), `flaky`, `run_results` (`PASS|FAIL|...`) come from `--repeat N`;
+  `results.csv` keeps the first run only, so its latency and token columns mean what they always meant.
+- `run_meta.json` (not a CSV) records model, prompt version, git SHA and the run options.

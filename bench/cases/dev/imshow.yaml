@@ -32,6 +32,16 @@
         ref = pd.DataFrame({"z": m.to_numpy().ravel()})
     compare:
       - {axis: z, ref: z}
+    example:
+      headline: "Order value is the sum per weekday and month"
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["order_date"])
+            m = df.assign(m=t.dt.month_name(), w=t.dt.day_name()).pivot_table(index="m", columns="w", values="order_value", aggfunc="sum")
+            months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+            days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            return m.reindex(index=months, columns=days).reset_index().rename(columns={"m": "month"})
+      spec: {chart_type: imshow, title: Total order value by weekday and month, args: {}}
 
 - id: imshow-easy-001
   chart_type: imshow
@@ -52,6 +62,9 @@
       ref = pd.DataFrame({"z": df.drop(columns="feature").to_numpy().ravel()})
     compare:
       - {axis: z, ref: z}
+    example:
+      spec: {chart_type: imshow, title: Correlation between lab measurements, args: {}}
+
 
 - id: imshow-cvd-001
   chart_type: imshow
@@ -73,6 +86,13 @@
       ref = pd.DataFrame({"z": m.to_numpy().ravel()})
     compare:
       - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            m = df.pivot_table(index="region", columns="payment_method", values="order_value", aggfunc="mean")
+            return m.reset_index()
+      spec: {chart_type: imshow, title: Average order value by region and payment method, args: {}}
+
 
 - id: imshow-decline-001
   chart_type: imshow

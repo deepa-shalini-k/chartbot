@@ -7,18 +7,48 @@ import argparse
 import re
 import sys
 
-from chartbot.schema import CHART_TYPES, REASON_CODES
+import numpy as np
+import pandas as pd
+
+from chartbot import prep
+from chartbot.recipes import dispatch
+from chartbot.schema import CHART_TYPES, REASON_CODES, ChartSpec
 from tests.evals import grader, newcases
+from tests.evals.judge import Observed
 
 DECLINE_KINDS = {"absent_column", "structural", "not_chart", "unsupported", "unsafe", "degenerate"}
 ID_RE = re.compile(r"^(?P<chart>[a-z_0-9]+)-(?:(?P<hold>holdout)-)?(?P<diff>easy|medium|hard|cvd|decline)-(?P<n>\d{3})$")
 EXPECTED_KEYS = {"decline", "must_not_render_chart", "reasons", "message_regex", "allow_error", "suggestion", "outcomes", "chart_types",
                  "trace_types", "mappings", "derived", "aggregation", "axis_order", "reference", "references", "compare", "points", "title",
-                 "states_aggregation",
+                 "states_aggregation", "example",
                  "axis_titles", "colorbar", "legend", "log_axis", "cvd", "note"}
 
 
-def validate_case(case, frames, check_reference=True) -> list[str]:
+def check_example(case, frame) -> list[str]:
+    """expected.example is an ideal answer: {spec: <ChartSpec dict>, transform: <python defining transform(df)>, headline, adjustments}.
+    It is rendered through the app's own prep and recipes, then graded exactly as a live answer would be. If it does not pass, the
+    case asks for something the app cannot draw or the expectations are wrong: a broken case is worse than none."""
+    ex = case.expected.get("example")
+    if not ex or "spec" not in ex:
+        return ["success cases need expected.example.spec (an ideal ChartSpec that renders offline and passes this case's own checks)"]
+    try:
+        spec = ChartSpec.model_validate(ex["spec"])
+        df = frame.copy()
+        if ex.get("transform"):
+            ns = {"pd": pd, "np": np}
+            exec(compile(ex["transform"], "<transform>", "exec"), ns)
+            df = ns["transform"](df)
+        data = prep.run_prep(df, spec.prep)
+        fig, _ = dispatch.render(spec, data, bool(ex.get("transform")))
+    except Exception as error:
+        return [f"example does not render offline: {type(error).__name__}: {error}"[:300]]
+    observed = Observed(outcome="plot_adjusted" if ex.get("adjustments") else "plot", chart_type=spec.chart_type, spec=spec, figure=fig,
+                        needs_transform=bool(ex.get("transform")), headline=ex.get("headline"), adjustments=list(ex.get("adjustments") or []))
+    result = grader.grade_success(newcases.to_eval_case(case), observed, frame)
+    return [] if result.passed else [f"the example answer fails its own case at layer {result.failure_layer}: {result.detail}"]
+
+
+def validate_case(case, frames, check_reference=True, check_examples=True) -> list[str]:
     errs = []
     m = ID_RE.match(case.id)
     if not m:
@@ -97,6 +127,8 @@ def validate_case(case, frames, check_reference=True) -> list[str]:
                             errs.append(f"compare names reference column {item['ref']!r} which reference {name} lacks (has {list(ref.columns)})")
                 except Exception as error:
                     errs.append(f"reference {name} fails: {type(error).__name__}: {error}"[:240])
+        if check_examples and frame is not None and not errs:
+            errs += check_example(case, frame)
     return errs
 
 
@@ -104,6 +136,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--chart-type", action="append")
     p.add_argument("--no-reference", action="store_true", help="skip running the reference solutions")
+    p.add_argument("--no-example", action="store_true", help="skip rendering the example answers")
     a = p.parse_args(argv)
     try:
         cases = newcases.load_suite()
@@ -115,7 +148,7 @@ def main(argv=None) -> int:
     for case in cases:
         if a.chart_type and case.chart_type not in a.chart_type:
             continue
-        errs = validate_case(case, frames, not a.no_reference)
+        errs = validate_case(case, frames, not a.no_reference, not a.no_example)
         if case.id in seen:
             errs.append("duplicate id")
         seen.add(case.id)
