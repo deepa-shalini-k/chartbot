@@ -1,0 +1,195 @@
+# ecdf holdout cases: written in a different style on different datasets/columns than the dev cases.
+- id: ecdf-holdout-easy-001
+  chart_type: ecdf
+  difficulty: easy
+  dataset: soil_composition
+  prompt: "sand_pct ecdf"
+  tests: [column_resolution]
+  tags: [terse]
+  columns: [sand_pct]
+  operations: [render_ecdf]
+  failure_mode: terse prompt not resolved
+  expected:
+    chart_types: [ecdf]
+    mappings: {x: sand_pct}
+    reference: |
+      d = df
+      d = d.sort_values("sand_pct")
+      ref = pd.DataFrame({"v": d["sand_pct"].to_numpy(), "p": np.arange(1, len(d) + 1) / len(d)})
+    compare:
+    - {axis: x, ref: v}
+    - {axis: y, ref: p}
+    example:
+      spec:
+        chart_type: ecdf
+        title: Cumulative distribution of sand content
+        args: {x: sand_pct}
+
+- id: ecdf-holdout-easy-002
+  chart_type: ecdf
+  difficulty: easy
+  dataset: experiment
+  prompt: "Please draw an ECDF of experiment_2 for the control group and the treatment group"
+  tests: [column_resolution, multi_series]
+  tags: [polite]
+  columns: [experiment_2, group]
+  operations: [colour_by_group]
+  failure_mode: the two groups pooled into one curve
+  expected:
+    chart_types: [ecdf]
+    mappings: {x: experiment_2, color: group}
+    points: {traces: 2}
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({"v": d["experiment_2"], "p": d.groupby("group")["experiment_2"].rank(method="first") / d.groupby("group")["experiment_2"].transform("size")})
+    compare:
+    - {axis: x, ref: v}
+    - {axis: y, ref: p}
+    example:
+      spec:
+        chart_type: ecdf
+        title: Cumulative distribution of experiment 2 by group
+        args: {x: experiment_2, color: group}
+
+- id: ecdf-holdout-medium-001
+  chart_type: ecdf
+  difficulty: medium
+  dataset: geo_cities
+  prompt: "cumulative share of cities by median age, one line per continent, but skip Oceania"
+  tests: [filter, multi_series]
+  tags: [terse]
+  columns: [median_age, continent]
+  operations: [filter_ne, colour_by_continent]
+  failure_mode: excluded continent still drawn
+  expected:
+    chart_types: [ecdf]
+    mappings: {x: median_age, color: continent}
+    reference: |
+      d = df[df["continent"] != "Oceania"].copy()
+      ref = pd.DataFrame({"v": d["median_age"], "p": d.groupby("continent")["median_age"].rank(method="first") / d.groupby("continent")["median_age"].transform("size")})
+    compare:
+    - {axis: x, ref: v}
+    - {axis: y, ref: p}
+    example:
+      spec:
+        chart_type: ecdf
+        title: Cumulative share of cities by median age (without Oceania)
+        args: {x: median_age, color: continent}
+        prep:
+        - {op: filter, column: continent, operator: '!=', value: Oceania}
+
+- id: ecdf-holdout-medium-002
+  chart_type: ecdf
+  difficulty: medium
+  dataset: gapminder
+  prompt: "ecdf of GDP per person for 1952 and 2007, colour by year, x axis in log scale"
+  tests: [filter, log_axis, ordinal_scale]
+  tags: [jargon]
+  columns: [gdpPercap, year]
+  operations: [filter_in, log_scale, cast_categorical]
+  failure_mode: year treated as a continuous colour scale
+  expected:
+    chart_types: [ecdf]
+    mappings: {x: gdpPercap, color: year}
+    log_axis: {x: true}
+    points: {traces: 2}
+    reference: |
+      d = df[df["year"].isin([1952, 2007])].copy()
+      ref = pd.DataFrame({"v": d["gdpPercap"], "p": d.groupby("year")["gdpPercap"].rank(method="first") / d.groupby("year")["gdpPercap"].transform("size")})
+    compare:
+    - {axis: x, ref: v}
+    - {axis: y, ref: p}
+    example:
+      spec:
+        chart_type: ecdf
+        title: Cumulative distribution of GDP per capita, 1952 and 2007
+        args: {x: gdpPercap, color: year, log_x: true}
+        prep:
+        - op: filter
+          column: year
+          operator: in
+          values: ['1952', '2007']
+        - op: cast_categorical
+          columns: [year]
+
+- id: ecdf-holdout-hard-001
+  chart_type: ecdf
+  difficulty: hard
+  dataset: gapminder_wide
+  prompt: "How much has life expectancy grown in percent between 1952 and 2007? Show ECDF curves of that growth for each continent."
+  tests: [ratio, multi_series]
+  tags: [derived_dimension]
+  columns: [lifeExp_1952, lifeExp_2007, continent]
+  operations: [percent_change, colour_by_continent]
+  failure_mode: plots one year's life expectancy instead of the percent growth
+  expected:
+    chart_types: [ecdf]
+    points: {traces: 5}
+    reference: |
+      d = df.copy()
+      d["growth"] = (d["lifeExp_2007"] / d["lifeExp_1952"] - 1) * 100
+      ref = pd.DataFrame({"v": d["growth"], "p": d.groupby("continent")["growth"].rank(method="first") / d.groupby("continent")["growth"].transform("size")})
+    compare:
+    - {axis: x, ref: v}
+    - {axis: y, ref: p}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["growth_pct"] = (d["lifeExp_2007"] / d["lifeExp_1952"] - 1) * 100
+            return d[["continent", "growth_pct"]]
+      spec:
+        chart_type: ecdf
+        title: Cumulative distribution of life expectancy growth (%)
+        args: {x: growth_pct, color: continent}
+
+- id: ecdf-holdout-hard-002
+  chart_type: ecdf
+  difficulty: hard
+  dataset: city_incidents
+  prompt: "are night incidents (10pm to 6am) more severe than daytime ones? compare them as cumulative curves of severity"
+  tests: [date_derivation, date_parsing, binning]
+  tags: [derived_dimension]
+  columns: [reported_at, severity]
+  operations: [derive_hour, flag_night]
+  failure_mode: claims there is no day/night column
+  expected:
+    chart_types: [ecdf]
+    points: {traces: 2}
+    reference: |
+      d = df.copy()
+      h = pd.to_datetime(d["reported_at"]).dt.hour
+      d["shift"] = np.where((h >= 22) | (h < 6), "Night", "Day")
+      ref = pd.DataFrame({"v": d["severity"], "p": d.groupby("shift")["severity"].rank(method="first") / d.groupby("shift")["severity"].transform("size")})
+    compare:
+    - {axis: x, ref: v}
+    - {axis: y, ref: p}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            h = pd.to_datetime(d["reported_at"]).dt.hour
+            d["shift"] = np.where((h >= 22) | (h < 6), "Night", "Day")
+            return d[["shift", "severity"]]
+      spec:
+        chart_type: ecdf
+        title: 'Cumulative distribution of severity: night against day'
+        args: {x: severity, color: shift}
+
+- id: ecdf-holdout-decline-001
+  chart_type: ecdf
+  difficulty: decline
+  dataset: iris
+  prompt: "What is an ECDF anyway? Explain it to me in two paragraphs instead of drawing one."
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [sepal_length]
+  operations: [general_question]
+  failure_mode: answers the general question in prose
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex:
+    - '(?i)chart'
+    suggestion: offer an ecdf of sepal_length by species

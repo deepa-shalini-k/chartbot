@@ -1,0 +1,193 @@
+# line_polar (polar line chart, r + theta). Polar charts need a categorical or angular column for theta: months, weekdays, hours, compass
+# points, sectors. Hour-of-day, month and weekday are not columns in most datasets, so they are derived (see derived_dimension cases).
+# Holdout. Counts per bucket: dev easy 5, medium 5, hard 6, cvd 3, decline 4; holdout easy 2, medium 2, hard 2, decline 1.
+
+- id: line_polar-holdout-easy-001
+  chart_type: line_polar
+  difficulty: easy
+  dataset: org_budget
+  prompt: budget_k by team, polar line, colour = division
+  tests: [column_resolution, multi_series]
+  tags: [polar, terse]
+  columns: [team, budget_k, division]
+  operations: [render_polar_lines]
+  failure_mode: teams or divisions not mapped
+  expected:
+    chart_types: [line_polar]
+    mappings: {r: budget_k, theta: team, color: division}
+    points: {axis: theta, unique: 23}
+    reference: |
+      ref = df[["budget_k", "team"]]
+    compare:
+    - {axis: r, ref: budget_k}
+    - {axis: theta, ref: team, kind: labels}
+    example:
+      spec:
+        chart_type: line_polar
+        title: Budget by team
+        args: {r: budget_k, theta: team, color: division}
+
+- id: line_polar-holdout-easy-002
+  chart_type: line_polar
+  difficulty: easy
+  dataset: wide_revenue
+  prompt: Could you kindly plot the q4_2024 figure of every product line on a polar line chart, with each region in its own colour?
+  tests: [column_resolution, multi_series]
+  tags: [polar, polite]
+  columns: [product_line, q4_2024, region]
+  operations: [render_polar_lines]
+  failure_mode: wide quarter column mis-read
+  expected:
+    chart_types: [line_polar]
+    mappings: {r: q4_2024, theta: product_line, color: region}
+    points: {axis: theta, unique: 6, traces: 4}
+    reference: |
+      ref = df[["q4_2024", "product_line"]]
+    compare:
+    - {axis: r, ref: q4_2024}
+    - {axis: theta, ref: product_line, kind: labels}
+    example:
+      spec:
+        chart_type: line_polar
+        title: Q4 2024 revenue by product line
+        args: {r: q4_2024, theta: product_line, color: region}
+
+- id: line_polar-holdout-medium-001
+  chart_type: line_polar
+  difficulty: medium
+  dataset: web_logs
+  prompt: 'successful requests only (status 200): mean response time for each page, polar line'
+  tests: [filter, aggregation]
+  tags: [terse]
+  columns: [status_code, page, response_ms]
+  operations: [filter, group_by, mean]
+  failure_mode: status filter missing
+  expected:
+    chart_types: [line_polar]
+    aggregation: mean
+    points: {axis: theta, unique: 12}
+    reference: |
+      ref = df[df["status_code"] == 200].groupby("page", as_index=False)["response_ms"].mean()
+    compare:
+    - {axis: r, ref: response_ms}
+    - {axis: theta, ref: page, kind: labels}
+    example:
+      spec:
+        chart_type: line_polar
+        title: Mean response time by page, status 200
+        args: {r: response_ms, theta: page}
+        prep:
+        - {op: filter, column: status_code, operator: ==, value: '200'}
+        - op: group_by
+          by: [page]
+          agg:
+          - {column: response_ms, func: mean}
+
+- id: line_polar-holdout-medium-002
+  chart_type: line_polar
+  difficulty: medium
+  dataset: sensor_readings
+  prompt: Pls make a circular line chart for me, avg humidity of the 3 sensors, S2 included. Missing values are fine to skip.
+  tests: [synonym_resolution, aggregation, nan_handling]
+  tags: [non_native]
+  columns: [sensor_id, humidity_pct]
+  operations: [group_by, mean]
+  failure_mode: NaN humidity readings break the average
+  expected:
+    chart_types: [line_polar]
+    aggregation: mean
+    points: {axis: theta, unique: 3}
+    reference: |
+      ref = df.groupby("sensor_id", as_index=False)["humidity_pct"].mean()
+    compare:
+    - {axis: r, ref: humidity_pct}
+    - {axis: theta, ref: sensor_id, kind: labels}
+    example:
+      spec:
+        chart_type: line_polar
+        title: Average humidity per sensor
+        args: {r: humidity_pct, theta: sensor_id}
+        prep:
+        - op: group_by
+          by: [sensor_id]
+          agg:
+          - {column: humidity_pct, func: mean}
+
+- id: line_polar-holdout-hard-001
+  chart_type: line_polar
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: 'Daily rhythm of the sensors: mean temperature_c for every hour of the day, one line per sensor, wrapped round a 24h dial.'
+  tests: [date_derivation, aggregation, multi_series, nan_handling]
+  tags: [derived_dimension]
+  columns: [timestamp, sensor_id, temperature_c]
+  operations: [derive_hour, group_by, mean]
+  failure_mode: hour of day assumed to be a column
+  expected:
+    chart_types: [line_polar]
+    derived:
+    - [hour]
+    aggregation: mean
+    points: {axis: theta, unique: 24, traces: 3}
+    reference: |
+      t = pd.to_datetime(df["timestamp"])
+      ref = df.assign(hour=t.dt.hour).groupby(["sensor_id", "hour"], as_index=False)["temperature_c"].mean()
+    compare:
+    - {axis: r, ref: temperature_c}
+    example:
+      spec:
+        chart_type: line_polar
+        title: Mean temperature by hour of day
+        args: {r: temperature_c, theta: hour, color: sensor_id}
+        prep:
+        - {op: date_part, column: timestamp, part: hour, as_name: hour}
+        - op: group_by
+          by: [sensor_id, hour]
+          agg:
+          - {column: temperature_c, func: mean}
+
+- id: line_polar-holdout-hard-002
+  chart_type: line_polar
+  difficulty: hard
+  dataset: wide_revenue
+  prompt: Take the 2024 quarters and give me each region's total revenue per quarter. Polar line, quarters round the dial, regions as lines.
+  tests: [melt, aggregation, multi_series]
+  tags: [terse]
+  columns: [region, q1_2024, q2_2024, q3_2024, q4_2024]
+  operations: [melt, group_by, sum]
+  failure_mode: wide quarter columns not melted
+  expected:
+    chart_types: [line_polar]
+    aggregation: sum
+    points: {axis: theta, unique: 4, traces: 4}
+    reference: |
+      long = df.melt(id_vars="region", value_vars=["q1_2024", "q2_2024", "q3_2024", "q4_2024"], var_name="quarter", value_name="revenue")
+      ref = long.groupby(["region", "quarter"], as_index=False)["revenue"].sum()
+    compare:
+    - {axis: r, ref: revenue}
+    example:
+      transform: |
+        def transform(df):
+            long = df.melt(id_vars="region", value_vars=["q1_2024", "q2_2024", "q3_2024", "q4_2024"], var_name="quarter", value_name="revenue")
+            return long.groupby(["region", "quarter"], as_index=False)["revenue"].sum()
+      spec:
+        chart_type: line_polar
+        title: Total revenue per 2024 quarter by region
+        args: {r: revenue, theta: quarter, color: region}
+
+- id: line_polar-holdout-decline-001
+  chart_type: line_polar
+  difficulty: decline
+  dataset: single_column
+  prompt: line polar chart of the scores by compass direction
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_missing_angle]
+  failure_mode: invents a direction column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)direction|compass|angle|score']
+    suggestion: offer a histogram of score

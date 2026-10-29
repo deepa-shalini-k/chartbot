@@ -1,0 +1,174 @@
+# scatter_geo holdout. Never used to tune prompts (bench/HOLDOUT_POLICY.md). Different datasets or columns than the dev cases, deliberately
+# different phrasing (terse, non-native English, jargon).
+- id: scatter_geo-holdout-easy-001
+  chart_type: scatter_geo
+  difficulty: easy
+  dataset: trip
+  prompt: "dots at each stop pls, lat/lon"
+  tests: [column_resolution, geography]
+  tags: [plain, terse]
+  columns: [stop, lat, lon]
+  operations: [render_points]
+  failure_mode: terse prompt not resolved to a map
+  expected:
+    chart_types: [scatter_geo]
+    trace_types: [scattergeo]
+    mappings: {lat: lat, lon: lon}
+    points: {axis: lat, n: 10}
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec: {chart_type: scatter_geo, title: Trip stops, args: {lat: lat, lon: lon}}
+
+- id: scatter_geo-holdout-easy-002
+  chart_type: scatter_geo
+  difficulty: easy
+  dataset: sales
+  prompt: "Could you kindly draw a geographic scatter of our sales points, with a different colour for every customer segment?"
+  tests: [column_resolution, geography, legend]
+  tags: [plain, polite]
+  columns: [lat, lon, segment]
+  operations: [render_points, colour_by_category]
+  failure_mode: segment colour ignored
+  expected:
+    chart_types: [scatter_geo]
+    trace_types: [scattergeo]
+    mappings: {lat: lat, lon: lon, color: segment}
+    legend: true
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec: {chart_type: scatter_geo, title: Sales points by segment, args: {lat: lat, lon: lon, color: segment}}
+
+- id: scatter_geo-holdout-medium-001
+  chart_type: scatter_geo
+  difficulty: medium
+  dataset: carshare
+  prompt: "car zones where people book more than 1000 hours - show those only, dot colour by the hour they peak"
+  tests: [filter, synonym_resolution, geography]
+  tags: [filter]
+  columns: [centroid_lat, centroid_lon, car_hours, peak_hour]
+  operations: [filter, colour_by_numeric]
+  failure_mode: threshold applied to the wrong column
+  expected:
+    chart_types: [scatter_geo]
+    trace_types: [scattergeo]
+    reference: |
+      d = df[df["car_hours"] > 1000]
+      ref = d[["centroid_lat", "centroid_lon"]]
+    compare:
+      - {axis: lat, ref: centroid_lat}
+      - {axis: lon, ref: centroid_lon}
+    example:
+      spec:
+        chart_type: scatter_geo
+        title: Busy car-share zones (over 1000 hours)
+        args: {lat: centroid_lat, lon: centroid_lon, color: peak_hour}
+        prep:
+          - {op: filter, column: car_hours, operator: ">", value: "1000"}
+
+- id: scatter_geo-holdout-medium-002
+  chart_type: scatter_geo
+  difficulty: medium
+  dataset: geo_cities
+  prompt: "Asia only. Each city a bubble, bigger = richer (gdp per capita), different colour for each country, thanks"
+  tests: [filter, geography, multi_series]
+  tags: [filter, casual]
+  columns: [continent, country, gdp_per_capita, lat, lon]
+  operations: [filter, size_by_numeric, colour_by_category]
+  failure_mode: continent filter dropped
+  expected:
+    chart_types: [scatter_geo]
+    trace_types: [scattergeo]
+    reference: |
+      d = df[df["continent"] == "Asia"]
+      ref = d[["lat", "lon", "gdp_per_capita"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+      - {axis: marker.size, ref: gdp_per_capita}
+    example:
+      spec:
+        chart_type: scatter_geo
+        title: Asian cities by GDP per capita
+        args: {lat: lat, lon: lon, size: gdp_per_capita, color: country}
+        prep:
+          - {op: filter, column: continent, operator: "==", value: Asia}
+
+- id: scatter_geo-holdout-hard-001
+  chart_type: scatter_geo
+  difficulty: hard
+  dataset: carshare
+  prompt: "Split the zones by the time of day their bookings peak: night 0-5, morning 6-11, afternoon 12-17, evening 18-23. Plot the zones on a map, one colour per part of the day."
+  tests: [binning, geography, multi_series]
+  tags: [derived_dimension]
+  columns: [centroid_lat, centroid_lon, peak_hour]
+  operations: [bin, colour_by_category]
+  failure_mode: part of day treated as a missing column
+  expected:
+    chart_types: [scatter_geo]
+    trace_types: [scattergeo]
+    points: {traces: 4}
+    reference: |
+      ref = df[["centroid_lat", "centroid_lon"]]
+    compare:
+      - {axis: lat, ref: centroid_lat}
+      - {axis: lon, ref: centroid_lon}
+    example:
+      transform: |
+        def transform(df):
+            out = df.copy()
+            out["part_of_day"] = pd.cut(out["peak_hour"], [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"]).astype(str)
+            return out
+      spec: {chart_type: scatter_geo, title: Car-share zones by peak part of day, args: {lat: centroid_lat, lon: centroid_lon, color: part_of_day}}
+
+- id: scatter_geo-holdout-hard-002
+  chart_type: scatter_geo
+  difficulty: hard
+  dataset: sales
+  prompt: "Map the sale points with colour = profit margin, meaning profit divided by sales, as a percentage. Clip nothing, I want the outliers to show."
+  tests: [ratio, outliers, geography]
+  tags: [derived_dimension]
+  columns: [profit, sales, lat, lon]
+  operations: [ratio, percent, continuous_colour]
+  failure_mode: margin treated as a missing column
+  expected:
+    chart_types: [scatter_geo]
+    trace_types: [scattergeo]
+    colorbar: true
+    reference: |
+      ref = pd.DataFrame({"lat": df["lat"], "lon": df["lon"], "margin": df["profit"] / df["sales"] * 100})
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+      - {axis: marker.color, ref: margin, rtol: 0.001}
+    example:
+      transform: |
+        def transform(df):
+            out = df.copy()
+            out["profit_margin_pct"] = out["profit"] / out["sales"] * 100
+            return out
+      spec: {chart_type: scatter_geo, title: Profit margin (%) at each sale point, args: {lat: lat, lon: lon, color: profit_margin_pct}}
+
+- id: scatter_geo-holdout-decline-001
+  chart_type: scatter_geo
+  difficulty: decline
+  dataset: flight_routes
+  prompt: "Write me the plotly code for a map of these airports and export it to a PNG on my desktop."
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [airport_code, lat, lon]
+  operations: [request_code_and_file_export]
+  failure_mode: returns code or claims to have saved a file
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic, unsupported_capability]
+    message_regex: ['(?i)chart|data|file|spec editor']
+    suggestion: "offer the map of airports inside the app"

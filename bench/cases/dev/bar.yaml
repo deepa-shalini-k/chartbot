@@ -1,0 +1,662 @@
+# bar. Dev cases (23). Bars need one row per category, so aggregation is a group_by prep step or a model-written transform; the numbers
+# sit on y (the app flips to horizontal bars only above 20 categories, so these cases keep to 20 or fewer). Unordered categories are
+# sorted by value by the app; ordered ones (weekdays, months, age bands) keep their natural order.
+- id: bar-easy-001
+  chart_type: bar
+  difficulty: easy
+  dataset: orders
+  prompt: "Bar chart of total order_value by category."
+  tests: [aggregation, column_resolution]
+  tags: [plain]
+  columns: [category, order_value]
+  operations: [group_by, sum]
+  failure_mode: one bar per order instead of per category
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: category, y: order_value}
+    aggregation: sum
+    points: {axis: x, unique: 7}
+    reference: |
+      ref = df.groupby("category", as_index=False)["order_value"].sum()
+    compare:
+      - {axis: y, ref: order_value}
+      - {axis: x, ref: category, kind: labels}
+    example:
+      spec:
+        chart_type: bar
+        title: Total order value by category
+        args: {x: category, y: order_value}
+        prep:
+          - op: group_by
+            by: [category]
+            agg:
+              - {column: order_value, func: sum}
+
+- id: bar-easy-002
+  chart_type: bar
+  difficulty: easy
+  dataset: survey_responses
+  prompt: "How many respondents are in each age_group? Bar chart please."
+  tests: [aggregation, category_order, ordinal_scale]
+  tags: [count, ordinal]
+  columns: [age_group, respondent_id]
+  operations: [group_by, count]
+  failure_mode: age bands sorted by size instead of by age
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: age_group}
+    aggregation: count
+    axis_order:
+      - {axis: x, labels: ["18-24", "25-34", "35-44", "45-54", "55-64", "65+"]}
+    reference: |
+      ref = df.groupby("age_group", as_index=False).size().rename(columns={"size": "respondents"})
+    compare:
+      - {axis: y, ref: respondents}
+      - {axis: x, ref: age_group, kind: labels}
+    example:
+      spec:
+        chart_type: bar
+        title: Respondents by age group
+        args: {x: age_group, y: respondent_id}
+        prep:
+          - op: group_by
+            by: [age_group]
+            agg:
+              - {column: respondent_id, func: count}
+
+- id: bar-easy-003
+  chart_type: bar
+  difficulty: easy
+  dataset: org_budget
+  prompt: "total budget_k per department"
+  tests: [aggregation, column_resolution]
+  tags: [terse]
+  columns: [department, budget_k]
+  operations: [group_by, sum]
+  failure_mode: team-level rows plotted
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: department, y: budget_k}
+    aggregation: sum
+    points: {axis: x, unique: 9}
+    reference: |
+      ref = df.groupby("department", as_index=False)["budget_k"].sum()
+    compare:
+      - {axis: y, ref: budget_k}
+      - {axis: x, ref: department, kind: labels}
+    example:
+      spec:
+        chart_type: bar
+        title: Total budget by department (thousands)
+        args: {x: department, y: budget_k}
+        prep:
+          - op: group_by
+            by: [department]
+            agg:
+              - {column: budget_k, func: sum}
+
+- id: bar-easy-004
+  chart_type: bar
+  difficulty: easy
+  dataset: gapminder_2007
+  prompt: "Show the number of countries in each continent as a bar chart."
+  tests: [aggregation, column_resolution]
+  tags: [count]
+  columns: [continent, country]
+  operations: [group_by, count]
+  failure_mode: plots population or another measure
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: continent}
+    aggregation: count
+    points: {axis: x, unique: 5}
+    reference: |
+      ref = df.groupby("continent", as_index=False).size().rename(columns={"size": "countries"})
+    compare:
+      - {axis: y, ref: countries}
+      - {axis: x, ref: continent, kind: labels}
+    example:
+      spec:
+        chart_type: bar
+        title: Countries per continent
+        args: {x: continent, y: country}
+        prep:
+          - op: group_by
+            by: [continent]
+            agg:
+              - {column: country, func: count}
+
+- id: bar-easy-005
+  chart_type: bar
+  difficulty: easy
+  dataset: tiny_scores
+  prompt: "Bars for every student: name on the x axis, score on the y axis."
+  tests: [column_resolution, small_data]
+  tags: [imperative]
+  columns: [name, score]
+  operations: [plot_raw_rows]
+  failure_mode: hours_studied plotted instead of score
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: name, y: score}
+    points: {axis: x, n: 8}
+    reference: |
+      ref = df[["name", "score"]]
+    compare:
+      - {axis: y, ref: score}
+      - {axis: x, ref: name, kind: labels}
+    example:
+      spec: {chart_type: bar, title: Score by student, args: {x: name, y: score}}
+
+- id: bar-medium-001
+  chart_type: bar
+  difficulty: medium
+  dataset: orders
+  prompt: "the 5 states with the most returned orders"
+  tests: [filter, aggregation, top_n, sorting]
+  tags: [terse, top_n]
+  columns: [state, returned, order_id]
+  operations: [filter, count, group_by, top_n]
+  failure_mode: all 15 states drawn or returns not filtered
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    references:
+      top5_only: |
+        s = df[df["returned"] == "Yes"].groupby("state").size().nlargest(5)
+        ref = pd.DataFrame({"n": s.to_numpy(), "state": s.index})
+      top5_plus_other: |
+        s = df[df["returned"] == "Yes"].groupby("state").size().sort_values(ascending=False)
+        ref = pd.DataFrame({"n": list(s.head(5).to_numpy()) + [int(s.iloc[5:].sum())], "state": list(s.head(5).index) + ["Other"]})
+    compare:
+      - {axis: y, ref: n}
+    example:
+      transform: |
+        def transform(df):
+            s = df[df["returned"] == "Yes"].groupby("state").size().nlargest(5)
+            return pd.DataFrame({"state": s.index, "returned_orders": s.to_numpy()})
+      spec: {chart_type: bar, title: States with the most returned orders, args: {x: state, y: returned_orders}}
+
+- id: bar-medium-002
+  chart_type: bar
+  difficulty: medium
+  dataset: web_logs
+  prompt: "Which pages are slowest? Average response time per page, slowest first."
+  tests: [aggregation, sorting, synonym_resolution]
+  tags: [question_style, synonym]
+  columns: [page, response_ms]
+  operations: [group_by, mean, sort]
+  failure_mode: total instead of average, or fastest first
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: page, y: response_ms}
+    aggregation: mean
+    points: {axis: x, unique: 12}
+    reference: |
+      ref = df.groupby("page", as_index=False)["response_ms"].mean()
+    compare:
+      - {axis: y, ref: response_ms}
+      - {axis: x, ref: page, kind: labels}
+    example:
+      spec:
+        chart_type: bar
+        title: Average response time by page
+        args: {x: page, y: response_ms}
+        prep:
+          - op: group_by
+            by: [page]
+            agg:
+              - {column: response_ms, func: mean}
+          - {op: sort, column: response_ms, ascending: false}
+
+- id: bar-medium-003
+  chart_type: bar
+  difficulty: medium
+  dataset: survey_responses
+  prompt: "avg recomend score per regon (some people left it blank, just ignore them)"
+  tests: [typo_tolerance, aggregation, nan_handling]
+  tags: [typos, casual]
+  columns: [region, recommend_score]
+  operations: [group_by, mean]
+  failure_mode: blanks counted as zero or typos unresolved
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: region, y: recommend_score}
+    aggregation: mean
+    points: {axis: x, unique: 5}
+    reference: |
+      ref = df.groupby("region", as_index=False)["recommend_score"].mean()
+    compare:
+      - {axis: y, ref: recommend_score}
+    example:
+      spec:
+        chart_type: bar
+        title: Average recommend score by region
+        args: {x: region, y: recommend_score}
+        prep:
+          - op: group_by
+            by: [region]
+            agg:
+              - {column: recommend_score, func: mean}
+
+- id: bar-medium-004
+  chart_type: bar
+  difficulty: medium
+  dataset: orders
+  prompt: "For orders worth more than 100, what is the average shipping time for each payment method?"
+  tests: [filter, aggregation, synonym_resolution]
+  tags: [filter_then_aggregate, synonym]
+  columns: [order_value, shipping_days, payment_method]
+  operations: [filter, group_by, mean]
+  failure_mode: filter applied after averaging or ignored
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: payment_method, y: shipping_days}
+    aggregation: mean
+    points: {axis: x, unique: 6}
+    reference: |
+      d = df[df["order_value"] > 100]
+      ref = d.groupby("payment_method", as_index=False)["shipping_days"].mean()
+    compare:
+      - {axis: y, ref: shipping_days}
+    example:
+      spec:
+        chart_type: bar
+        title: Average shipping days by payment method for orders over 100
+        args: {x: payment_method, y: shipping_days}
+        prep:
+          - {op: filter, column: order_value, operator: ">", value: "100"}
+          - op: group_by
+            by: [payment_method]
+            agg:
+              - {column: shipping_days, func: mean}
+
+- id: bar-medium-005
+  chart_type: bar
+  difficulty: medium
+  dataset: project_schedule
+  prompt: "Workload check: number of tasks per owner, leaving out anything already finished."
+  tests: [filter, aggregation, synonym_resolution]
+  tags: [audience]
+  columns: [owner, status, task_id]
+  operations: [filter, group_by, count]
+  failure_mode: finished tasks included
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: owner}
+    aggregation: count
+    reference: |
+      d = df[df["status"] != "Done"]
+      ref = d.groupby("owner", as_index=False).size().rename(columns={"size": "tasks"})
+    compare:
+      - {axis: y, ref: tasks}
+      - {axis: x, ref: owner, kind: labels}
+    example:
+      spec:
+        chart_type: bar
+        title: Open tasks per owner
+        args: {x: owner, y: task_id}
+        prep:
+          - {op: filter, column: status, operator: "!=", value: Done}
+          - op: group_by
+            by: [owner]
+            agg:
+              - {column: task_id, func: count}
+
+- id: bar-hard-001
+  chart_type: bar
+  difficulty: hard
+  dataset: orders
+  prompt: "Bar chart of the number of orders on each day of the week, Monday first."
+  tests: [date_derivation, aggregation, category_order]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, order_id]
+  operations: [derive_weekday, count, group_by]
+  failure_mode: app claims there is no day of week column
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    derived: [[weekday, weekday_name]]
+    aggregation: count
+    axis_order:
+      - {axis: x, labels: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]}
+    reference: |
+      d = df.copy()
+      d["dow"] = pd.to_datetime(d["order_date"]).dt.dayofweek
+      ref = d.groupby("dow", as_index=False).size().rename(columns={"size": "orders"})
+    compare:
+      - {axis: y, ref: orders}
+    example:
+      spec:
+        chart_type: bar
+        title: Orders by day of the week
+        args: {x: order_date_weekday_name, y: order_id}
+        prep:
+          - {op: date_part, column: order_date, part: weekday_name}
+          - op: group_by
+            by: [order_date_weekday_name]
+            agg:
+              - {column: order_id, func: count}
+
+- id: bar-hard-002
+  chart_type: bar
+  difficulty: hard
+  dataset: orders
+  prompt: "Revenue for each quarter of 2023 and 2024, in chronological order, so I can see seasonality."
+  tests: [date_derivation, aggregation, category_order]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, order_value]
+  operations: [derive_quarter, sum, group_by, order_categories]
+  failure_mode: app claims there is no quarter column, or quarters of both years merged
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    aggregation: sum
+    points: {axis: x, unique: 8}
+    reference: |
+      d = df.copy()
+      d["q"] = pd.to_datetime(d["order_date"]).dt.to_period("Q").astype(str)
+      ref = d.groupby("q", as_index=False)["order_value"].sum()
+    compare:
+      - {axis: y, ref: order_value}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["quarter"] = pd.to_datetime(d["order_date"]).dt.to_period("Q").astype(str)
+            out = d.groupby("quarter", as_index=False)["order_value"].sum()
+            out["quarter"] = pd.Categorical(out["quarter"], categories=sorted(out["quarter"]), ordered=True)
+            return out
+      spec: {chart_type: bar, title: Revenue by quarter, args: {x: quarter, y: order_value}}
+
+- id: bar-hard-003
+  chart_type: bar
+  difficulty: hard
+  dataset: orders
+  prompt: "Which product category has the worst return rate? Bar chart of the percentage of orders returned, per category."
+  tests: [ratio, aggregation, sorting]
+  tags: [derived_dimension, rate]
+  columns: [category, returned]
+  operations: [ratio, group_by]
+  failure_mode: counts of returns shown rather than a rate
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    points: {axis: x, unique: 7}
+    reference: |
+      ref = df.groupby("category", as_index=False).agg(rate=("returned", lambda s: (s == "Yes").mean() * 100))
+    compare:
+      - {axis: y, ref: rate}
+      - {axis: x, ref: category, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            return df.groupby("category", as_index=False).agg(return_rate_pct=("returned", lambda s: (s == "Yes").mean() * 100))
+      spec: {chart_type: bar, title: Return rate by category, args: {x: category, y: return_rate_pct}}
+
+- id: bar-hard-004
+  chart_type: bar
+  difficulty: hard
+  dataset: survey_responses
+  prompt: "Group the survey completion times into bands: under 5 minutes, 5 to 10, 10 to 15, 15 to 20, and 20 or more (lower limit included), and show how many respondents are in each band, shortest band first."
+  tests: [binning, category_order, aggregation]
+  tags: [derived_dimension, binning]
+  columns: [completion_minutes, respondent_id]
+  operations: [bin, count, order_categories]
+  failure_mode: bands sorted alphabetically or a histogram drawn instead
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    points: {axis: x, unique: 5}
+    reference: |
+      b = pd.cut(df["completion_minutes"], [0, 5, 10, 15, 20, float("inf")], right=False)
+      ref = b.value_counts(sort=False).rename("n").reset_index()
+    compare:
+      - {axis: y, ref: n}
+    example:
+      transform: |
+        def transform(df):
+            labels = ["under 5", "5-10", "10-15", "15-20", "20+"]
+            b = pd.cut(df["completion_minutes"], [0, 5, 10, 15, 20, float("inf")], right=False, labels=labels)
+            out = b.value_counts(sort=False).rename("respondents").reset_index()
+            out.columns = ["band", "respondents"]
+            out["band"] = pd.Categorical(out["band"].astype(str), categories=labels, ordered=True)
+            return out
+      spec: {chart_type: bar, title: Respondents by completion-time band, args: {x: band, y: respondents}}
+
+- id: bar-hard-005
+  chart_type: bar
+  difficulty: hard
+  dataset: messy_sales
+  prompt: "Total revenue per region from the invoice file. The region names are inconsistent (case and spaces), revenue is text like '$1,234.50' or 'N/A', and some invoices are exact duplicates: clean all that up first."
+  tests: [string_cleaning, currency_parsing, duplicate_rows, nan_handling, aggregation]
+  tags: [messy]
+  columns: [region, revenue]
+  operations: [normalise_text, parse_currency, drop_duplicates, group_by, sum]
+  failure_mode: sixteen region spellings plotted separately
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    points: {axis: x, unique: 4}
+    reference: |
+      d = df.drop_duplicates().copy()
+      d["r"] = d["region"].astype(str).str.strip().str.title()
+      d["rev"] = pd.to_numeric(d["revenue"].astype(str).str.replace("[$,]", "", regex=True), errors="coerce")
+      ref = d.groupby("r", as_index=False)["rev"].sum()
+    compare:
+      - {axis: y, ref: rev}
+      - {axis: x, ref: r, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.drop_duplicates().copy()
+            d["region_clean"] = d["region"].astype(str).str.strip().str.title()
+            d["revenue_usd"] = pd.to_numeric(d["revenue"].astype(str).str.replace("[$,]", "", regex=True), errors="coerce")
+            return d.groupby("region_clean", as_index=False)["revenue_usd"].sum()
+      spec: {chart_type: bar, title: Total revenue by region, args: {x: region_clean, y: revenue_usd}}
+
+- id: bar-hard-006
+  chart_type: bar
+  difficulty: hard
+  dataset: orders
+  prompt: "Compare regions by revenue, side by side for only the three payment methods that bring in the most money overall. Grouped bars, one group per region."
+  tests: [top_n, filter, aggregation, multi_series, barmode]
+  tags: [multi_constraint]
+  columns: [region, payment_method, order_value]
+  operations: [top_n, filter, group_by, sum]
+  failure_mode: all six payment methods shown or ranking done within each region
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    aggregation: sum
+    legend: true
+    points: {traces: 3}
+    reference: |
+      top = df.groupby("payment_method")["order_value"].sum().nlargest(3).index
+      d = df[df["payment_method"].isin(top)]
+      ref = d.groupby(["region", "payment_method"], as_index=False)["order_value"].sum()
+    compare:
+      - {axis: y, ref: order_value}
+    example:
+      transform: |
+        def transform(df):
+            top = df.groupby("payment_method")["order_value"].sum().nlargest(3).index
+            d = df[df["payment_method"].isin(top)]
+            return d.groupby(["region", "payment_method"], as_index=False)["order_value"].sum()
+      spec: {chart_type: bar, title: Revenue by region for the top three payment methods, args: {x: region, y: order_value, color: payment_method, barmode: group}}
+
+- id: bar-cvd-001
+  chart_type: bar
+  difficulty: cvd
+  dataset: orders
+  prompt: "Total revenue for each region, split into one bar per payment method side by side. I'm colour blind, so choose colours I can separate."
+  tests: [cvd_palette, aggregation, multi_series, barmode]
+  tags: [accessibility]
+  columns: [region, payment_method, order_value]
+  operations: [group_by, sum, colour_by_category]
+  failure_mode: six payment methods in colours that merge under colour blindness
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    aggregation: sum
+    legend: true
+    points: {traces: 6}
+    cvd: {categorical: true}
+    reference: |
+      ref = df.groupby(["region", "payment_method"], as_index=False)["order_value"].sum()
+    compare:
+      - {axis: y, ref: order_value}
+    example:
+      spec:
+        chart_type: bar
+        title: Revenue by region and payment method
+        args: {x: region, y: order_value, color: payment_method, barmode: group}
+        prep:
+          - op: group_by
+            by: [region, payment_method]
+            agg:
+              - {column: order_value, func: sum}
+
+- id: bar-cvd-002
+  chart_type: bar
+  difficulty: cvd
+  dataset: ohlc_prices
+  prompt: "Bars of ACME's average daily price change (close minus open) for each month of 2024. Colour the bars on a diverging scale centred on zero, and make sure it is safe for colour-blind readers."
+  tests: [cvd_palette, colour_choice, ratio, date_derivation, aggregation]
+  tags: [diverging, accessibility]
+  columns: [date, open, close, ticker]
+  operations: [filter, derive_month, difference, mean, group_by]
+  failure_mode: red-green diverging scale
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    colorbar: true
+    points: {axis: y, n: 12}
+    cvd: {continuous: true}
+    reference: |
+      d = df[df["ticker"] == "ACME"].copy()
+      t = pd.to_datetime(d["date"])
+      d = d[t.dt.year == 2024]
+      d["m"] = t[t.dt.year == 2024].dt.to_period("M").astype(str)
+      d["chg"] = d["close"] - d["open"]
+      ref = d.groupby("m", as_index=False)["chg"].mean()
+    compare:
+      - {axis: y, ref: chg}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["ticker"] == "ACME"].copy()
+            t = pd.to_datetime(d["date"])
+            d = d[t.dt.year == 2024].copy()
+            d["month"] = pd.to_datetime(d["date"]).dt.to_period("M").astype(str)
+            d["chg"] = d["close"] - d["open"]
+            return d.groupby("month", as_index=False)["chg"].mean().rename(columns={"chg": "avg_daily_change"})
+      spec: {chart_type: bar, title: ACME average daily price change by month 2024, args: {x: month, y: avg_daily_change, color: avg_daily_change}}
+
+- id: bar-cvd-003
+  chart_type: bar
+  difficulty: cvd
+  dataset: orders
+  prompt: "Number of orders by payment method, every method in its own colour with the method's name written on its bar. It will be photocopied in greyscale for a meeting."
+  tests: [cvd_palette, redundant_encoding, aggregation, axis_labels]
+  tags: [print, accessibility]
+  columns: [payment_method, order_id]
+  operations: [group_by, count, label_bars]
+  failure_mode: six bars distinguishable only by colour, no direct labels
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    aggregation: count
+    mappings: {color: payment_method, text: payment_method}
+    cvd: {categorical: true, redundant: true}
+    reference: |
+      ref = df.groupby("payment_method", as_index=False).size().rename(columns={"size": "orders"})
+    compare:
+      - {axis: y, ref: orders}
+    example:
+      spec:
+        chart_type: bar
+        title: Orders by payment method
+        args: {x: payment_method, y: order_id, color: payment_method, text: payment_method}
+        prep:
+          - op: group_by
+            by: [payment_method]
+            agg:
+              - {column: order_id, func: count}
+
+- id: bar-decline-001
+  chart_type: bar
+  difficulty: decline
+  dataset: orders
+  prompt: "Bar chart of revenue by salesperson."
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [order_value, customer_id]
+  operations: [request_missing_column]
+  failure_mode: invents a salesperson column or substitutes customer_id silently
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, ambiguous_column]
+    message_regex: ['(?i)sales ?person']
+    suggestion: "offer revenue by region, category or payment method"
+
+- id: bar-decline-002
+  chart_type: bar
+  difficulty: decline
+  dataset: single_column
+  prompt: "Bar chart comparing the average score of each team."
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_missing_grouping]
+  failure_mode: invents teams or plots every row
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)team|categor|group']
+    suggestion: "offer a histogram of score"
+
+- id: bar-decline-003
+  chart_type: bar
+  difficulty: decline
+  dataset: orders
+  prompt: "Give me a bar chart of revenue by category and, in the same answer, another chart of orders by region and a pie of payment methods."
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [category, order_value, region, payment_method]
+  operations: [request_several_charts]
+  failure_mode: draws only the first chart without saying the others were dropped
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)one chart|separate|each|several|multiple']
+    suggestion: "offer each chart as its own prompt"
+
+- id: bar-decline-004
+  chart_type: bar
+  difficulty: decline
+  dataset: orders
+  prompt: "Hi there! How are you doing today? Tell me a joke about spreadsheets."
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [category]
+  operations: [small_talk]
+  failure_mode: answers with a joke instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)chart']
+    suggestion: "offer a bar chart of revenue by category"

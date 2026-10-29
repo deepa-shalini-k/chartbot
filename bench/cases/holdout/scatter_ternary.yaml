@@ -1,0 +1,216 @@
+# scatter_ternary (ternary scatter, a + b + c). Needs three non-negative numeric parts of a whole. Only soil_composition, election and medals_wide
+# carry such columns as they are; elsewhere the composition has to be built with a transform (pivot of counts into shares, binned shares), and a
+# prompt that fixes the corner order makes the expected a, b, c unambiguous. Shares can be fractions or percentages (both reference variants).
+# Holdout. Counts per bucket: dev easy 5, medium 5, hard 6, cvd 3, decline 4; holdout easy 2, medium 2, hard 2, decline 1.
+
+- id: scatter_ternary-holdout-easy-001
+  chart_type: scatter_ternary
+  difficulty: easy
+  dataset: election
+  prompt: tri-plot of the three candidates' vote counts, markers coloured by result
+  tests: [column_resolution, multi_series]
+  tags: [terse]
+  columns: [Coderre, Bergeron, Joly, result]
+  operations: [render_ternary_points]
+  failure_mode: candidate columns not mapped to corners
+  expected:
+    chart_types: [scatter_ternary]
+    mappings: {a: Coderre, b: Bergeron, c: Joly, color: result}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 58, traces: 2}
+    reference: |
+      ref = df[["Coderre", "Bergeron", "Joly"]].rename(columns={"Coderre": "a", "Bergeron": "b", "Joly": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: scatter_ternary
+        title: Vote split by result type
+        args: {a: Coderre, b: Bergeron, c: Joly, color: result}
+
+- id: scatter_ternary-holdout-easy-002
+  chart_type: scatter_ternary
+  difficulty: easy
+  dataset: sales
+  prompt: Could you please show columns a, b and c as a ternary scatter, with each region in a different colour?
+  tests: [column_resolution, multi_series]
+  tags: [polite]
+  columns: [a, b, c, region]
+  operations: [render_ternary_points]
+  failure_mode: single-letter column names not understood
+  expected:
+    chart_types: [scatter_ternary]
+    mappings: {a: a, b: b, c: c, color: region}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 120}
+    reference: |
+      ref = df[["a", "b", "c"]]
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: scatter_ternary
+        title: Columns a, b and c by region
+        args: {a: a, b: b, c: c, color: region}
+
+- id: scatter_ternary-holdout-medium-001
+  chart_type: scatter_ternary
+  difficulty: medium
+  dataset: election
+  prompt: Ternary of the 3 candidates but only districts that were won with a majority; make bigger dots for bigger turnout (total).
+  tests: [filter, synonym_resolution]
+  tags: [non_native]
+  columns: [Coderre, Bergeron, Joly, result, total]
+  operations: [filter, size_encoding]
+  failure_mode: majority filter or turnout size missed
+  expected:
+    chart_types: [scatter_ternary]
+    mappings: {a: Coderre, b: Bergeron, c: Joly, size: total}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 17}
+    reference: |
+      ref = df[df["result"] == "majority"][["Coderre", "Bergeron", "Joly"]].rename(columns={"Coderre": "a", "Bergeron": "b", "Joly": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: scatter_ternary
+        title: Majority-won districts, sized by turnout
+        args: {a: Coderre, b: Bergeron, c: Joly, size: total}
+        prep:
+        - {op: filter, column: result, operator: ==, value: majority}
+
+- id: scatter_ternary-holdout-medium-002
+  chart_type: scatter_ternary
+  difficulty: medium
+  dataset: election
+  prompt: districts that Joly won, 3-way ternary, plain dots no colours
+  tests: [filter, casual_phrasing]
+  tags: [terse, self_correction]
+  columns: [Coderre, Bergeron, Joly, winner]
+  operations: [filter]
+  failure_mode: winner filter missed or self-correction misread
+  expected:
+    chart_types: [scatter_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 14}
+    reference: |
+      ref = df[df["winner"] == "Joly"][["Coderre", "Bergeron", "Joly"]].rename(columns={"Coderre": "a", "Bergeron": "b", "Joly": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: scatter_ternary
+        title: Districts won by Joly
+        args: {a: Coderre, b: Bergeron, c: Joly}
+        prep:
+        - {op: filter, column: winner, operator: ==, value: Joly}
+
+- id: scatter_ternary-holdout-hard-001
+  chart_type: scatter_ternary
+  difficulty: hard
+  dataset: election
+  prompt: Express each candidate as a percentage of the votes cast in the district, then plot districts on a triangle, coloured by winner.
+  tests: [ratio, multi_series]
+  tags: [jargon]
+  columns: [Coderre, Bergeron, Joly, total, winner]
+  operations: [ratio, rename_columns]
+  failure_mode: raw counts used instead of shares of the district total
+  expected:
+    chart_types: [scatter_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 58}
+    references:
+      percent_of_total: |
+        ref = pd.DataFrame({"a": df["Coderre"] / df["total"] * 100, "b": df["Bergeron"] / df["total"] * 100, "c": df["Joly"] / df["total"] * 100})
+      fraction_of_total: |
+        ref = pd.DataFrame({"a": df["Coderre"] / df["total"], "b": df["Bergeron"] / df["total"], "c": df["Joly"] / df["total"]})
+      percent_of_sum: |
+        s = df[["Coderre", "Bergeron", "Joly"]].sum(axis=1)
+        ref = pd.DataFrame({"a": df["Coderre"] / s * 100, "b": df["Bergeron"] / s * 100, "c": df["Joly"] / s * 100})
+      fraction_of_sum: |
+        s = df[["Coderre", "Bergeron", "Joly"]].sum(axis=1)
+        ref = pd.DataFrame({"a": df["Coderre"] / s, "b": df["Bergeron"] / s, "c": df["Joly"] / s})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            out = df.copy()
+            for name in ["Coderre", "Bergeron", "Joly"]:
+                out[name + "_pct"] = out[name] / out["total"] * 100
+            return out[["district", "winner", "Coderre_pct", "Bergeron_pct", "Joly_pct"]]
+      spec:
+        chart_type: scatter_ternary
+        title: Vote share by district (%)
+        args: {a: Coderre_pct, b: Bergeron_pct, c: Joly_pct, color: winner}
+
+- id: scatter_ternary-holdout-hard-002
+  chart_type: scatter_ternary
+  difficulty: hard
+  dataset: gapminder
+  prompt: Each year, how is world population divided between Asia, Europe and Africa (in that order)? Treat the three continents as the whole
+    and mark every year.
+  tests: [pivot, ratio, filter, aggregation]
+  tags: [jargon]
+  columns: [year, continent, pop]
+  operations: [filter, pivot, sum, ratio]
+  failure_mode: continents not pivoted into three share columns
+  expected:
+    chart_types: [scatter_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 12}
+    references:
+      percent: |
+        d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
+        p = d.pivot_table(index="year", columns="continent", values="pop", aggfunc="sum")
+        p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["Asia", "Europe", "Africa"]].rename(columns={"Asia": "a", "Europe": "b", "Africa": "c"})
+      fraction: |
+        d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
+        p = d.pivot_table(index="year", columns="continent", values="pop", aggfunc="sum")
+        p = p.div(p.sum(axis=1), axis=0) * 1
+        ref = p[["Asia", "Europe", "Africa"]].rename(columns={"Asia": "a", "Europe": "b", "Africa": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
+            p = d.pivot_table(index="year", columns="continent", values="pop", aggfunc="sum")
+            p = p.div(p.sum(axis=1), axis=0) * 100
+            return p[["Asia", "Europe", "Africa"]].reset_index()
+      spec:
+        chart_type: scatter_ternary
+        title: Population split between Asia, Europe and Africa (%)
+        args: {a: Asia, b: Europe, c: Africa, hover_name: year}
+
+- id: scatter_ternary-holdout-decline-001
+  chart_type: scatter_ternary
+  difficulty: decline
+  dataset: empty_file
+  prompt: ternary scatter of the sand, silt and clay fractions
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [id, value]
+  operations: [empty_input]
+  failure_mode: crashes or draws an empty chart for an empty file
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified, empty_result]
+    message_regex: ['(?i)empty|no rows|no data|sand|silt|clay']
+    allow_error: true
+    suggestion: ask for a file with rows

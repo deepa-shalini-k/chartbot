@@ -18,7 +18,6 @@ import sys
 from collections import Counter, defaultdict
 
 from tests.evals import newcases
-from tests.evals.selection import chart_type_of
 
 TOKEN = re.compile(r"[a-z0-9]+")
 
@@ -55,11 +54,13 @@ def spec_key(case) -> tuple:
 
 
 def legacy_prompts() -> dict[str, list[str]]:
-    from tests.evals.harness import build_cases
+    """The 276 original prompts by chart type (read straight from the case tables: loading the YAML suite too would be slow)."""
+    from chartbot.schema import CHART_TYPES
+    from tests.evals.cases import CASES, STRATUM
     out = defaultdict(list)
-    for c in build_cases():
-        if c.suite is None and chart_type_of(c):
-            out[chart_type_of(c)].append(c.prompt)
+    for _, prompt, *_ in CASES:
+        if STRATUM.get(prompt) in CHART_TYPES:
+            out[STRATUM[prompt]].append(prompt)
     return out
 
 

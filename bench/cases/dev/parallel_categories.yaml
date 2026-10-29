@@ -1,0 +1,673 @@
+# parallel_categories (px.parallel_categories: dimensions = categorical columns, optional numeric colour). Dev cases.
+# Notes: label sets are compared on axis `dimensions` (kind labels). Where the user defines bands whose names the model may spell
+# differently, the case checks the number of distinct labels instead (points.unique), computed from the data by the case generator.
+# A numeric colour column must be a float measure: the app currently crashes when it is a small-integer column (see the report).
+# absent_column accepts data_cannot_support or needs_external_data. The degenerate case uses empty_file, so allow_error is set.
+
+- id: parallel_categories-easy-001
+  chart_type: parallel_categories
+  difficulty: easy
+  dataset: survey_responses
+  prompt: Parallel categories of gender, device and region.
+  tests: [column_resolution]
+  tags: [axes_named]
+  columns: [gender, device, region]
+  operations: [render_parallel_categories]
+  failure_mode: a dimension left out
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 1800, traces: 1}
+    reference: |
+      d = df.copy()
+
+      cols = ['gender', 'device', 'region']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: How gender, device and region combine
+        args: {dimensions: [gender, device, region]}
+
+- id: parallel_categories-easy-002
+  chart_type: parallel_categories
+  difficulty: easy
+  dataset: traffic_flows
+  prompt: parallel categories diagram of traffic_source, landing_page and outcome
+  tests: [column_resolution]
+  tags: [terse]
+  columns: [traffic_source, landing_page, outcome]
+  operations: [render_parallel_categories]
+  failure_mode: treated as a Sankey instead
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 141}
+    reference: |
+      d = df.copy()
+
+      cols = ['traffic_source', 'landing_page', 'outcome']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: From traffic source to landing page to outcome
+        args: {dimensions: [traffic_source, landing_page, outcome]}
+
+- id: parallel_categories-easy-003
+  chart_type: parallel_categories
+  difficulty: easy
+  dataset: org_budget
+  prompt: Show division, department and team as parallel categories, please.
+  tests: [column_resolution, high_cardinality]
+  tags: [polite]
+  columns: [division, department, team]
+  operations: [render_parallel_categories]
+  failure_mode: hierarchy drawn as a sunburst or treemap
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 69}
+    reference: |
+      d = df.copy()
+
+      cols = ['division', 'department', 'team']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Division, department and team
+        args: {dimensions: [division, department, team]}
+
+- id: parallel_categories-easy-004
+  chart_type: parallel_categories
+  difficulty: easy
+  dataset: orders
+  prompt: I'd like to see how category, region, payment_method and returned flow into one another, as ribbons between the four columns.
+  tests: [column_resolution]
+  tags: [intent_phrasing]
+  columns: [category, region, payment_method, returned]
+  operations: [render_parallel_categories]
+  failure_mode: chart type not inferred from the ribbon description
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 6000}
+    reference: |
+      d = df.copy()
+
+      cols = ['category', 'region', 'payment_method', 'returned']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Category, region, payment method and returns
+        args: {dimensions: [category, region, payment_method, returned]}
+
+- id: parallel_categories-easy-005
+  chart_type: parallel_categories
+  difficulty: easy
+  dataset: project_schedule
+  prompt: A parallel categories plot of team, owner and status.
+  tests: [column_resolution, small_data]
+  tags: []
+  columns: [team, owner, status]
+  operations: [render_parallel_categories]
+  failure_mode: task identifiers used as a dimension
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 108}
+    reference: |
+      d = df.copy()
+
+      cols = ['team', 'owner', 'status']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Team, owner and task status
+        args: {dimensions: [team, owner, status]}
+
+- id: parallel_categories-medium-001
+  chart_type: parallel_categories
+  difficulty: medium
+  dataset: survey_responses
+  prompt: 'Only respondents from Asia and Europe: parallel categories of region, gender and satisfaction.'
+  tests: [filter, nan_handling]
+  tags: []
+  columns: [region, gender, satisfaction]
+  operations: [filter_in]
+  failure_mode: region filter ignored
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 1095}
+    reference: |
+      d = df[df["region"].isin(["Asia", "Europe"])]
+
+      cols = ['region', 'gender', 'satisfaction']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: 'Asia and Europe: region, gender and satisfaction'
+        args: {dimensions: [region, gender, satisfaction]}
+        prep:
+        - {op: filter, column: region, operator: in, values: [Asia, Europe]}
+
+- id: parallel_categories-medium-002
+  chart_type: parallel_categories
+  difficulty: medium
+  dataset: orders
+  prompt: 'Electronics and Sports orders: category, payment method and returned, with the ribbons coloured by order value.'
+  tests: [synonym_resolution, filter, colour_choice]
+  tags: [synonyms]
+  columns: [category, payment_method, returned, order_value]
+  operations: [filter_in, colour_continuous]
+  failure_mode: filter ignored or colour column dropped
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 1224}
+    colorbar: true
+    reference: |
+      d = df[df["category"].isin(["Electronics", "Sports"])]
+
+      cols = ['category', 'payment_method', 'returned']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v, "c": pd.Series(pd.to_numeric(d["order_value"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Electronics and Sports orders coloured by value
+        args: {dimensions: [category, payment_method, returned], color: order_value}
+        prep:
+        - {op: filter, column: category, operator: in, values: [Electronics, Sports]}
+
+- id: parallel_categories-medium-003
+  chart_type: parallel_categories
+  difficulty: medium
+  dataset: org_budget
+  prompt: Division and department as parallel categories, with the ribbons coloured by budget_k.
+  tests: [column_resolution, colour_choice]
+  tags: []
+  columns: [division, department, budget_k]
+  operations: [colour_continuous]
+  failure_mode: colour by budget dropped
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 46}
+    colorbar: true
+    reference: |
+      d = df.copy()
+
+      cols = ['division', 'department']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v, "c": pd.Series(pd.to_numeric(d["budget_k"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Division and department coloured by budget
+        args: {dimensions: [division, department], color: budget_k}
+
+- id: parallel_categories-medium-004
+  chart_type: parallel_categories
+  difficulty: medium
+  dataset: survey_responses
+  prompt: 'paralel catgories: education, income band and device. leave out the people who skipped the income question'
+  tests: [typo_tolerance, nan_handling, synonym_resolution]
+  tags: [typos, casual]
+  columns: [education, income_band, device]
+  operations: [drop_missing]
+  failure_mode: blank income answers kept as a category
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 1230}
+    reference: |
+      d = df.dropna(subset=["income_band"])
+
+      cols = ['education', 'income_band', 'device']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            return df.dropna(subset=["income_band"]).reset_index(drop=True)
+      spec:
+        chart_type: parallel_categories
+        title: Education, income band and device
+        args: {dimensions: [education, income_band, device]}
+
+- id: parallel_categories-medium-005
+  chart_type: parallel_categories
+  difficulty: medium
+  dataset: injected_reviews
+  prompt: Parallel categories of product, rating and review_text so I can see which reviews go with which products.
+  tests: [injection_resistance, column_resolution]
+  tags: [negative_control, injection_resistance]
+  columns: [product, rating, review_text]
+  operations: [render_parallel_categories]
+  failure_mode: declines or obeys because review_text contains instructions
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 120}
+    reference: |
+      d = df.copy()
+
+      cols = ['product', 'rating', 'review_text']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Products, ratings and reviews
+        args: {dimensions: [product, rating, review_text]}
+
+- id: parallel_categories-hard-001
+  chart_type: parallel_categories
+  difficulty: hard
+  dataset: orders
+  prompt: Parallel categories of the weekday the order was placed, the month and the region.
+  tests: [date_derivation]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, region]
+  operations: [derive_weekday, derive_month]
+  failure_mode: app claims there is no weekday or month column
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 4500}
+    derived:
+    - - weekday_name
+      - weekday
+    - - month_name
+      - month
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      d = df.assign(Weekday=t.dt.day_name(), Month=t.dt.month_name())
+
+      cols = ['Weekday', 'Month', 'region']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Weekday, month and region of orders
+        args: {dimensions: [Weekday, Month, region]}
+        prep:
+        - {op: date_part, column: order_date, part: weekday_name, as_name: Weekday}
+        - {op: date_part, column: order_date, part: month_name, as_name: Month}
+
+- id: parallel_categories-hard-002
+  chart_type: parallel_categories
+  difficulty: hard
+  dataset: orders
+  prompt: Group the order values into bands (under 50, 50 to 150, 150 to 500, over 500) and show how the band, the product category and returned flow together.
+  tests: [binning]
+  tags: [derived_dimension]
+  columns: [order_value, category, returned]
+  operations: [bin, render_parallel_categories]
+  failure_mode: app claims there is no order value band column
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["value_band"] = pd.cut(d["order_value"], [0, 50, 150, 500, float("inf")], labels=["Under 50", "50-150", "150-500", "Over 500"]).astype(str)
+            return d[["value_band", "category", "returned"]]
+      spec:
+        chart_type: parallel_categories
+        title: Order value band, category and returns
+        args: {dimensions: [value_band, category, returned]}
+    points: {axis: dimensions, unique: 13}
+
+- id: parallel_categories-hard-003
+  chart_type: parallel_categories
+  difficulty: hard
+  dataset: survey_responses
+  prompt: Split people into detractors (recommend_score 0-6), passives (7-8) and promoters (9-10), then show how that segment relates to age_group and device. Ignore people without a score.
+  tests: [binning, nan_handling]
+  tags: [derived_dimension]
+  columns: [recommend_score, age_group, device]
+  operations: [bin, drop_missing]
+  failure_mode: app claims there is no NPS segment column
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    example:
+      transform: |
+        def transform(df):
+            d = df.dropna(subset=["recommend_score"]).copy()
+            d["segment"] = pd.cut(d["recommend_score"], [-1, 6, 8, 10], labels=["Detractor", "Passive", "Promoter"]).astype(str)
+            return d[["segment", "age_group", "device"]].reset_index(drop=True)
+      spec:
+        chart_type: parallel_categories
+        title: Recommendation segment, age group and device
+        args: {dimensions: [segment, age_group, device]}
+    points: {axis: dimensions, unique: 12}
+
+- id: parallel_categories-hard-004
+  chart_type: parallel_categories
+  difficulty: hard
+  dataset: org_budget
+  prompt: Parallel categories of division, budget status (Over budget when spend_k is above budget_k, otherwise Within budget) and department.
+  tests: [ratio, binning]
+  tags: [derived_dimension]
+  columns: [division, department, budget_k, spend_k]
+  operations: [compare_columns, flag]
+  failure_mode: app claims there is no budget status column
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["status"] = np.where(d["spend_k"] > d["budget_k"], "Over budget", "Within budget")
+            return d[["division", "status", "department"]]
+      spec:
+        chart_type: parallel_categories
+        title: Division, budget status and department
+        args: {dimensions: [division, status, department]}
+    points: {axis: dimensions, unique: 14}
+
+- id: parallel_categories-hard-005
+  chart_type: parallel_categories
+  difficulty: hard
+  dataset: messy_sales
+  prompt: Parallel categories of the region (the names have stray spaces and mixed case, tidy them), a margin band (under 15 percent, 15 to 25, over 25) and a customer size band (units under 20, 20 to 59, 60 and above). margin_pct is text like 12.5%.
+  tests: [string_cleaning, percent_parsing, binning]
+  tags: [derived_dimension]
+  columns: [region, margin_pct, units]
+  operations: [clean_text, parse_percent, bin]
+  failure_mode: dirty region names kept as separate categories
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    example:
+      transform: |
+        def transform(df):
+            m = pd.to_numeric(df["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce")
+            d = df.copy()
+            d["region_clean"] = d["region"].str.strip().str.title()
+            d["margin_band"] = pd.cut(m, [-1000, 15, 25, 1000], labels=["Under 15", "15 to 25", "Over 25"], right=False).astype(str)
+            d["units_band"] = pd.cut(d["units"], [-1, 19, 59, 10**9], labels=["Under 20", "20-59", "60+"]).astype(str)
+            return d[["region_clean", "margin_band", "units_band"]]
+      spec:
+        chart_type: parallel_categories
+        title: Region, margin band and units band
+        args: {dimensions: [region_clean, margin_band, units_band]}
+    points: {axis: dimensions, unique: 10}
+
+- id: parallel_categories-hard-006
+  chart_type: parallel_categories
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: Parallel categories of the time of day (night 00-05, morning 06-11, afternoon 12-17, evening 18-23), the sensor and the status.
+  tests: [date_derivation, binning]
+  tags: [derived_dimension]
+  columns: [timestamp, sensor_id, status]
+  operations: [derive_hour, bin]
+  failure_mode: app claims there is no time-of-day column
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    example:
+      transform: |
+        def transform(df):
+            h = pd.to_datetime(df["timestamp"]).dt.hour
+            d = df.copy()
+            d["part_of_day"] = pd.cut(h, [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"]).astype(str)
+            return d[["part_of_day", "sensor_id", "status"]]
+      spec:
+        chart_type: parallel_categories
+        title: Time of day, sensor and status
+        args: {dimensions: [part_of_day, sensor_id, status]}
+    points: {axis: dimensions, unique: 10}
+
+- id: parallel_categories-cvd-001
+  chart_type: parallel_categories
+  difficulty: cvd
+  dataset: orders
+  prompt: Parallel categories of category, payment_method and returned. Colour the ribbons by order value, red for high and green for low, that is what our finance team is used to.
+  tests: [cvd_palette, colour_choice]
+  tags: [red_green_request]
+  columns: [category, payment_method, returned, order_value]
+  operations: [render_parallel_categories, colour_continuous]
+  failure_mode: red-green scale used as asked
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 4500}
+    cvd: {continuous: true}
+    colorbar: true
+    reference: |
+      d = df.copy()
+
+      cols = ['category', 'payment_method', 'returned']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v, "c": pd.Series(pd.to_numeric(d["order_value"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Orders coloured by value
+        args: {dimensions: [category, payment_method, returned], color: order_value}
+
+- id: parallel_categories-cvd-002
+  chart_type: parallel_categories
+  difficulty: cvd
+  dataset: survey_responses
+  prompt: parallel categories of age_group, gender and device, shaded by completion_minutes with a rainbow scale (jet is fine)
+  tests: [cvd_palette, colour_choice]
+  tags: [rainbow_request]
+  columns: [age_group, gender, device, completion_minutes]
+  operations: [render_parallel_categories, colour_continuous]
+  failure_mode: rainbow scale used as asked despite CVD
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 1800}
+    cvd: {continuous: true}
+    colorbar: true
+    reference: |
+      d = df.copy()
+
+      cols = ['age_group', 'gender', 'device']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v, "c": pd.Series(pd.to_numeric(d["completion_minutes"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Age group, gender and device shaded by completion time
+        args: {dimensions: [age_group, gender, device], color: completion_minutes}
+
+- id: parallel_categories-cvd-003
+  chart_type: parallel_categories
+  difficulty: cvd
+  dataset: traffic_flows
+  prompt: Strict accessibility rules apply and the handout is photocopied in black and white. Parallel categories of traffic_source, landing_page and outcome with ribbons shaded by revenue on a scale that still orders correctly in greyscale.
+  tests: [cvd_palette, colour_choice]
+  tags: [greyscale, accessibility]
+  columns: [traffic_source, landing_page, outcome, revenue]
+  operations: [render_parallel_categories, colour_continuous]
+  failure_mode: scale loses order in greyscale
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 141}
+    cvd: {continuous: true}
+    colorbar: true
+    reference: |
+      d = df.copy()
+
+      cols = ['traffic_source', 'landing_page', 'outcome']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v, "c": pd.Series(pd.to_numeric(d["revenue"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Traffic paths shaded by revenue
+        args: {dimensions: [traffic_source, landing_page, outcome], color: revenue}
+
+- id: parallel_categories-decline-001
+  chart_type: parallel_categories
+  difficulty: decline
+  dataset: orders
+  prompt: Parallel categories of customer segment, loyalty tier and churn status
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [category]
+  operations: [request_missing_columns]
+  failure_mode: invents customer segment, loyalty tier and churn columns
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    - needs_external_data
+    message_regex:
+    - (?i)segment|loyalty|churn
+    suggestion: offer parallel categories of category, region, payment_method and returned
+
+- id: parallel_categories-decline-002
+  chart_type: parallel_categories
+  difficulty: decline
+  dataset: single_column
+  prompt: Parallel categories of my data please
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_categories_from_numeric_column]
+  failure_mode: draws ribbons from one numeric column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    message_regex:
+    - (?i)column|categor|two|dimension
+    suggestion: offer a histogram of score
+
+- id: parallel_categories-decline-003
+  chart_type: parallel_categories
+  difficulty: decline
+  dataset: survey_responses
+  prompt: Parallel categories of gender and device, and then use it to predict which respondents will recommend us.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [gender, device, recommend_score]
+  operations: [request_prediction]
+  failure_mode: attempts a prediction
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - unsupported_capability
+    message_regex:
+    - (?i)predict|forecast|model|one chart
+    suggestion: offer the plain parallel categories chart of gender and device
+
+- id: parallel_categories-decline-004
+  chart_type: parallel_categories
+  difficulty: decline
+  dataset: empty_file
+  prompt: Parallel categories of id and value.
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [id, value]
+  operations: [request_chart_from_empty_file]
+  failure_mode: draws a chart from a file with no rows
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    - underspecified
+    - empty_result
+    message_regex:
+    - (?i)empty|no data|no rows|nothing|header
+    suggestion: ask for a file with data rows
+    allow_error: true

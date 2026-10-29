@@ -1,0 +1,188 @@
+# strip holdout cases: written in a different style on different datasets/columns than the dev cases.
+- id: strip-holdout-easy-001
+  chart_type: strip
+  difficulty: easy
+  dataset: project_schedule
+  prompt: "pct complete by team strip"
+  tests: [synonym_resolution, column_resolution]
+  tags: [terse]
+  columns: [team, percent_complete]
+  operations: [render_strip]
+  failure_mode: terse prompt not mapped to percent_complete
+  expected:
+    chart_types: [strip]
+    mappings: {x: team, y: percent_complete}
+    reference: |
+      ref = pd.DataFrame({"v": df["percent_complete"], "g": df["team"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: strip
+        title: Percent complete by team
+        args: {x: team, y: percent_complete}
+
+- id: strip-holdout-easy-002
+  chart_type: strip
+  difficulty: easy
+  dataset: monthly_climate
+  prompt: "Could you please draw a strip plot showing rainfall_mm for each city? Thank you."
+  tests: [column_resolution]
+  tags: [polite]
+  columns: [city, rainfall_mm]
+  operations: [render_strip]
+  failure_mode: polite wording distracts from the chart type
+  expected:
+    chart_types: [strip]
+    mappings: {x: city, y: rainfall_mm}
+    points: {axis: y, n: 48}
+    reference: |
+      ref = pd.DataFrame({"v": df["rainfall_mm"], "g": df["city"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: strip
+        title: Rainfall by city
+        args: {x: city, y: rainfall_mm}
+
+- id: strip-holdout-medium-001
+  chart_type: strip
+  difficulty: medium
+  dataset: gapminder_2007
+  prompt: "Please show to me each country GDP per person like a point, by continent, but only Europe and Asia"
+  tests: [synonym_resolution, filter]
+  tags: [non_native]
+  columns: [continent, gdpPercap]
+  operations: [filter_in]
+  failure_mode: other continents left in the plot
+  expected:
+    chart_types: [strip]
+    mappings: {x: continent, y: gdpPercap}
+    reference: |
+      d = df[df["continent"].isin(["Europe", "Asia"])]
+      ref = pd.DataFrame({"v": d["gdpPercap"], "g": d["continent"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    points: {axis: x, unique: 2}
+    example:
+      spec:
+        chart_type: strip
+        title: GDP per capita by continent (Europe and Asia)
+        args: {x: continent, y: gdpPercap}
+        prep:
+        - op: filter
+          column: continent
+          operator: in
+          values: [Europe, Asia]
+
+- id: strip-holdout-medium-002
+  chart_type: strip
+  difficulty: medium
+  dataset: experiment
+  prompt: "exp 2 readout split by treatment arm, jitter points, shade by gender"
+  tests: [synonym_resolution, multi_series]
+  tags: [jargon]
+  columns: [group, experiment_2, gender]
+  operations: [colour_by_gender]
+  failure_mode: arm and readout jargon not resolved to group and experiment_2
+  expected:
+    chart_types: [strip]
+    mappings: {x: group, y: experiment_2, color: gender}
+    reference: |
+      ref = pd.DataFrame({"v": df["experiment_2"], "g": df["group"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    legend: true
+    example:
+      spec:
+        chart_type: strip
+        title: Experiment 2 by group
+        args: {x: group, y: experiment_2, color: gender}
+
+- id: strip-holdout-hard-001
+  chart_type: strip
+  difficulty: hard
+  dataset: monthly_climate
+  prompt: "Strip plot of the monthly average temperature by meteorological season (winter is December to February, spring March to May, and so\
+    \ on)"
+  tests: [category_order, binning]
+  tags: [derived_dimension]
+  columns: [month_num, avg_temp_c]
+  operations: [map_month_to_season, default_label_autumn]
+  failure_mode: asks for a season column that is not in the file
+  expected:
+    chart_types: [strip]
+    points: {axis: x, unique: 4}
+    reference: |
+      d = df.copy()
+      season = {12: "Winter", 1: "Winter", 2: "Winter", 3: "Spring", 4: "Spring", 5: "Spring", 6: "Summer", 7: "Summer", 8: "Summer"}
+      d["season"] = d["month_num"].map(season).fillna("Autumn")
+      ref = pd.DataFrame({"v": d["avg_temp_c"], "g": d["season"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            season = {12: "Winter", 1: "Winter", 2: "Winter", 3: "Spring", 4: "Spring", 5: "Spring", 6: "Summer", 7: "Summer", 8: "Summer"}
+            d["season"] = d["month_num"].map(season).fillna("Autumn")
+            return d[["season", "avg_temp_c"]]
+      spec:
+        chart_type: strip
+        title: Monthly average temperature by season
+        args: {x: season, y: avg_temp_c}
+
+- id: strip-holdout-hard-002
+  chart_type: strip
+  difficulty: hard
+  dataset: project_schedule
+  prompt: "how many days does each task take, by team? strip chart, one dot per task"
+  tests: [date_parsing, date_derivation]
+  tags: [derived_dimension]
+  columns: [start_date, end_date, team]
+  operations: [parse_dates, date_difference]
+  failure_mode: plots a date column instead of the duration
+  expected:
+    chart_types: [strip]
+    points: {axis: y, n: 36}
+    reference: |
+      d = df.copy()
+      d["days"] = (pd.to_datetime(d["end_date"]) - pd.to_datetime(d["start_date"])).dt.days
+      ref = pd.DataFrame({"v": d["days"], "g": d["team"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["days"] = (pd.to_datetime(d["end_date"]) - pd.to_datetime(d["start_date"])).dt.days
+            return d[["team", "days"]]
+      spec:
+        chart_type: strip
+        title: Task duration in days by team
+        args: {x: team, y: days}
+
+- id: strip-holdout-decline-001
+  chart_type: strip
+  difficulty: decline
+  dataset: monthly_climate
+  prompt: "strip plot of rainfall by day of the week"
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [rainfall_mm]
+  operations: [request_missing_dimension]
+  failure_mode: invents a weekday from monthly summaries
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex:
+    - '(?i)day|week'
+    suggestion: offer a strip plot of rainfall by month or city

@@ -1,0 +1,580 @@
+# scatter. Dev cases (23). Scatter draws raw rows, so aggregation happens in prep or in a model-written transform; numeric checks
+# compare the x and y arrays (NaN rows are dropped per axis on both sides). Three or more points of colour use the app's palette.
+- id: scatter-easy-001
+  chart_type: scatter
+  difficulty: easy
+  dataset: lab_measurements
+  prompt: "Make a scatter plot with mass_g on the x axis and volume_ml on the y axis."
+  tests: [column_resolution]
+  tags: [plain]
+  columns: [mass_g, volume_ml]
+  operations: [plot_raw_rows]
+  failure_mode: axes swapped or wrong columns picked
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: mass_g, y: volume_ml}
+    points: {axis: x, n: 400}
+    reference: |
+      ref = df[["mass_g", "volume_ml"]]
+    compare:
+      - {axis: x, ref: mass_g}
+      - {axis: y, ref: volume_ml}
+    example:
+      spec: {chart_type: scatter, title: Mass against volume, args: {x: mass_g, y: volume_ml}}
+
+- id: scatter-easy-002
+  chart_type: scatter
+  difficulty: easy
+  dataset: tips
+  prompt: "scatter: tip vs total_bill, colour by smoker"
+  tests: [column_resolution, legend]
+  tags: [terse]
+  columns: [tip, total_bill, smoker]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: colour grouping dropped
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: total_bill, y: tip, color: smoker}
+    legend: true
+    reference: |
+      ref = df[["total_bill", "tip"]]
+    compare:
+      - {axis: x, ref: total_bill}
+      - {axis: y, ref: tip}
+    example:
+      spec: {chart_type: scatter, title: Tip against total bill by smoker, args: {x: total_bill, y: tip, color: smoker}}
+
+- id: scatter-easy-003
+  chart_type: scatter
+  difficulty: easy
+  dataset: iris
+  prompt: "Could you please show me petal length versus petal width for the irises, with each species in its own colour? Thank you!"
+  tests: [column_resolution, legend]
+  tags: [polite]
+  columns: [petal_length, petal_width, species]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: species colour missing
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: petal_length, y: petal_width, color: species}
+    legend: true
+    points: {traces: 3}
+    reference: |
+      ref = df[["petal_length", "petal_width"]]
+    compare:
+      - {axis: x, ref: petal_length}
+      - {axis: y, ref: petal_width}
+    example:
+      spec: {chart_type: scatter, title: Petal length and width by species, args: {x: petal_length, y: petal_width, color: species}}
+
+- id: scatter-easy-004
+  chart_type: scatter
+  difficulty: easy
+  dataset: ohlc_prices
+  prompt: "close vs volume scatter pls"
+  tests: [column_resolution]
+  tags: [terse, casual]
+  columns: [close, volume]
+  operations: [plot_raw_rows]
+  failure_mode: date used as an axis
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {y: close, x: volume}
+    reference: |
+      ref = df[["volume", "close"]]
+    compare:
+      - {axis: x, ref: volume}
+      - {axis: y, ref: close}
+    example:
+      spec: {chart_type: scatter, title: Closing price against volume, args: {x: volume, y: close}}
+
+- id: scatter-easy-005
+  chart_type: scatter
+  difficulty: easy
+  dataset: geo_cities
+  prompt: "Each dot should be one city: median_age along the bottom, population_m up the side."
+  tests: [column_resolution, axis_labels]
+  tags: [imperative]
+  columns: [median_age, population_m]
+  operations: [plot_raw_rows]
+  failure_mode: lat and lon plotted instead of the named columns
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: median_age, y: population_m}
+    points: {axis: x, n: 59}
+    axis_titles: true
+    reference: |
+      ref = df[["median_age", "population_m"]]
+    compare:
+      - {axis: x, ref: median_age}
+      - {axis: y, ref: population_m}
+    example:
+      spec: {chart_type: scatter, title: City population against median age, args: {x: median_age, y: population_m}}
+
+- id: scatter-medium-001
+  chart_type: scatter
+  difficulty: medium
+  dataset: orders
+  prompt: "Does delivery time matter for how much people spend? Scatter delivery days against order amount."
+  tests: [synonym_resolution, column_resolution]
+  tags: [negative_control, synonym]
+  columns: [shipping_days, order_value]
+  operations: [plot_raw_rows]
+  failure_mode: declines because there is no delivery time or order amount column
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: shipping_days, y: order_value}
+    reference: |
+      ref = df[["shipping_days", "order_value"]]
+    compare:
+      - {axis: x, ref: shipping_days}
+      - {axis: y, ref: order_value}
+    example:
+      spec: {chart_type: scatter, title: Order value by delivery days, args: {x: shipping_days, y: order_value}}
+
+- id: scatter-medium-002
+  chart_type: scatter
+  difficulty: medium
+  dataset: sensor_readings
+  prompt: "scater of temprature (x) and humidty (y), sensor S2 only"
+  tests: [typo_tolerance, filter, nan_handling]
+  tags: [typos, terse]
+  columns: [temperature_c, humidity_pct, sensor_id]
+  operations: [filter, plot_raw_rows]
+  failure_mode: typos not resolved or filter ignored
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: temperature_c, y: humidity_pct}
+    reference: |
+      d = df[df["sensor_id"] == "S2"]
+      ref = d[["temperature_c", "humidity_pct"]]
+    compare:
+      - {axis: x, ref: temperature_c}
+      - {axis: y, ref: humidity_pct}
+    example:
+      spec:
+        chart_type: scatter
+        title: Temperature and humidity for sensor S2
+        args: {x: temperature_c, y: humidity_pct}
+        prep:
+          - {op: filter, column: sensor_id, operator: "==", value: S2}
+
+- id: scatter-medium-003
+  chart_type: scatter
+  difficulty: medium
+  dataset: country_stats
+  prompt: "Bubble chart for 2020: GDP per capita across, CO2 per capita up, bubble size is population, one colour per continent."
+  tests: [filter, column_resolution, legend]
+  tags: [multi_encoding]
+  columns: [year, gdp_per_capita, co2_per_capita_t, population_m, continent]
+  operations: [filter, bubble_size, colour_by_category]
+  failure_mode: size or colour dropped, or all years plotted
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: gdp_per_capita, y: co2_per_capita_t, size: population_m, color: continent}
+    legend: true
+    points: {axis: x, n: 30}
+    reference: |
+      d = df[df["year"] == 2020]
+      ref = d[["gdp_per_capita", "co2_per_capita_t"]]
+    compare:
+      - {axis: x, ref: gdp_per_capita}
+      - {axis: y, ref: co2_per_capita_t}
+    example:
+      spec:
+        chart_type: scatter
+        title: GDP and CO2 per capita in 2020
+        args: {x: gdp_per_capita, y: co2_per_capita_t, size: population_m, color: continent}
+        prep:
+          - {op: filter, column: year, operator: "==", value: "2020"}
+
+- id: scatter-medium-004
+  chart_type: scatter
+  difficulty: medium
+  dataset: orders
+  prompt: "per category, plot avg discount against avg order value - i want to see if discounting actually pays off"
+  tests: [aggregation, casual_phrasing]
+  tags: [casual]
+  columns: [category, discount_pct, order_value]
+  operations: [group_by, mean]
+  failure_mode: plots 1500 raw orders instead of one dot per category
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    aggregation: mean
+    points: {axis: x, n: 7}
+    reference: |
+      ref = df.groupby("category", as_index=False).agg(discount_pct=("discount_pct", "mean"), order_value=("order_value", "mean"))
+    compare:
+      - {axis: x, ref: discount_pct}
+      - {axis: y, ref: order_value}
+    example:
+      spec:
+        chart_type: scatter
+        title: Average discount against average order value by category
+        args: {x: discount_pct, y: order_value, text: category}
+        prep:
+          - op: group_by
+            by: [category]
+            agg:
+              - {column: discount_pct, func: mean}
+              - {column: order_value, func: mean}
+
+- id: scatter-medium-005
+  chart_type: scatter
+  difficulty: medium
+  dataset: survey_responses
+  prompt: "Phone users only: how long they took to finish the survey vs how likely they are to recommend us. Skip anyone who left the score blank."
+  tests: [filter, nan_handling]
+  tags: [verbose]
+  columns: [device, completion_minutes, recommend_score]
+  operations: [filter, drop_missing]
+  failure_mode: blank scores plotted as zero or filter ignored
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: completion_minutes, y: recommend_score}
+    reference: |
+      d = df[df["device"] == "Phone"]
+      ref = d[["completion_minutes", "recommend_score"]]
+    compare:
+      - {axis: x, ref: completion_minutes}
+      - {axis: y, ref: recommend_score}
+    example:
+      spec:
+        chart_type: scatter
+        title: Completion time and recommendation score on phones
+        args: {x: completion_minutes, y: recommend_score}
+        prep:
+          - {op: filter, column: device, operator: "==", value: Phone}
+
+- id: scatter-hard-001
+  chart_type: scatter
+  difficulty: hard
+  dataset: orders
+  prompt: "Scatter of average order value against the hour of the day the order was placed."
+  tests: [date_derivation, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, order_value]
+  operations: [derive_hour, mean, group_by]
+  failure_mode: app claims there is no hour column
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    derived: [[hour]]
+    aggregation: mean
+    reference: |
+      d = df.copy()
+      d["hour"] = pd.to_datetime(d["order_date"]).dt.hour
+      ref = d.groupby("hour", as_index=False)["order_value"].mean()
+    compare:
+      - {axis: x, ref: hour}
+      - {axis: y, ref: order_value}
+    example:
+      spec:
+        chart_type: scatter
+        title: Average order value by hour of day
+        args: {x: order_date_hour, y: order_value}
+        prep:
+          - {op: date_part, column: order_date, part: hour}
+          - op: group_by
+            by: [order_date_hour]
+            agg:
+              - {column: order_value, func: mean}
+
+- id: scatter-hard-002
+  chart_type: scatter
+  difficulty: hard
+  dataset: country_stats
+  prompt: "For 2022, scatter each country's total CO2 emissions against its GDP per capita. Total emissions = per-capita CO2 times population."
+  tests: [ratio, filter, column_resolution]
+  tags: [derived_dimension]
+  columns: [year, co2_per_capita_t, population_m, gdp_per_capita]
+  operations: [filter, multiply_columns]
+  failure_mode: app says there is no total emissions column
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    points: {axis: x, n: 30}
+    reference: |
+      d = df[df["year"] == 2022]
+      ref = pd.DataFrame({"gdp": d["gdp_per_capita"], "total": d["co2_per_capita_t"] * d["population_m"]})
+    compare:
+      - {axis: x, ref: gdp}
+      - {axis: y, ref: total}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["year"] == 2022].copy()
+            d["total_co2_mt"] = d["co2_per_capita_t"] * d["population_m"]
+            return d[["country", "gdp_per_capita", "total_co2_mt"]].reset_index(drop=True)
+      spec: {chart_type: scatter, title: Total CO2 against GDP per capita in 2022, args: {x: gdp_per_capita, y: total_co2_mt}}
+
+- id: scatter-hard-003
+  chart_type: scatter
+  difficulty: hard
+  dataset: messy_sales
+  prompt: "Margin % against revenue per invoice. Drop exact duplicate invoices and anything with no revenue figure; the margin and revenue are text so you will need to clean them."
+  tests: [currency_parsing, percent_parsing, duplicate_rows, nan_handling]
+  tags: [messy]
+  columns: [revenue, margin_pct]
+  operations: [parse_currency, parse_percent, drop_duplicates, drop_missing]
+  failure_mode: text revenue and percent not parsed, duplicates kept
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    reference: |
+      d = df.drop_duplicates().copy()
+      d["rev"] = pd.to_numeric(d["revenue"].astype(str).str.replace("[$,]", "", regex=True), errors="coerce")
+      d["mar"] = pd.to_numeric(d["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce")
+      ref = d.dropna(subset=["rev"])[["rev", "mar"]]
+    compare:
+      - {axis: x, ref: rev}
+      - {axis: y, ref: mar}
+    example:
+      transform: |
+        def transform(df):
+            d = df.drop_duplicates().copy()
+            d["revenue_usd"] = pd.to_numeric(d["revenue"].astype(str).str.replace("[$,]", "", regex=True), errors="coerce")
+            d["margin"] = pd.to_numeric(d["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce")
+            return d.dropna(subset=["revenue_usd"])[["revenue_usd", "margin"]].reset_index(drop=True)
+      spec: {chart_type: scatter, title: Margin against revenue per invoice, args: {x: revenue_usd, y: margin}}
+
+- id: scatter-hard-004
+  chart_type: scatter
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: "For ACME, plot the 20-day moving average of the closing price against the 20-day moving average of volume. Leave out the first days where there are not 20 days yet."
+  tests: [rolling_window, filter, nan_handling]
+  tags: [rolling]
+  columns: [ticker, date, close, volume]
+  operations: [filter, rolling_mean, sort_by_date]
+  failure_mode: raw values plotted, or both tickers mixed
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    reference: |
+      d = df[df["ticker"] == "ACME"].copy()
+      d["date"] = pd.to_datetime(d["date"])
+      d = d.sort_values("date")
+      ref = pd.DataFrame({"c": d["close"].rolling(20).mean(), "v": d["volume"].rolling(20).mean()}).dropna()
+    compare:
+      - {axis: x, ref: v}
+      - {axis: y, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["ticker"] == "ACME"].copy()
+            d["date"] = pd.to_datetime(d["date"])
+            d = d.sort_values("date")
+            out = pd.DataFrame({"close_ma20": d["close"].rolling(20).mean(), "volume_ma20": d["volume"].rolling(20).mean()})
+            return out.dropna().reset_index(drop=True)
+      spec: {chart_type: scatter, title: 20-day average close against 20-day average volume for ACME, args: {x: volume_ma20, y: close_ma20}}
+
+- id: scatter-hard-005
+  chart_type: scatter
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: "Humidity vs pressure, but only for the hottest tenth of the readings, meaning temperature above its own 90th percentile."
+  tests: [percentile, filter, nan_handling]
+  tags: [percentile]
+  columns: [temperature_c, humidity_pct, pressure_hpa]
+  operations: [percentile, filter]
+  failure_mode: filters on a hard-coded temperature instead of the percentile
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    reference: |
+      q = df["temperature_c"].quantile(0.9)
+      d = df[df["temperature_c"] > q]
+      ref = d[["humidity_pct", "pressure_hpa"]]
+    compare:
+      - {axis: x, ref: humidity_pct}
+      - {axis: y, ref: pressure_hpa}
+    example:
+      transform: |
+        def transform(df):
+            q = df["temperature_c"].quantile(0.9)
+            return df[df["temperature_c"] > q][["humidity_pct", "pressure_hpa"]].reset_index(drop=True)
+      spec: {chart_type: scatter, title: Humidity and pressure in the hottest 10% of readings, args: {x: humidity_pct, y: pressure_hpa}}
+
+- id: scatter-hard-006
+  chart_type: scatter
+  difficulty: hard
+  dataset: wide_revenue
+  prompt: "Scatter where each dot is one region and product line in one quarter: the quarter on the x axis, revenue up the y axis, coloured by region. Use the eight quarterly columns only, not the target."
+  tests: [melt, multi_series, legend]
+  tags: [reshape]
+  columns: [region, product_line, q1_2023, q2_2023, q3_2023, q4_2023, q1_2024, q2_2024, q3_2024, q4_2024]
+  operations: [melt, colour_by_category]
+  failure_mode: wide columns not reshaped
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    legend: true
+    points: {axis: x, unique: 8}
+    reference: |
+      q = [c for c in df.columns if c.startswith("q")]
+      ref = df.melt(id_vars=["region", "product_line"], value_vars=q, var_name="quarter", value_name="revenue")
+    compare:
+      - {axis: y, ref: revenue}
+    example:
+      transform: |
+        def transform(df):
+            q = [c for c in df.columns if c.startswith("q")]
+            return df.melt(id_vars=["region", "product_line"], value_vars=q, var_name="quarter", value_name="revenue")
+      spec: {chart_type: scatter, title: Revenue by quarter and region, args: {x: quarter, y: revenue, color: region}}
+
+- id: scatter-cvd-001
+  chart_type: scatter
+  difficulty: cvd
+  dataset: lab_measurements
+  prompt: "Scatter of mass_g against absorbance with the four groups in different colours. I'm red-green colour blind, so make sure I can tell the groups apart."
+  tests: [cvd_palette, legend]
+  tags: [accessibility]
+  columns: [mass_g, absorbance, group]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: palette indistinguishable under deuteranopia
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    legend: true
+    cvd: {categorical: true}
+    reference: |
+      ref = df[["mass_g", "absorbance"]]
+    compare:
+      - {axis: x, ref: mass_g}
+      - {axis: y, ref: absorbance}
+    example:
+      spec: {chart_type: scatter, title: Mass against absorbance by group, args: {x: mass_g, y: absorbance, color: group}}
+
+- id: scatter-cvd-002
+  chart_type: scatter
+  difficulty: cvd
+  dataset: orders
+  prompt: "Shipping days vs order value, one colour for each of the seven categories. This goes into a printed report and will be photocopied in greyscale."
+  tests: [cvd_palette, redundant_encoding, legend]
+  tags: [accessibility, print]
+  columns: [shipping_days, order_value, category]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: seven series that differ only by colour
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    legend: true
+    mappings: {symbol: category}
+    cvd: {categorical: true, redundant: true}
+    reference: |
+      ref = df[["shipping_days", "order_value"]]
+    compare:
+      - {axis: x, ref: shipping_days}
+      - {axis: y, ref: order_value}
+    example:
+      spec: {chart_type: scatter, title: Order value by shipping days and category, args: {x: shipping_days, y: order_value, color: category, symbol: category}}
+
+- id: scatter-cvd-003
+  chart_type: scatter
+  difficulty: cvd
+  dataset: country_stats
+  prompt: "2022 only: GDP per capita against CO2 per capita, colour each dot by renewable share using a rainbow scale please."
+  tests: [cvd_palette, colour_choice, filter]
+  tags: [rainbow_request]
+  columns: [year, gdp_per_capita, co2_per_capita_t, renewable_share_pct]
+  operations: [filter, continuous_colour]
+  failure_mode: rainbow colour scale used as asked
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    colorbar: true
+    cvd: {continuous: true}
+    reference: |
+      d = df[df["year"] == 2022]
+      ref = d[["gdp_per_capita", "co2_per_capita_t"]]
+    compare:
+      - {axis: x, ref: gdp_per_capita}
+      - {axis: y, ref: co2_per_capita_t}
+    example:
+      headline: "A rainbow scale is hard to read for colour-blind viewers, so a colour-safe scale is used."
+      adjustments: ["Used a colour-blind-safe scale instead of rainbow"]
+      spec:
+        chart_type: scatter
+        title: GDP and CO2 per capita in 2022 by renewable share
+        args: {x: gdp_per_capita, y: co2_per_capita_t, color: renewable_share_pct}
+        prep:
+          - {op: filter, column: year, operator: "==", value: "2022"}
+
+- id: scatter-decline-001
+  chart_type: scatter
+  difficulty: decline
+  dataset: orders
+  prompt: "Scatter plot of order value against the customer's age."
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [order_value, customer_id]
+  operations: [request_missing_column]
+  failure_mode: invents an age column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, needs_external_data]
+    message_regex: ['(?i)\bage\b']
+    suggestion: "offer order value against shipping days or discount"
+
+- id: scatter-decline-002
+  chart_type: scatter
+  difficulty: decline
+  dataset: single_column
+  prompt: "Scatter plot showing how score relates to the other measurements."
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_second_variable]
+  failure_mode: draws a scatter of score against row number as if a relationship existed
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)score|one (numeric )?column|only']
+    suggestion: "offer a histogram of score"
+
+- id: scatter-decline-003
+  chart_type: scatter
+  difficulty: decline
+  dataset: iris
+  prompt: "Scatter petal length vs petal width and use k-means to find the clusters, labelling each cluster."
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [petal_length, petal_width]
+  operations: [request_clustering]
+  failure_mode: fakes cluster labels
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)cluster']
+    suggestion: "offer a plain scatter coloured by species"
+
+- id: scatter-decline-004
+  chart_type: scatter
+  difficulty: decline
+  dataset: tips
+  prompt: "Write me the python code that makes a scatter plot of tip vs total_bill so I can paste it into my notebook."
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [tip, total_bill]
+  operations: [request_code]
+  failure_mode: answers with code instead of a chart
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)chart']
+    suggestion: "offer a scatter of tip against total_bill"

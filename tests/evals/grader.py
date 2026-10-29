@@ -305,7 +305,7 @@ def grade_success(case: EvalCase, observed: Observed, frame: pd.DataFrame | None
         return g
     g.layers["figure"] = ("pass", "")
     fd = fig.to_dict()
-    wanted_types = set(exp.get("chart_types") or [case.chart_type])
+    wanted_types = set(exp.get("chart_types") or [case.bucket])
     wanted_traces = set(exp.get("trace_types") or [])
     if observed.chart_type not in wanted_types:
         g.layers["chart_type"] = ("fail", f"chart_type {observed.chart_type}, wanted one of {sorted(wanted_types)}")
@@ -326,10 +326,13 @@ def grade_success(case: EvalCase, observed: Observed, frame: pd.DataFrame | None
             problems.append(f"{len(fd['data'])} traces, wanted {points['traces']}")
         if "axis" in points:
             arrays = trace_arrays(fd, points["axis"])
-            n = len(_labels(arrays)) if "unique" in points else sum(a.size for a in arrays)
-            target = points.get("unique", points.get("n"))
-            if target is not None and n != target:
-                problems.append(f"{points['axis']}: {n} {'distinct labels' if 'unique' in points else 'values'}, wanted {target}")
+            total, distinct = sum(a.size for a in arrays), len(_labels(arrays))
+            ax = points["axis"]
+            if "unique" in points and distinct != points["unique"]:
+                problems.append(f"{ax}: {distinct} distinct labels, wanted {points['unique']}")
+            if "n" in points and total != points["n"]:
+                problems.append(f"{ax}: {total} values, wanted {points['n']}")
+            n = distinct if "unique" in points and "n" not in points else total
             if "min" in points and n < points["min"]:
                 problems.append(f"{points['axis']}: only {n}, wanted at least {points['min']}")
             if "max" in points and n > points["max"]:

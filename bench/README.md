@@ -20,10 +20,10 @@ A live run calls the Anthropic API, so it needs `CHARTBOT_EVAL=1`. Nothing below
 
 ```bash
 # 1. See what would run (no API, no env var)
-python -m tests.evals.run_eval --dry-run --limit 10 --spread
+python -m tests.evals.run_eval --dry-run --source suite --limit 10 --spread
 
 # 2. First smoke test: 10 cases spread over 10 different chart types
-CHARTBOT_EVAL=1 python -m tests.evals.run_eval --limit 10 --spread
+CHARTBOT_EVAL=1 python -m tests.evals.run_eval --source suite --limit 10 --spread
 
 # 3. The whole dev suite (legacy + new cases; holdout excluded)
 CHARTBOT_EVAL=1 python -m tests.evals.run_eval
@@ -86,3 +86,18 @@ These checks also run in `pytest` (`bench/tests/test_suite_integrity.py`), pre-c
   (header and order, dtypes, number formats, encoding, populated latency and token columns).
 - Holdout: read `HOLDOUT_POLICY.md` before touching `chartbot/prompts.py`.
 - Datasets: regenerate with `python -m bench.datasets.generate`; never edit a CSV by hand.
+
+## Known limits (read before trusting a single result)
+- Success cases were validated offline only: each carries an `example` ideal answer that renders through the app's own prep and recipes and passes the
+  case's own checks. No live run has been made, so some expectations about what the model will do are untested.
+- Examples run on the raw `read_csv` frame; the live app runs the tidied frame (dates become datetimes, `$` and `%` text becomes numbers). Examples avoid
+  date comparisons in prep for that reason. `upload.tidy` also swaps day and month on ambiguous `dd/mm/YYYY` strings, so month-level cases on
+  `messy_sales.invoice_date` were left out.
+- The grader compares sorted values, so row order (sorted lines, time order on `line_*`) is checked only where a case uses `axis_order`.
+  `nbins`, `barmode` and bar order direction cannot be graded.
+- `off_topic` declines show a fixed template, not the model's detail, so their `message_regex` can only match generic wording.
+- Cases that ask for red/green or rainbow colours (their notes say so) are expected to fail the CVD check if the app honours the literal request.
+- Some declines may legitimately be answered with `plot_adjusted` (for example `ecdf-decline-002`, `box-decline-004`, `line_3d-decline-004`,
+  `scatter_3d-decline-001`); treat those as lower confidence.
+- App problems found while writing cases (not fixed, per scope): `line_3d` raises `RecipeError` with more than about 6 colour categories;
+  `parallel_categories` fails on a small-integer colour column; `choropleth` turns integer measures with 12 or fewer values into categories.

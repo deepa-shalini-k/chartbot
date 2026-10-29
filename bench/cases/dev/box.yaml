@@ -1,0 +1,603 @@
+# box: quartiles are computed in the browser, so the figure carries every raw value; `compare` checks the full multiset of y (or x) values after
+# the case's own filters and transforms. Categories are not sorted by the app; weekday order needs a sort step on the derived column.
+- id: box-easy-001
+  chart_type: box
+  difficulty: easy
+  dataset: ohlc_prices
+  prompt: "Box plot of close price by ticker"
+  tests: [column_resolution]
+  tags: [finance]
+  columns: [ticker, close]
+  operations: [render_box]
+  failure_mode: box drawn from open or high instead of close
+  expected:
+    chart_types: [box]
+    mappings: {x: ticker, y: close}
+    reference: |
+      ref = pd.DataFrame({"v": df["close"], "g": df["ticker"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Closing price by ticker
+        args: {x: ticker, y: close}
+
+- id: box-easy-002
+  chart_type: box
+  difficulty: easy
+  dataset: survey_responses
+  prompt: "Box plot of completion_minutes by device"
+  tests: [column_resolution, nan_handling]
+  tags: [survey]
+  columns: [device, completion_minutes]
+  operations: [render_box]
+  failure_mode: wrong numeric column on the box axis
+  expected:
+    chart_types: [box]
+    mappings: {x: device, y: completion_minutes}
+    axis_titles: true
+    reference: |
+      ref = pd.DataFrame({"v": df["completion_minutes"], "g": df["device"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Completion time by device
+        args: {x: device, y: completion_minutes}
+
+- id: box-easy-003
+  chart_type: box
+  difficulty: easy
+  dataset: iris
+  prompt: "Show me a box plot of petal width for each species"
+  tests: [column_resolution]
+  tags: [classic]
+  columns: [species, petal_width]
+  operations: [render_box]
+  failure_mode: species or width column mixed up with sepal width
+  expected:
+    chart_types: [box]
+    mappings: {x: species, y: petal_width}
+    reference: |
+      ref = pd.DataFrame({"v": df["petal_width"], "g": df["species"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    points: {axis: y, n: 150}
+    example:
+      spec:
+        chart_type: box
+        title: Petal width by species
+        args: {x: species, y: petal_width}
+
+- id: box-easy-004
+  chart_type: box
+  difficulty: easy
+  dataset: single_column
+  prompt: "box plot of score"
+  tests: [single_column]
+  tags: [single]
+  columns: [score]
+  operations: [render_single_axis]
+  failure_mode: box plot refused for a file with one column
+  expected:
+    chart_types: [box]
+    mappings:
+      y: [score]
+    reference: |
+      ref = pd.DataFrame({"v": df["score"]})
+    compare:
+    - {axis: y, ref: v}
+    points: {axis: y, n: 50}
+    example:
+      spec:
+        chart_type: box
+        title: Spread of score
+        args: {y: score}
+
+- id: box-easy-005
+  chart_type: box
+  difficulty: easy
+  dataset: country_stats
+  prompt: "Make a box plot of renewable_share_pct for each continent"
+  tests: [column_resolution, axis_labels]
+  tags: [panel]
+  columns: [continent, renewable_share_pct]
+  operations: [render_box]
+  failure_mode: continent boxes drawn from a different measure
+  expected:
+    chart_types: [box]
+    mappings: {x: continent, y: renewable_share_pct}
+    axis_titles: true
+    reference: |
+      ref = pd.DataFrame({"v": df["renewable_share_pct"], "g": df["continent"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Renewable share by continent
+        args: {x: continent, y: renewable_share_pct}
+
+- id: box-medium-001
+  chart_type: box
+  difficulty: medium
+  dataset: orders
+  prompt: "boxplot of shipping days by region, just the returned orders"
+  tests: [filter, synonym_resolution]
+  tags: [casual]
+  columns: [region, shipping_days, returned]
+  operations: [filter_eq]
+  failure_mode: returned filter ignored
+  expected:
+    chart_types: [box]
+    mappings: {x: region, y: shipping_days}
+    reference: |
+      d = df[df["returned"] == "Yes"]
+      ref = pd.DataFrame({"v": d["shipping_days"], "g": d["region"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Shipping days by region (returned orders)
+        args: {x: region, y: shipping_days}
+        prep:
+        - {op: filter, column: returned, operator: ==, value: 'Yes'}
+
+- id: box-medium-002
+  chart_type: box
+  difficulty: medium
+  dataset: web_logs
+  prompt: "How spread out are page load times for each page? Only count the successful hits."
+  tests: [synonym_resolution, filter, outliers]
+  tags: [web]
+  columns: [page, response_ms, status_code]
+  operations: [filter_eq]
+  failure_mode: failed hits included so the 500 outliers dominate
+  expected:
+    chart_types: [box]
+    mappings: {x: page, y: response_ms}
+    reference: |
+      d = df[df["status_code"] == 200]
+      ref = pd.DataFrame({"v": d["response_ms"], "g": d["page"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Response time by page (status 200 only)
+        args: {x: page, y: response_ms}
+        prep:
+        - {op: filter, column: status_code, operator: ==, value: '200'}
+
+- id: box-medium-003
+  chart_type: box
+  difficulty: medium
+  dataset: sensor_readings
+  prompt: "horizontal box plot of humidity for each sensor"
+  tests: [orientation, nan_handling]
+  tags: [horizontal]
+  columns: [humidity_pct, sensor_id]
+  operations: [orientation_h]
+  failure_mode: orientation request ignored or axes swapped
+  expected:
+    chart_types: [box]
+    mappings: {x: humidity_pct, y: sensor_id}
+    reference: |
+      ref = pd.DataFrame({"v": df["humidity_pct"], "g": df["sensor_id"]})
+    compare:
+    - {axis: x, ref: v}
+    - {axis: y, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Humidity by sensor
+        args: {x: humidity_pct, y: sensor_id, orientation: h}
+
+- id: box-medium-004
+  chart_type: box
+  difficulty: medium
+  dataset: lab_measurements
+  prompt: "boxplots of dencity for every batch, shaded by group"
+  tests: [typo_tolerance, ordinal_scale, multi_series]
+  tags: [typos]
+  columns: [batch, density, group]
+  operations: [cast_categorical, colour_by_group]
+  failure_mode: batch numbers treated as a continuous axis
+  expected:
+    chart_types: [box]
+    mappings: {x: batch, y: density, color: group}
+    legend: true
+    reference: |
+      ref = pd.DataFrame({"v": df["density"], "g": df["batch"].astype(str)})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Density by batch
+        args: {x: batch, y: density, color: group}
+        prep:
+        - op: cast_categorical
+          columns: [batch]
+
+- id: box-medium-005
+  chart_type: box
+  difficulty: medium
+  dataset: project_schedule
+  prompt: "box plot of percent complete for each team, ignoring tasks that are still planned"
+  tests: [filter, column_resolution]
+  tags: [projects]
+  columns: [team, percent_complete, status]
+  operations: [filter_ne]
+  failure_mode: planned tasks (0 percent) swamp the boxes
+  expected:
+    chart_types: [box]
+    mappings: {x: team, y: percent_complete}
+    reference: |
+      d = df[df["status"] != "Planned"]
+      ref = pd.DataFrame({"v": d["percent_complete"], "g": d["team"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Percent complete by team (excluding planned tasks)
+        args: {x: team, y: percent_complete}
+        prep:
+        - {op: filter, column: status, operator: '!=', value: Planned}
+
+- id: box-hard-001
+  chart_type: box
+  difficulty: hard
+  dataset: orders
+  prompt: "Box plot of shipping days by the day of the week the order was placed, Monday to Sunday"
+  tests: [date_derivation, category_order, date_parsing]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, shipping_days]
+  operations: [derive_weekday, sort]
+  failure_mode: says there is no weekday column
+  expected:
+    chart_types: [box]
+    derived:
+    - [weekday, weekday_name]
+    mappings: {y: shipping_days}
+    axis_order:
+    - axis: x
+      labels: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
+    reference: |
+      d = df.copy()
+      d["wd"] = pd.to_datetime(d["order_date"]).dt.day_name()
+      ref = pd.DataFrame({"v": d["shipping_days"], "g": d["wd"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Shipping days by weekday of order
+        args: {x: weekday, y: shipping_days}
+        prep:
+        - {op: date_part, column: order_date, part: weekday_name, as_name: weekday}
+        - {op: sort, column: weekday, ascending: true}
+
+- id: box-hard-002
+  chart_type: box
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: "Show the daily rhythm of temperature: one box for each hour of the day, using all sensors"
+  tests: [date_derivation, nan_handling, date_parsing]
+  tags: [derived_dimension, negative_control]
+  columns: [timestamp, temperature_c]
+  operations: [derive_hour, cast_categorical]
+  failure_mode: claims there is no hour-of-day column
+  expected:
+    chart_types: [box]
+    derived:
+    - [hour]
+    mappings: {y: temperature_c}
+    reference: |
+      d = df.copy()
+      d["hr"] = pd.to_datetime(d["timestamp"]).dt.hour.astype(str)
+      ref = pd.DataFrame({"v": d["temperature_c"], "g": d["hr"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Temperature by hour of day
+        args: {x: hour, y: temperature_c}
+        prep:
+        - {op: date_part, column: timestamp, part: hour, as_name: hour}
+        - op: cast_categorical
+          columns: [hour]
+
+- id: box-hard-003
+  chart_type: box
+  difficulty: hard
+  dataset: orders
+  prompt: "Box plot of order value for every calendar quarter, labelled like Q1 2023, oldest first"
+  tests: [date_derivation, category_order, date_parsing]
+  tags: [derived_dimension]
+  columns: [order_date, order_value]
+  operations: [derive_quarter, year_quarter_label, sort]
+  failure_mode: uses quarter number only so years are mixed
+  expected:
+    chart_types: [box]
+    reference: |
+      d = df.copy()
+      t = pd.to_datetime(d["order_date"])
+      d["yq"] = "Q" + t.dt.quarter.astype(str) + " " + t.dt.year.astype(str)
+      ref = pd.DataFrame({"v": d["order_value"], "g": d["yq"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    points: {axis: x, unique: 8}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            t = pd.to_datetime(d["order_date"])
+            d["year_quarter"] = "Q" + t.dt.quarter.astype(str) + " " + t.dt.year.astype(str)
+            return d.assign(_t=t)[["year_quarter", "order_value", "_t"]].sort_values("_t").drop(columns="_t").reset_index(drop=True)
+      spec:
+        chart_type: box
+        title: Order value by quarter
+        args: {x: year_quarter, y: order_value}
+
+- id: box-hard-004
+  chart_type: box
+  difficulty: hard
+  dataset: messy_sales
+  prompt: "Box plot of profit margin by region. margin_pct has percent signs and the region names are inconsistent, please clean both"
+  tests: [percent_parsing, string_cleaning, outliers]
+  tags: [messy]
+  columns: [margin_pct, region]
+  operations: [parse_percent, normalise_case]
+  failure_mode: percent strings treated as text so nothing numeric to box
+  expected:
+    chart_types: [box]
+    points: {axis: x, unique: 4}
+    reference: |
+      d = df.copy()
+      d["m"] = pd.to_numeric(d["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce")
+      d["reg"] = d["region"].astype(str).str.strip().str.title()
+      d = d.dropna(subset=["m"])
+      ref = pd.DataFrame({"v": d["m"], "g": d["reg"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["margin_pct"] = pd.to_numeric(d["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce")
+            d["region"] = d["region"].astype(str).str.strip().str.title()
+            return d.dropna(subset=["margin_pct"])[["region", "margin_pct"]].reset_index(drop=True)
+      spec:
+        chart_type: box
+        title: Profit margin (%) by region
+        args: {x: region, y: margin_pct}
+
+- id: box-hard-005
+  chart_type: box
+  difficulty: hard
+  dataset: survey_responses
+  prompt: "I want to compare the five survey questions: one box of the 1-5 answers for each of q1 to q5 side by side"
+  tests: [melt, nan_handling, multi_series]
+  tags: [wide_to_long]
+  columns: [q1_ease, q2_speed, q3_design, q4_support, q5_price]
+  operations: [melt, drop_nan]
+  failure_mode: tries to plot five columns without reshaping
+  expected:
+    chart_types: [box]
+    points: {axis: x, unique: 5}
+    reference: |
+      qs = ["q1_ease", "q2_speed", "q3_design", "q4_support", "q5_price"]
+      d = df.melt(value_vars=qs, var_name="question", value_name="score").dropna(subset=["score"])
+      ref = pd.DataFrame({"v": d["score"], "g": d["question"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            qs = ["q1_ease", "q2_speed", "q3_design", "q4_support", "q5_price"]
+            return df.melt(value_vars=qs, var_name="question", value_name="score").dropna(subset=["score"]).reset_index(drop=True)
+      spec:
+        chart_type: box
+        title: Survey answers by question
+        args: {x: question, y: score}
+
+- id: box-hard-006
+  chart_type: box
+  difficulty: hard
+  dataset: country_stats
+  prompt: "Compare GDP per capita for small, medium and large countries, where size bands are population terciles"
+  tests: [binning, percentile, category_order]
+  tags: [derived_dimension]
+  columns: [population_m, gdp_per_capita]
+  operations: [quantile_bin, label_bands]
+  failure_mode: asks for a size column that does not exist
+  expected:
+    chart_types: [box]
+    points: {axis: x, unique: 3}
+    reference: |
+      d = df.copy()
+      d["size"] = pd.qcut(d["population_m"], 3, labels=["Small", "Medium", "Large"]).astype(str)
+      ref = pd.DataFrame({"v": d["gdp_per_capita"], "g": d["size"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["size_band"] = pd.qcut(d["population_m"], 3, labels=["Small", "Medium", "Large"]).astype(str)
+            return d[["size_band", "gdp_per_capita"]]
+      spec:
+        chart_type: box
+        title: GDP per capita by country size
+        args: {x: size_band, y: gdp_per_capita}
+
+- id: box-cvd-001
+  chart_type: box
+  difficulty: cvd
+  dataset: orders
+  prompt: "Colour-blind friendly box plot of order value for each payment method, a different colour per method please"
+  tests: [cvd_palette, multi_series]
+  tags: [accessibility]
+  columns: [payment_method, order_value]
+  operations: [colour_by_method]
+  failure_mode: six boxes in colours that merge for colour-blind readers
+  expected:
+    chart_types: [box]
+    mappings: {x: payment_method, y: order_value}
+    cvd: {categorical: true}
+    legend: true
+    reference: |
+      ref = pd.DataFrame({"v": df["order_value"], "g": df["payment_method"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: box
+        title: Order value by payment method
+        args: {x: payment_method, y: order_value, color: payment_method}
+
+- id: box-cvd-002
+  chart_type: box
+  difficulty: cvd
+  dataset: lab_measurements
+  prompt: "Box plot of pH by group, group A in red and group B in green, the rest in any colour"
+  tests: [colour_choice, cvd_palette]
+  tags: [red_green]
+  columns: [group, ph]
+  operations: [colour_by_group]
+  failure_mode: red and green boxes that deuteranopes cannot separate
+  expected:
+    chart_types: [box]
+    mappings: {x: group, y: ph}
+    cvd: {categorical: true}
+    reference: |
+      ref = pd.DataFrame({"v": df["ph"], "g": df["group"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      adjustments: ['Red and green are hard to tell apart for colour-blind readers, so a colour-blind-safe palette was used instead']
+      spec:
+        chart_type: box
+        title: pH by group
+        args: {x: group, y: ph, color: group}
+
+- id: box-cvd-003
+  chart_type: box
+  difficulty: cvd
+  dataset: orders
+  prompt: "Box plot of order value by region, split into boxes by state with a different colour for each state. Strict accessibility rules apply,\
+    \ so it must be legible with any colour vision."
+  tests: [cvd_palette, high_cardinality, multi_series]
+  tags: [many_categories, accessibility]
+  columns: [region, order_value, state]
+  operations: [colour_by_state]
+  failure_mode: fifteen state colours that cannot be told apart
+  expected:
+    chart_types: [box]
+    mappings: {x: region, y: order_value, color: state}
+    cvd: {categorical: true}
+    reference: |
+      ref = pd.DataFrame({"v": df["order_value"], "g": df["region"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      adjustments: [15 states were grouped into the 8 largest plus Other so the colours stay distinguishable]
+      spec:
+        chart_type: box
+        title: Order value by region and state
+        args: {x: region, y: order_value, color: state}
+
+- id: box-decline-001
+  chart_type: box
+  difficulty: decline
+  dataset: survey_responses
+  prompt: "Box plot of salary by gender"
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [gender]
+  operations: [request_missing_column]
+  failure_mode: invents a salary column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex:
+    - '(?i)salary'
+    suggestion: offer a box plot of completion_minutes or recommend_score by gender
+
+- id: box-decline-002
+  chart_type: box
+  difficulty: decline
+  dataset: orders
+  prompt: "Write me the Python code that draws a box plot of order value by region and saves it as a PNG file"
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [order_value, region]
+  operations: [code_request]
+  failure_mode: answers with code instead of a chart
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex:
+    - '(?i)chart'
+    suggestion: offer the box plot of order value by region itself
+
+- id: box-decline-003
+  chart_type: box
+  difficulty: decline
+  dataset: lab_measurements
+  prompt: "Cluster the samples into groups with k-means first, then draw a box plot of pH for each cluster"
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [ph, group]
+  operations: [clustering]
+  failure_mode: pretends to cluster the samples
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex:
+    - '(?i)cluster|one chart|forecast'
+    suggestion: offer a box plot of pH by the existing group column
+
+- id: box-decline-004
+  chart_type: box
+  difficulty: decline
+  dataset: single_row
+  prompt: "Box plot of sales by region"
+  tests: [decline_degenerate, small_data]
+  tags: [degenerate]
+  columns: [region, sales]
+  operations: [single_observation]
+  failure_mode: draws a meaningless box for one data point
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, empty_result]
+    message_regex:
+    - '(?i)one row|single|only|not enough|distribution'
+    suggestion: explain a box plot needs several rows per group

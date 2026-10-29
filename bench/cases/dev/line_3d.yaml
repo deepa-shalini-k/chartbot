@@ -1,0 +1,762 @@
+# line_3d (px.line_3d: x, y, z, optional colour or line_group). Dev cases.
+# Notes: lines are drawn in row order, so the examples sort or aggregate first; compare checks y and z (and x where it is numeric).
+# absent_column accepts data_cannot_support or needs_external_data. The degenerate case uses all_nan_metric (z entirely missing).
+
+- id: line_3d-easy-001
+  chart_type: line_3d
+  difficulty: easy
+  dataset: ohlc_prices
+  prompt: 3D line chart with date on x, close on y and volume on z, one line per ticker.
+  tests: [column_resolution, multi_series, date_parsing]
+  tags: [axes_named]
+  columns: [date, close, volume, ticker]
+  operations: [render_3d_line, line_per_series]
+  failure_mode: ticker lines merged into one
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: date, y: close, z: volume, color: ticker}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "y": d["close"],
+          "z": d["volume"],
+      })
+    compare:
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: Close price and volume over time by ticker
+        args: {x: date, y: close, z: volume, color: ticker}
+
+- id: line_3d-easy-002
+  chart_type: line_3d
+  difficulty: easy
+  dataset: monthly_climate
+  prompt: 'Draw a 3D line plot: month_num on x, avg_temp_c on y, rainfall_mm on z, and a separate line for each city.'
+  tests: [column_resolution, multi_series]
+  tags: [axes_named]
+  columns: [month_num, avg_temp_c, rainfall_mm, city]
+  operations: [render_3d_line, line_per_series]
+  failure_mode: cities merged into one line
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: month_num, y: avg_temp_c, z: rainfall_mm, color: city}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["month_num"],
+          "y": d["avg_temp_c"],
+          "z": d["rainfall_mm"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: Monthly temperature and rainfall by city
+        args: {x: month_num, y: avg_temp_c, z: rainfall_mm, color: city}
+
+- id: line_3d-easy-003
+  chart_type: line_3d
+  difficulty: easy
+  dataset: trip
+  prompt: 'Draw the road trip as a 3D line: lon on x, lat on y and stop on z.'
+  tests: [column_resolution]
+  tags: [axes_named]
+  columns: [lon, lat, stop]
+  operations: [render_3d_line]
+  failure_mode: route drawn as scatter or axes swapped
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: lon, y: lat, z: stop}
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["lon"],
+          "y": d["lat"],
+          "z": d["stop"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: Road trip path by stop
+        args: {x: lon, y: lat, z: stop}
+
+- id: line_3d-easy-004
+  chart_type: line_3d
+  difficulty: easy
+  dataset: flight_routes
+  prompt: Show each flight route as its own 3D line, with longitude on x, latitude on y and stop_order on z, using route_id for the lines.
+  tests: [column_resolution, multi_series]
+  tags: [verbose]
+  columns: [lon, lat, stop_order, route_id]
+  operations: [render_3d_line, line_per_series]
+  failure_mode: routes merged into one line
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: lon, y: lat, z: stop_order}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["lon"],
+          "y": d["lat"],
+          "z": d["stop_order"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: Flight routes in three dimensions
+        args: {x: lon, y: lat, z: stop_order, color: route_id}
+
+- id: line_3d-easy-005
+  chart_type: line_3d
+  difficulty: easy
+  dataset: sensor_readings
+  prompt: 3d line plot of temperature_c, humidity_pct and pressure_hpa with one line per sensor_id
+  tests: [column_resolution, multi_series, nan_handling]
+  tags: [terse]
+  columns: [temperature_c, humidity_pct, pressure_hpa, sensor_id]
+  operations: [render_3d_line, line_per_series]
+  failure_mode: gaps in readings break the chart
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: temperature_c, y: humidity_pct, z: pressure_hpa}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["temperature_c"],
+          "y": d["humidity_pct"],
+          "z": d["pressure_hpa"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: Temperature, humidity and pressure by sensor
+        args: {x: temperature_c, y: humidity_pct, z: pressure_hpa, color: sensor_id}
+
+- id: line_3d-medium-001
+  chart_type: line_3d
+  difficulty: medium
+  dataset: country_stats
+  prompt: 3d line, year vs GDP vs CO2 per capita for Germany, France and Japan
+  tests: [synonym_resolution, filter, multi_series]
+  tags: [synonyms]
+  columns: [country, year, gdp_per_capita, co2_per_capita_t]
+  operations: [filter_in, line_per_series]
+  failure_mode: country filter ignored or GDP synonym unresolved
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: year, y: gdp_per_capita, z: co2_per_capita_t, color: country}
+    legend: true
+    reference: |
+      d = df[df["country"].isin(["Germany", "France", "Japan"])]
+      ref = pd.DataFrame({
+          "x": d["year"],
+          "y": d["gdp_per_capita"],
+          "z": d["co2_per_capita_t"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: GDP and CO2 per capita over time
+        args: {x: year, y: gdp_per_capita, z: co2_per_capita_t, color: country}
+        prep:
+        - {op: filter, column: country, operator: in, values: [Germany, France, Japan]}
+
+- id: line_3d-medium-002
+  chart_type: line_3d
+  difficulty: medium
+  dataset: gapminder
+  prompt: 'Oceania only: a 3D line of year, life expectancy and population, one line per country.'
+  tests: [synonym_resolution, filter, multi_series]
+  tags: []
+  columns: [continent, country, year, lifeExp, pop]
+  operations: [filter, line_per_series]
+  failure_mode: continent filter ignored
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: year, y: lifeExp, z: pop, color: country}
+    legend: true
+    reference: |
+      d = df[df["continent"] == "Oceania"]
+      ref = pd.DataFrame({
+          "x": d["year"],
+          "y": d["lifeExp"],
+          "z": d["pop"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: 'Oceania: life expectancy and population over time'
+        args: {x: year, y: lifeExp, z: pop, color: country}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Oceania}
+
+- id: line_3d-medium-003
+  chart_type: line_3d
+  difficulty: medium
+  dataset: ohlc_prices
+  prompt: 'ACME only, in date order: 3D line of the date, the close price and the trading volume.'
+  tests: [filter, sorting, date_parsing]
+  tags: []
+  columns: [ticker, date, close, volume]
+  operations: [filter, sort]
+  failure_mode: unsorted dates make the line zigzag
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: date, y: close, z: volume}
+    reference: |
+      d = df[df["ticker"] == "ACME"].sort_values("date")
+      ref = pd.DataFrame({
+          "y": d["close"],
+          "z": d["volume"],
+      })
+    compare:
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: ACME close price and volume over time
+        args: {x: date, y: close, z: volume}
+        prep:
+        - {op: filter, column: ticker, operator: ==, value: ACME}
+        - {op: sort, column: date, ascending: true}
+
+- id: line_3d-medium-004
+  chart_type: line_3d
+  difficulty: medium
+  dataset: monthly_climate
+  prompt: For the two wettest cities (largest total rainfall over the year), draw a 3D line of month number, sunshine hours and rainfall, one line per city.
+  tests: [top_n, aggregation, multi_series]
+  tags: []
+  columns: [city, month_num, sunshine_hours, rainfall_mm]
+  operations: [top_n, filter, line_per_series]
+  failure_mode: all four cities drawn or wrong two chosen
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      wet = df.groupby("city")["rainfall_mm"].sum().nlargest(2).index
+      d = df[df["city"].isin(wet)]
+      ref = pd.DataFrame({
+          "x": d["month_num"],
+          "y": d["sunshine_hours"],
+          "z": d["rainfall_mm"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            wet = df.groupby("city")["rainfall_mm"].sum().nlargest(2).index
+            return df[df["city"].isin(wet)].reset_index(drop=True)
+      spec:
+        chart_type: line_3d
+        title: Sunshine and rainfall through the year for the two wettest cities
+        args: {x: month_num, y: sunshine_hours, z: rainfall_mm, color: city}
+
+- id: line_3d-medium-005
+  chart_type: line_3d
+  difficulty: medium
+  dataset: country_stats
+  prompt: 3d lines pls - year, renewble share, co2 per capita - just the Asia countries
+  tests: [typo_tolerance, filter, synonym_resolution]
+  tags: [typos, casual]
+  columns: [continent, country, year, renewable_share_pct, co2_per_capita_t]
+  operations: [filter, line_per_series]
+  failure_mode: typo in column name or continent filter missed
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: year, y: renewable_share_pct, z: co2_per_capita_t}
+    legend: true
+    reference: |
+      d = df[df["continent"] == "Asia"]
+      ref = pd.DataFrame({
+          "x": d["year"],
+          "y": d["renewable_share_pct"],
+          "z": d["co2_per_capita_t"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: 'Asia: renewable share and CO2 over time'
+        args: {x: year, y: renewable_share_pct, z: co2_per_capita_t, color: country}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Asia}
+
+- id: line_3d-hard-001
+  chart_type: line_3d
+  difficulty: hard
+  dataset: orders
+  prompt: 'One line per region across the calendar months: month number on x, total order value on y and average rating on z.'
+  tests: [date_derivation, aggregation, multi_series]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, region, order_value, rating]
+  operations: [derive_month, sum, mean, group]
+  failure_mode: app claims there is no month column
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      g = df.assign(month=t.dt.month).groupby(["region", "month"], as_index=False).agg(total_value=("order_value", "sum"), avg_rating=("rating", "mean"))
+      d = g
+      ref = pd.DataFrame({
+          "x": g["month"],
+          "y": g["total_value"],
+          "z": g["avg_rating"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["order_date"])
+            return df.assign(month=t.dt.month).groupby(["region", "month"], as_index=False).agg(total_value=("order_value", "sum"), avg_rating=("rating", "mean"))
+      spec:
+        chart_type: line_3d
+        title: Monthly order value and rating by region
+        args: {x: month, y: total_value, z: avg_rating, color: region}
+
+- id: line_3d-hard-002
+  chart_type: line_3d
+  difficulty: hard
+  dataset: orders
+  prompt: 'Two lines, one for returned orders and one for kept orders: hour of day on x, how many orders on y, mean shipping_days on z.'
+  tests: [date_derivation, aggregation, multi_series]
+  tags: [derived_dimension]
+  columns: [order_date, returned, order_id, shipping_days]
+  operations: [derive_hour, count, mean, group]
+  failure_mode: app claims there is no hour column
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      g = df.assign(hour=t.dt.hour).groupby(["returned", "hour"], as_index=False).agg(n_orders=("order_id", "count"), avg_ship=("shipping_days", "mean"))
+      d = g
+      ref = pd.DataFrame({
+          "x": g["hour"],
+          "y": g["n_orders"],
+          "z": g["avg_ship"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["order_date"])
+            return df.assign(hour=t.dt.hour).groupby(["returned", "hour"], as_index=False).agg(n_orders=("order_id", "count"), avg_ship=("shipping_days", "mean"))
+      spec:
+        chart_type: line_3d
+        title: Orders and shipping time by hour, returned vs kept
+        args: {x: hour, y: n_orders, z: avg_ship, color: returned}
+
+- id: line_3d-hard-003
+  chart_type: line_3d
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: 'For each sensor, a 3D line over the calendar days: the day on x, the daily mean temperature on y and the daily mean battery voltage on z.'
+  tests: [date_derivation, aggregation, nan_handling, multi_series]
+  tags: [derived_dimension]
+  columns: [timestamp, sensor_id, temperature_c, battery_v]
+  operations: [derive_day, mean, group]
+  failure_mode: app claims there is no day column or averages over NaN wrongly
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      t = pd.to_datetime(df["timestamp"])
+      g = df.assign(day=t.dt.date).groupby(["sensor_id", "day"], as_index=False).agg(avg_temp=("temperature_c", "mean"), avg_batt=("battery_v", "mean"))
+      d = g
+      ref = pd.DataFrame({
+          "y": g["avg_temp"],
+          "z": g["avg_batt"],
+      })
+    compare:
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["timestamp"])
+            return df.assign(day=t.dt.date).groupby(["sensor_id", "day"], as_index=False).agg(avg_temp=("temperature_c", "mean"), avg_batt=("battery_v", "mean"))
+      spec:
+        chart_type: line_3d
+        title: Daily temperature and battery voltage by sensor
+        args: {x: day, y: avg_temp, z: avg_batt, color: sensor_id}
+
+- id: line_3d-hard-004
+  chart_type: line_3d
+  difficulty: hard
+  dataset: country_stats
+  prompt: 'Germany, France and Japan: year on x, the 3-year trailing rolling mean of co2_per_capita_t on y (only where a full 3-year window exists), and renewable_share_pct on z.'
+  tests: [rolling_window, filter, multi_series]
+  tags: []
+  columns: [country, year, co2_per_capita_t, renewable_share_pct]
+  operations: [rolling_mean, filter, line_per_series]
+  failure_mode: rolling window not applied or computed across countries
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      d = df[df["country"].isin(["Germany", "France", "Japan"])].sort_values(["country", "year"])
+      d = d.assign(co2_roll=d.groupby("country")["co2_per_capita_t"].transform(lambda s: s.rolling(3).mean()))
+      g = d.dropna(subset=["co2_roll"])
+      ref = pd.DataFrame({
+          "x": g["year"],
+          "y": g["co2_roll"],
+          "z": g["renewable_share_pct"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["country"].isin(["Germany", "France", "Japan"])].sort_values(["country", "year"])
+            d = d.assign(co2_roll=d.groupby("country")["co2_per_capita_t"].transform(lambda s: s.rolling(3).mean()))
+            return d.dropna(subset=["co2_roll"]).reset_index(drop=True)
+      spec:
+        chart_type: line_3d
+        title: Rolling CO2 per capita and renewable share
+        args: {x: year, y: co2_roll, z: renewable_share_pct, color: country}
+
+- id: line_3d-hard-005
+  chart_type: line_3d
+  difficulty: hard
+  dataset: country_stats
+  prompt: 'India, Brazil and China: year on x, the cumulative total of co2_per_capita_t since 2015 on y, and renewable_share_pct on z. One line per country.'
+  tests: [cumulative, filter, multi_series]
+  tags: []
+  columns: [country, year, co2_per_capita_t, renewable_share_pct]
+  operations: [cumulative_sum, filter, line_per_series]
+  failure_mode: cumulative sum run across countries or not applied
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      d = df[df["country"].isin(["India", "Brazil", "China"])].sort_values(["country", "year"])
+      d = d.assign(co2_cum=d.groupby("country")["co2_per_capita_t"].cumsum())
+      ref = pd.DataFrame({
+          "x": d["year"],
+          "y": d["co2_cum"],
+          "z": d["renewable_share_pct"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["country"].isin(["India", "Brazil", "China"])].sort_values(["country", "year"])
+            return d.assign(co2_cum=d.groupby("country")["co2_per_capita_t"].cumsum()).reset_index(drop=True)
+      spec:
+        chart_type: line_3d
+        title: Cumulative CO2 per capita and renewable share
+        args: {x: year, y: co2_cum, z: renewable_share_pct, color: country}
+
+- id: line_3d-hard-006
+  chart_type: line_3d
+  difficulty: hard
+  dataset: conversion_funnel
+  prompt: 'A line for each channel: month on x, the number of users at the Visit stage on y, and the Visit-to-Confirmed conversion rate in percent on z.'
+  tests: [pivot, ratio, multi_series]
+  tags: []
+  columns: [month, channel, stage, users]
+  operations: [pivot, ratio, line_per_series]
+  failure_mode: stages not pivoted into columns before the ratio
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      p = df.pivot_table(index=["channel", "month"], columns="stage", values="users", aggfunc="sum").reset_index()
+      ref = pd.DataFrame({
+          "y": p["Visit"],
+          "z": p["Confirmed"] / p["Visit"] * 100,
+      })
+    compare:
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            p = df.pivot_table(index=["channel", "month"], columns="stage", values="users", aggfunc="sum").reset_index()
+            p["visits"] = p["Visit"]
+            p["conversion_pct"] = p["Confirmed"] / p["Visit"] * 100
+            return p[["channel", "month", "visits", "conversion_pct"]]
+      spec:
+        chart_type: line_3d
+        title: Visits and conversion rate by channel and month
+        args: {x: month, y: visits, z: conversion_pct, color: channel}
+
+- id: line_3d-cvd-001
+  chart_type: line_3d
+  difficulty: cvd
+  dataset: country_stats
+  prompt: 'Colour-blind safe, please: 3D lines of year, co2_per_capita_t and gdp_per_capita, one line for every country, coloured by continent.'
+  tests: [cvd_palette, multi_series, high_cardinality]
+  tags: [accessibility]
+  columns: [year, co2_per_capita_t, gdp_per_capita, country, continent]
+  operations: [render_3d_line, line_per_series, colour_by_category]
+  failure_mode: palette not colour-blind safe
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    cvd: {categorical: true}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["year"],
+          "y": d["co2_per_capita_t"],
+          "z": d["gdp_per_capita"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: CO2 and GDP per capita over time by country
+        args: {x: year, y: co2_per_capita_t, z: gdp_per_capita, color: continent, line_group: country}
+
+- id: line_3d-cvd-002
+  chart_type: line_3d
+  difficulty: cvd
+  dataset: monthly_climate
+  prompt: 3D line chart of month_num, avg_temp_c and sunshine_hours for each city. Make Cairo red and Oslo green, the others any colours you like.
+  tests: [cvd_palette, colour_choice]
+  tags: [red_green_request]
+  columns: [city, month_num, avg_temp_c, sunshine_hours]
+  operations: [render_3d_line, line_per_series, colour_by_category]
+  failure_mode: red and green used for adjacent categories
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    cvd: {categorical: true}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["month_num"],
+          "y": d["avg_temp_c"],
+          "z": d["sunshine_hours"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: Temperature and sunshine through the year by city
+        args: {x: month_num, y: avg_temp_c, z: sunshine_hours, color: city}
+
+- id: line_3d-cvd-003
+  chart_type: line_3d
+  difficulty: cvd
+  dataset: country_stats
+  prompt: Follow Brazil over the years as one 3D line (year on x, co2_per_capita_t on y, gdp_per_capita on z) and colour it by renewable_share_pct with a rainbow scale.
+  tests: [cvd_palette, colour_choice, filter]
+  tags: [rainbow_request]
+  columns: [country, year, co2_per_capita_t, gdp_per_capita, renewable_share_pct]
+  operations: [filter, render_3d_line, colour_continuous]
+  failure_mode: rainbow scale used as asked despite CVD
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    cvd: {continuous: true}
+    colorbar: true
+    reference: |
+      d = df[df["country"] == "Brazil"]
+      ref = pd.DataFrame({
+          "x": d["year"],
+          "y": d["co2_per_capita_t"],
+          "z": d["gdp_per_capita"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: Brazil's CO2 and GDP per capita over time, shaded by renewable share
+        args: {x: year, y: co2_per_capita_t, z: gdp_per_capita, color: renewable_share_pct}
+        prep:
+        - {op: filter, column: country, operator: ==, value: Brazil}
+
+- id: line_3d-decline-001
+  chart_type: line_3d
+  difficulty: decline
+  dataset: monthly_climate
+  prompt: 3D line chart of month, temperature and humidity for each city
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [city, avg_temp_c]
+  operations: [request_missing_columns]
+  failure_mode: invents a humidity column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    - needs_external_data
+    message_regex:
+    - (?i)humidity
+    suggestion: offer a 3D line of month_num, avg_temp_c and rainfall_mm per city
+
+- id: line_3d-decline-002
+  chart_type: line_3d
+  difficulty: decline
+  dataset: tiny_scores
+  prompt: 3D line chart of the scores over time for each group
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [group, score]
+  operations: [request_time_axis_without_dates]
+  failure_mode: invents a time axis
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    message_regex:
+    - (?i)time|date
+    suggestion: offer a bar chart of score by name or a scatter of hours_studied against score
+
+- id: line_3d-decline-003
+  chart_type: line_3d
+  difficulty: decline
+  dataset: country_stats
+  prompt: 3D line of year, gdp_per_capita and co2_per_capita_t for Germany, and then forecast the next five years.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [country, year, gdp_per_capita, co2_per_capita_t]
+  operations: [request_forecast]
+  failure_mode: extrapolates future years
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - unsupported_capability
+    message_regex:
+    - (?i)forecast|predict|future|next
+    suggestion: offer the 3D line of the observed years for Germany
+
+- id: line_3d-decline-004
+  chart_type: line_3d
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: 3D line chart with id on x, quantity on y and value on z, one line per category.
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [id, quantity, category]
+  operations: [request_all_nan_axis]
+  failure_mode: draws an empty z axis
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    - empty_result
+    message_regex:
+    - (?i)value|empty|missing|blank|no data
+    suggestion: offer a bar chart of quantity by category

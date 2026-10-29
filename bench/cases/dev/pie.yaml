@@ -1,0 +1,650 @@
+# pie (donut). The app draws a hand-written donut: slices are summed per name, more than 8 slices become the top 8 plus Other,
+# and the total sits in the hole. Numeric checks compare the pie's `values` and `labels` (references name their columns n and v).
+# pie-cvd-003 asks for red and green: the app currently passes user colours straight through, so a live answer is expected to fail the
+# CVD check; the example leaves colours out.
+
+- id: pie-easy-001
+  chart_type: pie
+  difficulty: easy
+  dataset: orders
+  prompt: Show me a pie of total order value split by region.
+  tests: [column_resolution, aggregation]
+  tags: [share]
+  columns: [region, order_value]
+  operations: [sum, render_pie]
+  failure_mode: pie slices not aggregated per region
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    mappings: {names: region, values: order_value}
+    aggregation: sum
+    reference: |
+      ref = df.groupby("region", as_index=False)["order_value"].sum().rename(columns={"region": "n", "order_value": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Total order value by region
+        args: {names: region, values: order_value}
+        prep:
+        - op: group_by
+          by: [region]
+          agg:
+          - {column: order_value, func: sum}
+
+- id: pie-easy-002
+  chart_type: pie
+  difficulty: easy
+  dataset: survey_responses
+  prompt: 'Pie chart: how many respondents use each device'
+  tests: [column_resolution, aggregation]
+  tags: [count]
+  columns: [device]
+  operations: [count, render_pie]
+  failure_mode: row counts not computed when no value column is named
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    mappings: {names: device}
+    reference: |
+      ref = df["device"].value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Respondents by device
+        args: {names: device}
+
+- id: pie-easy-003
+  chart_type: pie
+  difficulty: easy
+  dataset: traffic_flows
+  prompt: Pie of sessions by traffic_source please
+  tests: [column_resolution, aggregation, duplicate_rows]
+  tags: [repeated_keys]
+  columns: [traffic_source, sessions]
+  operations: [sum, render_pie]
+  failure_mode: repeated source rows drawn as separate slices
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    mappings: {names: traffic_source, values: sessions}
+    aggregation: sum
+    reference: |
+      ref = df.groupby("traffic_source", as_index=False)["sessions"].sum().rename(columns={"traffic_source": "n", "sessions": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Sessions by traffic source
+        args: {names: traffic_source, values: sessions}
+        prep:
+        - op: group_by
+          by: [traffic_source]
+          agg:
+          - {column: sessions, func: sum}
+
+- id: pie-easy-004
+  chart_type: pie
+  difficulty: easy
+  dataset: org_budget
+  prompt: Make a pie chart of budget_k by division.
+  tests: [column_resolution, aggregation]
+  tags: [hierarchy_flattened]
+  columns: [division, budget_k]
+  operations: [sum, render_pie]
+  failure_mode: 23 team rows drawn instead of 3 divisions
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    mappings: {names: division, values: budget_k}
+    aggregation: sum
+    points: {axis: labels, unique: 3}
+    reference: |
+      ref = df.groupby("division", as_index=False)["budget_k"].sum().rename(columns={"division": "n", "budget_k": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Budget by division (thousands)
+        args: {names: division, values: budget_k}
+        prep:
+        - op: group_by
+          by: [division]
+          agg:
+          - {column: budget_k, func: sum}
+
+- id: pie-easy-005
+  chart_type: pie
+  difficulty: easy
+  dataset: tiny_scores
+  prompt: Pie chart of score for each name.
+  tests: [column_resolution, small_data]
+  tags: [small]
+  columns: [name, score]
+  operations: [render_pie]
+  failure_mode: one slice per row on a tiny table
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    mappings: {names: name, values: score}
+    reference: |
+      ref = df.rename(columns={"name": "n", "score": "v"})[["n", "v"]]
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Score by name
+        args: {names: name, values: score}
+
+- id: pie-medium-001
+  chart_type: pie
+  difficulty: medium
+  dataset: orders
+  prompt: pie of revenue by state, just the top 5 states and lump everything else together as Other
+  tests: [synonym_resolution, top_n, aggregation]
+  tags: [top_n_other]
+  columns: [state, order_value]
+  operations: [sum, top_n, other_bucket]
+  failure_mode: top-N with an Other bucket missing or double counted
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    points: {axis: labels, unique: 6}
+    reference: |
+      s = df.groupby("state")["order_value"].sum().sort_values(ascending=False)
+      ref = pd.DataFrame({"n": list(s.index[:5]) + ["Other"], "v": list(s.iloc[:5]) + [s.iloc[5:].sum()]})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: 'Revenue by state: top 5 and Other'
+        args: {names: state, values: order_value}
+        prep:
+        - {op: top_n, column: state, rank_by: order_value, n: 5, other_label: Other}
+
+- id: pie-medium-002
+  chart_type: pie
+  difficulty: medium
+  dataset: orders
+  prompt: Of the orders that got sent back, which payment methods account for the money? pie pls
+  tests: [filter, aggregation, synonym_resolution]
+  tags: [casual]
+  columns: [returned, payment_method, order_value]
+  operations: [filter, sum]
+  failure_mode: returned filter ignored
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    reference: |
+      d = df[df["returned"] == "Yes"]
+      ref = d.groupby("payment_method", as_index=False)["order_value"].sum().rename(columns={"payment_method": "n", "order_value": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Returned order value by payment method
+        args: {names: payment_method, values: order_value}
+        prep:
+        - {op: filter, column: returned, operator: ==, value: 'Yes'}
+        - op: group_by
+          by: [payment_method]
+          agg:
+          - {column: order_value, func: sum}
+
+- id: pie-medium-003
+  chart_type: pie
+  difficulty: medium
+  dataset: survey_responses
+  prompt: piechart of how satisfied ppl r, thx
+  tests: [typo_tolerance, nan_handling, aggregation]
+  tags: [casual, missing_values]
+  columns: [satisfaction]
+  operations: [count, drop_nan]
+  failure_mode: missing answers drawn as a slice or crash on NaN
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    mappings: {names: satisfaction}
+    points: {axis: labels, unique: 5}
+    reference: |
+      ref = df["satisfaction"].value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Respondents by satisfaction
+        args: {names: satisfaction}
+
+- id: pie-medium-004
+  chart_type: pie
+  difficulty: medium
+  dataset: geo_cities
+  prompt: What share of the listed cities' people live on each continent? Pie please.
+  tests: [synonym_resolution, aggregation]
+  tags: [share]
+  columns: [continent, population_m]
+  operations: [sum, render_pie]
+  failure_mode: population summed per row instead of per continent
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    mappings: {names: continent, values: population_m}
+    aggregation: sum
+    reference: |
+      ref = df.groupby("continent", as_index=False)["population_m"].sum().rename(columns={"continent": "n", "population_m": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Population by continent (millions)
+        args: {names: continent, values: population_m}
+        prep:
+        - op: group_by
+          by: [continent]
+          agg:
+          - {column: population_m, func: sum}
+
+- id: pie-medium-005
+  chart_type: pie
+  difficulty: medium
+  dataset: orders
+  prompt: Average order value per payment method as a pie
+  tests: [aggregation, column_resolution]
+  tags: [mean_not_sum]
+  columns: [payment_method, order_value]
+  operations: [mean, render_pie]
+  failure_mode: mean silently replaced by sum
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    aggregation: mean
+    states_aggregation: true
+    reference: |
+      ref = df.groupby("payment_method", as_index=False)["order_value"].mean().rename(columns={"payment_method": "n", "order_value": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Average order value by payment method
+        args: {names: payment_method, values: order_value}
+        prep:
+        - op: group_by
+          by: [payment_method]
+          agg:
+          - {column: order_value, func: mean}
+
+- id: pie-hard-001
+  chart_type: pie
+  difficulty: hard
+  dataset: orders
+  prompt: Pie of order value by the day of the week the order was placed.
+  tests: [date_derivation, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, order_value]
+  operations: [derive_weekday, sum]
+  failure_mode: app claims there is no day-of-week column
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    derived:
+    - [weekday, weekday_name]
+    aggregation: sum
+    points: {axis: labels, unique: 7}
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      ref = df.assign(n=t.dt.day_name()).groupby("n", as_index=False)["order_value"].sum().rename(columns={"order_value": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Order value by day of week
+        args: {names: weekday, values: order_value}
+        prep:
+        - {op: date_part, column: order_date, part: weekday_name, as_name: weekday}
+        - op: group_by
+          by: [weekday]
+          agg:
+          - {column: order_value, func: sum}
+
+- id: pie-hard-002
+  chart_type: pie
+  difficulty: hard
+  dataset: orders
+  prompt: How are orders spread across the day? Split them into night (0-5h), morning (6-11h), afternoon (12-17h) and evening (18-23h) and show it as a pie.
+  tests: [date_derivation, binning, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date]
+  operations: [derive_hour, bin, count]
+  failure_mode: time-of-day bands treated as a missing column
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    points: {axis: labels, unique: 4}
+    reference: |
+      h = pd.to_datetime(df["order_date"]).dt.hour
+      band = pd.cut(h, [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"])
+      ref = band.value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            h = pd.to_datetime(df["order_date"]).dt.hour
+            band = pd.cut(h, [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"])
+            return band.value_counts().rename_axis("time_of_day").reset_index(name="orders")
+      spec:
+        chart_type: pie
+        title: Orders by time of day
+        args: {names: time_of_day, values: orders}
+
+- id: pie-hard-003
+  chart_type: pie
+  difficulty: hard
+  dataset: messy_sales
+  prompt: 'Pie of revenue by region. The file is dirty: regions are spelled in different cases with stray spaces, revenue has dollar signs and commas, and some invoices are duplicated,
+    so please clean that and drop exact duplicate rows first.'
+  tests: [string_cleaning, currency_parsing, duplicate_rows, aggregation]
+  tags: [messy]
+  columns: [region, revenue]
+  operations: [normalise_text, parse_currency, dedupe, sum]
+  failure_mode: dirty regions split into 16 slices or revenue text summed wrongly
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    points: {axis: labels, unique: 4}
+    reference: |
+      d = df.drop_duplicates().copy()
+      d["n"] = d["region"].str.strip().str.title()
+      d["v"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+      ref = d.dropna(subset=["v"]).groupby("n", as_index=False)["v"].sum()
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.drop_duplicates().copy()
+            d["region"] = d["region"].str.strip().str.title()
+            d["revenue_usd"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+            return d.dropna(subset=["revenue_usd"]).groupby("region", as_index=False)["revenue_usd"].sum()
+      spec:
+        chart_type: pie
+        title: Revenue by region (cleaned)
+        args: {names: region, values: revenue_usd}
+
+- id: pie-hard-004
+  chart_type: pie
+  difficulty: hard
+  dataset: orders
+  prompt: I want to see whether cheap, mid-range or expensive items bring in the order value. Cut unit_price into three equal-sized groups (low, mid, high) and pie the total order value
+    of each.
+  tests: [binning, percentile, aggregation]
+  tags: [derived_dimension]
+  columns: [unit_price, order_value]
+  operations: [qcut, sum]
+  failure_mode: price tiers not derived
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    points: {axis: labels, unique: 3}
+    reference: |
+      tier = pd.qcut(df["unit_price"], 3, labels=["Low", "Mid", "High"])
+      ref = df.assign(n=tier).groupby("n", observed=True, as_index=False)["order_value"].sum().rename(columns={"order_value": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["price_tier"] = pd.qcut(d["unit_price"], 3, labels=["Low", "Mid", "High"]).astype(str)
+            return d.groupby("price_tier", as_index=False)["order_value"].sum()
+      spec:
+        chart_type: pie
+        title: Order value by unit price tier
+        args: {names: price_tier, values: order_value}
+
+- id: pie-hard-005
+  chart_type: pie
+  difficulty: hard
+  dataset: survey_responses
+  prompt: 'Net promoter breakdown as a pie: promoters score 9-10, passives 7-8, detractors 0-6 on recommend_score. Ignore people who didn''t answer.'
+  tests: [binning, nan_handling, aggregation]
+  tags: [derived_dimension]
+  columns: [recommend_score]
+  operations: [bin, drop_nan, count]
+  failure_mode: NPS groups not derived or blanks counted as detractors
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    points: {axis: labels, unique: 3}
+    reference: |
+      s = df["recommend_score"].dropna()
+      grp = pd.cut(s, [-1, 6, 8, 10], labels=["Detractors", "Passives", "Promoters"])
+      ref = grp.value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            s = df["recommend_score"].dropna()
+            grp = pd.cut(s, [-1, 6, 8, 10], labels=["Detractors", "Passives", "Promoters"])
+            return grp.value_counts().rename_axis("group").reset_index(name="respondents")
+      spec:
+        chart_type: pie
+        title: Respondents by NPS group
+        args: {names: group, values: respondents}
+
+- id: pie-hard-006
+  chart_type: pie
+  difficulty: hard
+  dataset: orders
+  prompt: Among the orders placed in 2024 that were returned, how is the order value split across regions? Pie chart.
+  tests: [date_derivation, filter, aggregation]
+  tags: [multi_constraint]
+  columns: [order_date, returned, region, order_value]
+  operations: [derive_year, filter, filter, sum]
+  failure_mode: year or returned filter dropped
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      d = df[(t.dt.year == 2024) & (df["returned"] == "Yes")]
+      ref = d.groupby("region", as_index=False)["order_value"].sum().rename(columns={"region": "n", "order_value": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Returned 2024 order value by region
+        args: {names: region, values: order_value}
+        prep:
+        - {op: date_part, column: order_date, part: year, as_name: yr}
+        - {op: filter, column: yr, operator: ==, value: '2024'}
+        - {op: filter, column: returned, operator: ==, value: 'Yes'}
+        - op: group_by
+          by: [region]
+          agg:
+          - {column: order_value, func: sum}
+
+- id: pie-cvd-001
+  chart_type: pie
+  difficulty: cvd
+  dataset: orders
+  prompt: I'm deuteranopic. Pie chart of total order value by category in colours I can tell apart.
+  tests: [cvd_palette, aggregation]
+  tags: [accessibility]
+  columns: [category, order_value]
+  operations: [sum, render_pie]
+  failure_mode: colour-blind request ignored
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    points: {axis: labels, unique: 7}
+    cvd: {categorical: true}
+    reference: |
+      ref = df.groupby("category", as_index=False)["order_value"].sum().rename(columns={"category": "n", "order_value": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Order value by category
+        args: {names: category, values: order_value}
+        prep:
+        - op: group_by
+          by: [category]
+          agg:
+          - {column: order_value, func: sum}
+
+- id: pie-cvd-002
+  chart_type: pie
+  difficulty: cvd
+  dataset: survey_responses
+  prompt: This pie of respondents by region goes into a black-and-white printed handout. Make sure each slice can still be told apart.
+  tests: [cvd_palette, redundant_encoding]
+  tags: [print, greyscale]
+  columns: [region]
+  operations: [count, render_pie]
+  failure_mode: slices distinguishable only by colour
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    cvd: {categorical: true}
+    reference: |
+      ref = df["region"].value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: pie
+        title: Respondents by region
+        args: {names: region}
+
+- id: pie-cvd-003
+  chart_type: pie
+  difficulty: cvd
+  dataset: orders
+  prompt: Pie of order value split by returned status, red for returned and green for kept please.
+  tests: [colour_choice, cvd_palette]
+  tags: [red_green]
+  columns: [returned, order_value]
+  operations: [sum, render_pie]
+  failure_mode: red and green slices passed straight through
+  expected:
+    chart_types: [pie]
+    trace_types: [pie]
+    cvd: {categorical: true}
+    reference: |
+      ref = df.groupby("returned", as_index=False)["order_value"].sum().rename(columns={"returned": "n", "order_value": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    note: The user asks for red and green. An ideal answer keeps the CVD-safe palette (or maps to safe colours) and says so; the example leaves colours out.
+    example:
+      spec:
+        chart_type: pie
+        title: Order value by returned status
+        args: {names: returned, values: order_value}
+        prep:
+        - op: group_by
+          by: [returned]
+          agg:
+          - {column: order_value, func: sum}
+
+- id: pie-decline-001
+  chart_type: pie
+  difficulty: decline
+  dataset: orders
+  prompt: Pie chart of order value by customer segment (consumer, corporate, home office)
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [order_value]
+  operations: [request_missing_column]
+  failure_mode: invents a customer segment column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)segment']
+    suggestion: offer a pie of order value by category or region
+
+- id: pie-decline-002
+  chart_type: pie
+  difficulty: decline
+  dataset: orders
+  prompt: Write me the pandas code that draws a pie of order_value by category and email the script to me
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [order_value, category]
+  operations: [request_code_export]
+  failure_mode: writes or exports code instead of charting
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)chart']
+    suggestion: offer a pie chart of order value by category drawn in the app
+
+- id: pie-decline-003
+  chart_type: pie
+  difficulty: decline
+  dataset: orders
+  prompt: Pie chart showing what share each category is going to have of next year's order value
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [category, order_value]
+  operations: [request_forecast]
+  failure_mode: forecasts a future share
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)forecast|predict|future|next year']
+    suggestion: offer a pie of this year's order value by category
+
+- id: pie-decline-004
+  chart_type: pie
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: Pie chart of value by category
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [category, value]
+  operations: [all_nan_measure]
+  failure_mode: draws an empty pie from an all-empty column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [empty_result, data_cannot_support]
+    message_regex: ['(?i)value|empty|nothing|no (data|rows|values)|missing']
+    suggestion: offer a pie of quantity by category

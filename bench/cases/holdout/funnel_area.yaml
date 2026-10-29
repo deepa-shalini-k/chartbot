@@ -1,0 +1,204 @@
+# funnel_area holdout cases. Different datasets or columns than the dev set; never used to tune prompts.
+
+- id: funnel_area-holdout-easy-001
+  chart_type: funnel_area
+  difficulty: easy
+  dataset: funnel
+  prompt: funnel area of users per stage, both channels summed
+  tests: [column_resolution, aggregation, category_order]
+  tags: [terse]
+  columns: [stage, users]
+  operations: [sum, sort_desc]
+  failure_mode: stage order lost after summing channels
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    aggregation: sum
+    axis_order:
+    - axis: labels
+      labels: [Visited site, Viewed product, Added to cart, Started checkout, Paid]
+    reference: |
+      ref = df.groupby("stage", as_index=False)["users"].sum().rename(columns={"stage": "n", "users": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Users per stage, both channels
+        args: {names: stage, values: users}
+        prep:
+        - op: group_by
+          by: [stage]
+          agg:
+          - {column: users, func: sum}
+        - {op: sort, column: users, ascending: false}
+
+- id: funnel_area-holdout-easy-002
+  chart_type: funnel_area
+  difficulty: easy
+  dataset: geo_cities
+  prompt: Funnel-shaped area chart showing the number of cities in the file per continent.
+  tests: [column_resolution, aggregation]
+  tags: [count_without_values]
+  columns: [continent]
+  operations: [count]
+  failure_mode: city rows not counted per continent
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    mappings: {names: continent}
+    points: {axis: labels, unique: 6}
+    reference: |
+      ref = df["continent"].value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Cities per continent
+        args: {names: continent}
+
+- id: funnel_area-holdout-medium-001
+  chart_type: funnel_area
+  difficulty: medium
+  dataset: city_incidents
+  prompt: Only the serious incidents please (severity 4 and 5). What types are they? Funnel area, most frequent first.
+  tests: [filter, aggregation, sorting]
+  tags: [conversational]
+  columns: [severity, type]
+  operations: [filter_in, count, sort_desc]
+  failure_mode: severity filter ignored
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    reference: |
+      d = df[df["severity"].isin([4, 5])]
+      ref = d["type"].value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Serious incidents by type
+        args: {names: type}
+        prep:
+        - op: filter
+          column: severity
+          operator: in
+          values: ['4', '5']
+
+- id: funnel_area-holdout-medium-002
+  chart_type: funnel_area
+  difficulty: medium
+  dataset: wide_revenue
+  prompt: 'For the budget meeting: funnel area of the 2024 revenue target for each product line, highest at the top.'
+  tests: [aggregation, sorting, synonym_resolution]
+  tags: [audience]
+  columns: [product_line, target_2024]
+  operations: [sum, sort_desc]
+  failure_mode: target not summed per product line
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    aggregation: sum
+    reference: |
+      ref = df.groupby("product_line", as_index=False)["target_2024"].sum().rename(columns={"product_line": "n", "target_2024": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: 2024 revenue target by product line
+        args: {names: product_line, values: target_2024}
+        prep:
+        - op: group_by
+          by: [product_line]
+          agg:
+          - {column: target_2024, func: sum}
+        - {op: sort, column: target_2024, ascending: false}
+
+- id: funnel_area-holdout-hard-001
+  chart_type: funnel_area
+  difficulty: hard
+  dataset: wide_revenue
+  prompt: Show total revenue for each 2024 quarter (all regions and product lines), Q1 at the top down to Q4, as a funnel area.
+  tests: [melt, aggregation, category_order]
+  tags: [wide_format]
+  columns: [q1_2024, q2_2024, q3_2024, q4_2024]
+  operations: [melt, sum]
+  failure_mode: quarter columns not reshaped into stages
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    axis_order:
+    - axis: labels
+      labels: [Q1, Q2, Q3, Q4]
+    reference: |
+      q = ["q1_2024", "q2_2024", "q3_2024", "q4_2024"]
+      ref = pd.DataFrame({"n": ["Q1", "Q2", "Q3", "Q4"], "v": df[q].sum().to_numpy()})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            q = ["q1_2024", "q2_2024", "q3_2024", "q4_2024"]
+            return pd.DataFrame({"quarter": ["Q1", "Q2", "Q3", "Q4"], "revenue": df[q].sum().to_numpy()})
+      spec:
+        chart_type: funnel_area
+        title: 2024 revenue by quarter
+        args: {names: quarter, values: revenue}
+
+- id: funnel_area-holdout-hard-002
+  chart_type: funnel_area
+  difficulty: hard
+  dataset: country_stats
+  prompt: In 2022, which continents emitted the most CO2 in total? Total tonnes = co2_per_capita_t times population_m for each country, then add up per continent. Funnel area, biggest
+    first.
+  tests: [ratio, filter, aggregation, sorting]
+  tags: [derived_dimension, product_of_columns]
+  columns: [year, continent, co2_per_capita_t, population_m]
+  operations: [filter, multiply, sum, sort_desc]
+  failure_mode: per-capita values summed instead of totals
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    reference: |
+      d = df[df["year"] == 2022].copy()
+      d["v"] = d["co2_per_capita_t"] * d["population_m"]
+      ref = d.groupby("continent", as_index=False)["v"].sum().rename(columns={"continent": "n"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["year"] == 2022].copy()
+            d["total_co2_mt"] = d["co2_per_capita_t"] * d["population_m"]
+            return d.groupby("continent", as_index=False)["total_co2_mt"].sum().sort_values("total_co2_mt", ascending=False)
+      spec:
+        chart_type: funnel_area
+        title: Total CO2 by continent, 2022 (million tonnes)
+        args: {names: continent, values: total_co2_mt}
+
+- id: funnel_area-holdout-decline-001
+  chart_type: funnel_area
+  difficulty: decline
+  dataset: empty_file
+  prompt: funnel area of the stages please
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [id, value]
+  operations: [empty_upload]
+  failure_mode: tries to chart a file with a header and no rows
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified, empty_result]
+    message_regex: ['(?i)empty|no (data|rows)|nothing|stage|column']
+    allow_error: true
+    suggestion: ask for a file that contains rows

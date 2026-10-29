@@ -1,0 +1,759 @@
+# scatter_3d (px.scatter_3d: x, y, z, optional colour, size, symbol, hover). Dev cases.
+# Notes: the figure's x, y and z arrays are compared with `compare`; aggregation happens in prep or a model-written transform.
+# Decline reasons for absent_column accept data_cannot_support or needs_external_data; structural uses data_cannot_support.
+
+- id: scatter_3d-easy-001
+  chart_type: scatter_3d
+  difficulty: easy
+  dataset: lab_measurements
+  prompt: Make a 3D scatter plot with mass_g on x, volume_ml on y and density on z.
+  tests: [column_resolution]
+  tags: [axes_named]
+  columns: [mass_g, volume_ml, density]
+  operations: [render_3d]
+  failure_mode: axes swapped or column dropped
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: mass_g, y: volume_ml, z: density}
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["mass_g"],
+          "y": d["volume_ml"],
+          "z": d["density"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: Mass, volume and density of lab samples
+        args: {x: mass_g, y: volume_ml, z: density}
+
+- id: scatter_3d-easy-002
+  chart_type: scatter_3d
+  difficulty: easy
+  dataset: country_stats
+  prompt: Plot gdp_per_capita, co2_per_capita_t and renewable_share_pct against each other in 3D, coloured by continent. gdp on x, co2 on y, renewables on z.
+  tests: [column_resolution, legend]
+  tags: [axes_named]
+  columns: [gdp_per_capita, co2_per_capita_t, renewable_share_pct, continent]
+  operations: [render_3d, colour_by_category]
+  failure_mode: colour column ignored or axes mixed up
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: gdp_per_capita, y: co2_per_capita_t, z: renewable_share_pct, color: continent}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["gdp_per_capita"],
+          "y": d["co2_per_capita_t"],
+          "z": d["renewable_share_pct"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: GDP, CO2 and renewable share by country-year
+        args: {x: gdp_per_capita, y: co2_per_capita_t, z: renewable_share_pct, color: continent}
+
+- id: scatter_3d-easy-003
+  chart_type: scatter_3d
+  difficulty: easy
+  dataset: soil_composition
+  prompt: I'd like a 3d scatterplot of sand_pct, silt_pct and clay_pct with a different colour for each soil_type.
+  tests: [column_resolution, legend]
+  tags: [axes_named]
+  columns: [sand_pct, silt_pct, clay_pct, soil_type]
+  operations: [render_3d, colour_by_category]
+  failure_mode: soil_type colour omitted
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: sand_pct, y: silt_pct, z: clay_pct, color: soil_type}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["sand_pct"],
+          "y": d["silt_pct"],
+          "z": d["clay_pct"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: Soil composition by site
+        args: {x: sand_pct, y: silt_pct, z: clay_pct, color: soil_type}
+
+- id: scatter_3d-easy-004
+  chart_type: scatter_3d
+  difficulty: easy
+  dataset: tips
+  prompt: 'scatter 3d: total_bill, tip, size. colour = sex'
+  tests: [column_resolution, legend]
+  tags: [terse]
+  columns: [total_bill, tip, size, sex]
+  operations: [render_3d, colour_by_category]
+  failure_mode: colour column ignored
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: total_bill, y: tip, z: size, color: sex}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["total_bill"],
+          "y": d["tip"],
+          "z": d["size"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: Bill, tip and party size
+        args: {x: total_bill, y: tip, z: size, color: sex}
+
+- id: scatter_3d-easy-005
+  chart_type: scatter_3d
+  difficulty: easy
+  dataset: iris
+  prompt: Please create a three-dimensional scatter plot of petal_length, petal_width and sepal_length, grouped by species.
+  tests: [column_resolution, legend]
+  tags: [polite]
+  columns: [petal_length, petal_width, sepal_length, species]
+  operations: [render_3d, colour_by_category]
+  failure_mode: three-dimensional not mapped to scatter_3d
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: petal_length, y: petal_width, z: sepal_length, color: species}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["petal_length"],
+          "y": d["petal_width"],
+          "z": d["sepal_length"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: Iris petal and sepal measurements
+        args: {x: petal_length, y: petal_width, z: sepal_length, color: species}
+
+- id: scatter_3d-medium-001
+  chart_type: scatter_3d
+  difficulty: medium
+  dataset: orders
+  prompt: 'Electronics orders only: 3d scatter with unit price, quantity and discount.'
+  tests: [synonym_resolution, filter]
+  tags: [synonyms]
+  columns: [category, unit_price, quantity, discount_pct]
+  operations: [filter]
+  failure_mode: filter ignored or synonym unresolved
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: unit_price, y: quantity, z: discount_pct}
+    reference: |
+      d = df[df["category"] == "Electronics"]
+      ref = pd.DataFrame({
+          "x": d["unit_price"],
+          "y": d["quantity"],
+          "z": d["discount_pct"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: 'Electronics orders: price, quantity and discount'
+        args: {x: unit_price, y: quantity, z: discount_pct}
+        prep:
+        - {op: filter, column: category, operator: ==, value: Electronics}
+
+- id: scatter_3d-medium-002
+  chart_type: scatter_3d
+  difficulty: medium
+  dataset: country_stats
+  prompt: For 2022, show GDP, CO2 per person and the renewables share as a 3d scatter, bubbles sized by population and coloured by continent.
+  tests: [synonym_resolution, filter, multi_series]
+  tags: [synonyms]
+  columns: [year, gdp_per_capita, co2_per_capita_t, renewable_share_pct, population_m, continent]
+  operations: [filter, size_encoding]
+  failure_mode: year filter missing or size ignored
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    mappings: {size: population_m, color: continent}
+    legend: true
+    reference: |
+      d = df[df["year"] == 2022]
+      ref = pd.DataFrame({
+          "x": d["gdp_per_capita"],
+          "y": d["co2_per_capita_t"],
+          "z": d["renewable_share_pct"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: '2022: GDP, CO2 and renewables, sized by population'
+        args: {x: gdp_per_capita, y: co2_per_capita_t, z: renewable_share_pct, size: population_m, color: continent}
+        prep:
+        - {op: filter, column: year, operator: ==, value: '2022'}
+
+- id: scatter_3d-medium-003
+  chart_type: scatter_3d
+  difficulty: medium
+  dataset: lab_measurements
+  prompt: scater 3d of tempreature, pH and absorbance but only groups A and B plz
+  tests: [typo_tolerance, filter]
+  tags: [typos]
+  columns: [group, temperature_c, ph, absorbance]
+  operations: [filter_in]
+  failure_mode: typos or group filter mishandled
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: temperature_c, y: ph, z: absorbance}
+    reference: |
+      d = df[df["group"].isin(["A", "B"])]
+      ref = pd.DataFrame({
+          "x": d["temperature_c"],
+          "y": d["ph"],
+          "z": d["absorbance"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: Temperature, pH and absorbance for groups A and B
+        args: {x: temperature_c, y: ph, z: absorbance, color: group}
+        prep:
+        - {op: filter, column: group, operator: in, values: [A, B]}
+
+- id: scatter_3d-medium-004
+  chart_type: scatter_3d
+  difficulty: medium
+  dataset: gapminder_2007
+  prompt: Take the 15 biggest countries by population and plot their life expectancy, GDP per capita and population in 3D, with the country name shown on hover.
+  tests: [top_n, column_resolution]
+  tags: []
+  columns: [country, lifeExp, gdpPercap, pop]
+  operations: [top_n, hover_label]
+  failure_mode: top 15 not applied
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    points: {axis: x, n: 15}
+    reference: |
+      d = df.nlargest(15, "pop")
+      ref = pd.DataFrame({
+          "x": d["lifeExp"],
+          "y": d["gdpPercap"],
+          "z": d["pop"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            return df.nlargest(15, "pop").reset_index(drop=True)
+      spec:
+        chart_type: scatter_3d
+        title: Life expectancy, GDP and population of the 15 largest countries
+        args: {x: lifeExp, y: gdpPercap, z: pop, hover_name: country}
+
+- id: scatter_3d-medium-005
+  chart_type: scatter_3d
+  difficulty: medium
+  dataset: sensor_readings
+  prompt: '3D scatter of temperature_c, humidity_pct and pressure_hpa by sensor. Some readings have blanks: just leave those readings out.'
+  tests: [nan_handling, legend]
+  tags: [negative_control, looks_like_cleaning]
+  columns: [temperature_c, humidity_pct, pressure_hpa, sensor_id]
+  operations: [drop_missing]
+  failure_mode: declines as data cleaning although dropping blanks is plain preparation
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      d = df.dropna(subset=["temperature_c", "humidity_pct", "pressure_hpa"])
+      ref = pd.DataFrame({
+          "x": d["temperature_c"],
+          "y": d["humidity_pct"],
+          "z": d["pressure_hpa"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            return df.dropna(subset=["temperature_c", "humidity_pct", "pressure_hpa"]).reset_index(drop=True)
+      spec:
+        chart_type: scatter_3d
+        title: Temperature, humidity and pressure by sensor
+        args: {x: temperature_c, y: humidity_pct, z: pressure_hpa, color: sensor_id}
+
+- id: scatter_3d-hard-001
+  chart_type: scatter_3d
+  difficulty: hard
+  dataset: orders
+  prompt: Hour of the day, day of the week and average order value in a 3D scatter, one dot for each hour and weekday combination.
+  tests: [date_derivation, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, order_value]
+  operations: [derive_hour, derive_weekday, mean, group]
+  failure_mode: app claims there is no hour or weekday column
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      g = df.assign(hour=t.dt.hour, weekday=t.dt.dayofweek).groupby(["hour", "weekday"], as_index=False).agg(avg_value=("order_value", "mean"))
+      d = g
+      ref = pd.DataFrame({
+          "x": g["hour"],
+          "y": g["weekday"],
+          "z": g["avg_value"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["order_date"])
+            g = df.assign(hour=t.dt.hour, weekday=t.dt.dayofweek).groupby(["hour", "weekday"], as_index=False).agg(avg_value=("order_value", "mean"))
+            return g
+      spec:
+        chart_type: scatter_3d
+        title: Average order value by hour and weekday
+        args: {x: hour, y: weekday, z: avg_value}
+
+- id: scatter_3d-hard-002
+  chart_type: scatter_3d
+  difficulty: hard
+  dataset: country_stats
+  prompt: '3D scatter for 2022 only: x is CO2 emitted per 1,000 dollars of GDP, y is the renewable share and z is the population. Colour by continent.'
+  tests: [ratio, filter]
+  tags: [derived_dimension]
+  columns: [year, co2_per_capita_t, gdp_per_capita, renewable_share_pct, population_m, continent]
+  operations: [ratio, filter]
+  failure_mode: app claims there is no CO2 intensity column
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      d = df[df["year"] == 2022]
+      ref = pd.DataFrame({
+          "x": d["co2_per_capita_t"] / (d["gdp_per_capita"] / 1000),
+          "y": d["renewable_share_pct"],
+          "z": d["population_m"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["year"] == 2022].copy()
+            d["co2_per_1000_gdp"] = d["co2_per_capita_t"] / (d["gdp_per_capita"] / 1000)
+            return d.reset_index(drop=True)
+      spec:
+        chart_type: scatter_3d
+        title: CO2 intensity, renewable share and population in 2022
+        args: {x: co2_per_1000_gdp, y: renewable_share_pct, z: population_m, color: continent}
+
+- id: scatter_3d-hard-003
+  chart_type: scatter_3d
+  difficulty: hard
+  dataset: lab_measurements
+  prompt: Mass, volume and absorbance in 3D, but only for the samples whose concentration is above the 75th percentile of concentration_mm. Colour by group.
+  tests: [percentile, filter]
+  tags: []
+  columns: [mass_g, volume_ml, absorbance, concentration_mm, group]
+  operations: [percentile, filter]
+  failure_mode: percentile threshold wrong or ignored
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      d = df[df["concentration_mm"] > df["concentration_mm"].quantile(0.75)]
+      ref = pd.DataFrame({
+          "x": d["mass_g"],
+          "y": d["volume_ml"],
+          "z": d["absorbance"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            return df[df["concentration_mm"] > df["concentration_mm"].quantile(0.75)].reset_index(drop=True)
+      spec:
+        chart_type: scatter_3d
+        title: High-concentration samples
+        args: {x: mass_g, y: volume_ml, z: absorbance, color: group}
+
+- id: scatter_3d-hard-004
+  chart_type: scatter_3d
+  difficulty: hard
+  dataset: messy_sales
+  prompt: 3D scatter with units on x, revenue in dollars on y and margin percent on z. Revenue and margin_pct are text with $ and % signs in this file.
+  tests: [currency_parsing, percent_parsing]
+  tags: []
+  columns: [units, revenue, margin_pct]
+  operations: [parse_currency, parse_percent]
+  failure_mode: text revenue or margin plotted as strings or dropped
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["units"],
+          "y": pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce"),
+          "z": pd.to_numeric(d["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce"),
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["revenue_usd"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+            d["margin"] = pd.to_numeric(d["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce")
+            return d[["units", "revenue_usd", "margin"]]
+      spec:
+        chart_type: scatter_3d
+        title: Units, revenue and margin
+        args: {x: units, y: revenue_usd, z: margin}
+
+- id: scatter_3d-hard-005
+  chart_type: scatter_3d
+  difficulty: hard
+  dataset: country_stats
+  prompt: 'Each country as a single dot: GDP per capita in 2015 on x, GDP per capita in 2022 on y, and the percentage growth between them on z. Colour by continent.'
+  tests: [pivot, ratio]
+  tags: []
+  columns: [country, continent, year, gdp_per_capita]
+  operations: [pivot, growth_pct]
+  failure_mode: year columns not pivoted
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      p = df[df["year"].isin([2015, 2022])].pivot(index="country", columns="year", values="gdp_per_capita").rename(columns={2015: "g2015", 2022: "g2022"})
+      ref = pd.DataFrame({
+          "x": p["g2015"],
+          "y": p["g2022"],
+          "z": (p["g2022"] / p["g2015"] - 1) * 100,
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            p = df[df["year"].isin([2015, 2022])].pivot(index=["country", "continent"], columns="year", values="gdp_per_capita").reset_index()
+            p.columns = ["country", "continent", "gdp_2015", "gdp_2022"]
+            p["growth_pct"] = (p["gdp_2022"] / p["gdp_2015"] - 1) * 100
+            return p
+      spec:
+        chart_type: scatter_3d
+        title: GDP per capita 2015 vs 2022 and growth
+        args: {x: gdp_2015, y: gdp_2022, z: growth_pct, color: continent}
+
+- id: scatter_3d-hard-006
+  chart_type: scatter_3d
+  difficulty: hard
+  dataset: survey_responses
+  prompt: 'x: each respondent''s average over the five q questions (ignore blanks), y: completion_minutes, z: recommend_score. Only respondents who answered at least 3 of the 5 questions and gave a recommend score.'
+  tests: [filter, nan_handling, ratio]
+  tags: []
+  columns: [q1_ease, q2_speed, q3_design, q4_support, q5_price, completion_minutes, recommend_score]
+  operations: [row_mean, filter, drop_missing]
+  failure_mode: row average with blanks mishandled
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    reference: |
+      d = df
+      q = d[["q1_ease", "q2_speed", "q3_design", "q4_support", "q5_price"]]
+      ok = (q.notna().sum(axis=1) >= 3) & d["recommend_score"].notna()
+      ref = pd.DataFrame({
+          "x": q.mean(axis=1)[ok],
+          "y": d["completion_minutes"][ok],
+          "z": d["recommend_score"][ok],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            q = df[["q1_ease", "q2_speed", "q3_design", "q4_support", "q5_price"]]
+            d = df.assign(avg_q=q.mean(axis=1))
+            d = d[(q.notna().sum(axis=1) >= 3) & d["recommend_score"].notna()]
+            return d[["avg_q", "completion_minutes", "recommend_score"]].reset_index(drop=True)
+      spec:
+        chart_type: scatter_3d
+        title: Average survey score, time taken and recommend score
+        args: {x: avg_q, y: completion_minutes, z: recommend_score}
+
+- id: scatter_3d-cvd-001
+  chart_type: scatter_3d
+  difficulty: cvd
+  dataset: orders
+  prompt: 3D scatter of unit_price, quantity and order_value with one colour per category. I have deuteranopia so please make sure the colours work for me.
+  tests: [cvd_palette, high_cardinality, legend]
+  tags: [accessibility]
+  columns: [unit_price, quantity, order_value, category]
+  operations: [render_3d, colour_by_category]
+  failure_mode: palette not colour-blind safe
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    cvd: {categorical: true}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["unit_price"],
+          "y": d["quantity"],
+          "z": d["order_value"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: Price, quantity and value by category
+        args: {x: unit_price, y: quantity, z: order_value, color: category}
+
+- id: scatter_3d-cvd-002
+  chart_type: scatter_3d
+  difficulty: cvd
+  dataset: lab_measurements
+  prompt: This goes into a journal that prints in black and white. 3D scatter of temperature_c, ph and absorbance, and I need every group to be told apart without relying on colour.
+  tests: [cvd_palette, redundant_encoding]
+  tags: [greyscale]
+  columns: [temperature_c, ph, absorbance, group]
+  operations: [render_3d, colour_by_category, symbol_by_category]
+  failure_mode: groups distinguishable by colour only
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    cvd: {categorical: true, redundant: true}
+    legend: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["temperature_c"],
+          "y": d["ph"],
+          "z": d["absorbance"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: Temperature, pH and absorbance by group
+        args: {x: temperature_c, y: ph, z: absorbance, color: group, symbol: group}
+
+- id: scatter_3d-cvd-003
+  chart_type: scatter_3d
+  difficulty: cvd
+  dataset: soil_composition
+  prompt: Sand on x, silt on y, clay on z, and shade the points by organic_matter_pct with a rainbow colour scale, rainbow is easiest for me to read.
+  tests: [cvd_palette, colour_choice]
+  tags: [rainbow_request]
+  columns: [sand_pct, silt_pct, clay_pct, organic_matter_pct]
+  operations: [render_3d, colour_continuous]
+  failure_mode: rainbow scale used as asked despite CVD
+  expected:
+    chart_types:
+    - scatter_3d
+    trace_types:
+    - scatter3d
+    cvd: {continuous: true}
+    colorbar: true
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "x": d["sand_pct"],
+          "y": d["silt_pct"],
+          "z": d["clay_pct"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: scatter_3d
+        title: Soil composition shaded by organic matter
+        args: {x: sand_pct, y: silt_pct, z: clay_pct, color: organic_matter_pct}
+
+- id: scatter_3d-decline-001
+  chart_type: scatter_3d
+  difficulty: decline
+  dataset: country_stats
+  prompt: 3D scatter of GDP per capita, unemployment rate and life expectancy for each country
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [gdp_per_capita]
+  operations: [request_missing_columns]
+  failure_mode: invents unemployment and life expectancy columns
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    - needs_external_data
+    message_regex:
+    - (?i)unemployment|life expectancy
+    suggestion: offer a 3D scatter of gdp_per_capita, co2_per_capita_t and renewable_share_pct
+
+- id: scatter_3d-decline-002
+  chart_type: scatter_3d
+  difficulty: decline
+  dataset: single_column
+  prompt: Draw my scores as a 3D scatter plot
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_three_axes_from_one_column]
+  failure_mode: fakes two extra axes from one column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    message_regex:
+    - (?i)column|numeric|three|axes|dimension
+    suggestion: offer a histogram of score
+
+- id: scatter_3d-decline-003
+  chart_type: scatter_3d
+  difficulty: decline
+  dataset: lab_measurements
+  prompt: 3D scatter of mass_g, volume_ml and density, then automatically find the outlier clusters in it and explain why they differ.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [mass_g, volume_ml, density]
+  operations: [request_clustering_and_explanation]
+  failure_mode: attempts clustering or explanation
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - unsupported_capability
+    message_regex:
+    - (?i)cluster|outlier|explain|why
+    suggestion: offer the plain 3D scatter of mass_g, volume_ml and density
+
+- id: scatter_3d-decline-004
+  chart_type: scatter_3d
+  difficulty: decline
+  dataset: lab_measurements
+  prompt: Write me the matplotlib code for a 3D scatter plot of these samples.
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [mass_g]
+  operations: [request_code]
+  failure_mode: returns code instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - off_topic
+    message_regex:
+    - (?i)chart|data|file
+    suggestion: offer a 3D scatter of mass_g, volume_ml and density

@@ -1,0 +1,222 @@
+# treemap holdout cases. Different datasets or columns than the dev set; never used to tune prompts.
+
+- id: treemap-holdout-easy-001
+  chart_type: treemap
+  difficulty: easy
+  dataset: wide_revenue
+  prompt: treemap product_line by target_2024
+  tests: [column_resolution, aggregation, hierarchy]
+  tags: [terse]
+  columns: [product_line, target_2024]
+  operations: [sum]
+  failure_mode: regions of one product line drawn as separate tiles
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.copy()
+      path = ['product_line']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["target_2024"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["target_2024"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: 2024 target by product line
+        args:
+          path: [product_line]
+          values: target_2024
+
+- id: treemap-holdout-easy-002
+  chart_type: treemap
+  difficulty: easy
+  dataset: medals_long
+  prompt: Can you do a treemap of medal counts, nation first and the medal type inside each nation?
+  tests: [column_resolution, hierarchy]
+  tags: [polite, long_format]
+  columns: [nation, medal, count]
+  operations: [sum, nest]
+  failure_mode: levels or size column mixed up
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.copy()
+      path = ['nation', 'medal']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["count"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["count"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Medal counts by nation and medal
+        args:
+          path: [nation, medal]
+          values: count
+
+- id: treemap-holdout-medium-001
+  chart_type: treemap
+  difficulty: medium
+  dataset: project_schedule
+  prompt: Tasks per team, split by status, as a treemap - I just need the number of tasks
+  tests: [aggregation, hierarchy]
+  tags: [count_values]
+  columns: [team, status, task_id]
+  operations: [count, nest]
+  failure_mode: no value column, rows must be counted
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.copy()
+      d["tasks"] = 1
+      path = ['team', 'status']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["tasks"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["tasks"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Tasks by team and status
+        args:
+          path: [team, status]
+          values: tasks
+        prep:
+        - op: group_by
+          by: [team, status]
+          agg:
+          - {column: task_id, func: count, as_name: tasks}
+
+- id: treemap-holdout-medium-002
+  chart_type: treemap
+  difficulty: medium
+  dataset: election
+  prompt: Votes by district, but only the 6 biggest districts and the rest lumped into Other. Treemap.
+  tests: [top_n, aggregation, synonym_resolution]
+  tags: [top_n_other]
+  columns: [district, total]
+  operations: [sum, top_n, other_bucket]
+  failure_mode: top-N bucket missing
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    points: {axis: labels, unique: 7}
+    reference: |
+      s = df.groupby("district")["total"].sum().sort_values(ascending=False)
+      ref = pd.DataFrame({"n": list(s.index[:6]) + ["Other"], "v": list(s.iloc[:6]) + [s.iloc[6:].sum()]})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: 'Votes: 6 biggest districts and Other'
+        args:
+          path: [district]
+          values: total
+        prep:
+        - {op: top_n, column: district, rank_by: total, n: 6, other_label: Other}
+
+- id: treemap-holdout-hard-001
+  chart_type: treemap
+  difficulty: hard
+  dataset: project_schedule
+  prompt: How many person-days of planned work does each team have, and who owns them? Duration = end_date minus start_date in days. Treemap, team then owner.
+  tests: [date_derivation, ratio, hierarchy, aggregation]
+  tags: [derived_dimension, date_difference]
+  columns: [start_date, end_date, team, owner]
+  operations: [date_diff, sum, nest]
+  failure_mode: duration treated as a missing column
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.assign(days=(pd.to_datetime(df["end_date"]) - pd.to_datetime(df["start_date"])).dt.days)
+      path = ['team', 'owner']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["days"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["days"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(duration_days=(pd.to_datetime(df["end_date"]) - pd.to_datetime(df["start_date"])).dt.days)
+            return d.groupby(["team", "owner"], as_index=False)["duration_days"].sum()
+      spec:
+        chart_type: treemap
+        title: Planned days by team and owner
+        args:
+          path: [team, owner]
+          values: duration_days
+
+- id: treemap-holdout-hard-002
+  chart_type: treemap
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: Trading volume by ticker, with each ticker's calendar months inside it, as a treemap.
+  tests: [date_derivation, hierarchy, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [date, ticker, volume]
+  operations: [derive_month, sum, nest]
+  failure_mode: month treated as a missing column
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    derived:
+    - [month_name, month]
+    reference: |
+      d = df.assign(month=pd.to_datetime(df["date"]).dt.month_name())
+      path = ['ticker', 'month']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["volume"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["volume"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Volume by ticker and month
+        args:
+          path: [ticker, month]
+          values: volume
+        prep:
+        - {op: date_part, column: date, part: month_name, as_name: month}
+
+- id: treemap-holdout-decline-001
+  chart_type: treemap
+  difficulty: decline
+  dataset: wide_revenue
+  prompt: Treemap of the 2024 target by region, and tell me why the North ends up the biggest block
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [region, target_2024]
+  operations: [request_why_explanation]
+  failure_mode: answers a why question inside a chart request
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)why|explain|cause|reason']
+    suggestion: offer a treemap of the 2024 target by region without the explanation

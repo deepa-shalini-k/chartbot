@@ -15,7 +15,7 @@ from tests.cvd import MACHADO, delta_e2000, lab
 
 ALLOWED_CATEGORICAL = {c.upper() for c in (*theme.OKABE_ITO, *theme.SAFE, *theme.EXTENDED, theme.OTHER_COLOUR, *pc.qualitative.Safe)
                        if c.startswith("#")}
-NEUTRALS = {"#000000", "#FFFFFF", "#8A8A8A", "#999999", "#666666", "#333333", "#CCCCCC", "#F7F7F7", "#E5E5E5", "#444444", "#808080"}
+NEUTRALS = {"#000000", "#FFFFFF", "#8A8A8A", "#999999", "#666666", "#333333", "#CCCCCC", "#F7F7F7", "#E5E5E5", "#444444", "#808080", theme.CONNECTOR_GREY.upper()}
 REJECT_SCALES = ["Jet", "Rainbow", "Hsv", "Turbo", "Portland", "RdYlGn", "Bluered", "Picnic", "Electric"]
 MIN_END_DISTANCE = 25.0   # CIEDE2000 between a scale's end colours, under every simulated vision
 LIGHTNESS_SLACK = 3.0     # L* may wobble by this much and still count as monotone
@@ -143,7 +143,8 @@ def redundant_encoding(fig_dict: dict) -> tuple[bool, str]:
     symbols = {(t.get("marker") or {}).get("symbol") for t in traces if (t.get("marker") or {}).get("symbol")}
     patterns = {((t.get("marker") or {}).get("pattern") or {}).get("shape") for t in traces
                 if ((t.get("marker") or {}).get("pattern") or {}).get("shape")}
-    labelled = [t for t in traces if "text" in str(t.get("mode") or "") or _strings(t.get("text")) or t.get("texttemplate")]
+    patterns |= {(t.get("fillpattern") or {}).get("shape") for t in traces if (t.get("fillpattern") or {}).get("shape")}
+    labelled = [t for t in traces if "text" in str(t.get("mode") or "") or t.get("text") is not None or t.get("texttemplate")]
     notes = (fig_dict.get("layout") or {}).get("annotations") or []
     if len(dashes) > 1 or len(symbols) > 1 or len(patterns) > 1:
         return True, "dash, symbol or pattern differs between series"

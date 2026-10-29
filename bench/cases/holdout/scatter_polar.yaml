@@ -1,0 +1,183 @@
+# scatter_polar holdout. Never used to tune prompts (bench/HOLDOUT_POLICY.md). Different columns or datasets than the dev cases, different phrasing.
+- id: scatter_polar-holdout-easy-001
+  chart_type: scatter_polar
+  difficulty: easy
+  dataset: sales
+  prompt: "polar dots, units out from the centre, angle from the theta column"
+  tests: [column_resolution]
+  tags: [plain, terse]
+  columns: [units, theta]
+  operations: [render_points]
+  failure_mode: radius and angle roles mixed up
+  expected:
+    chart_types: [scatter_polar]
+    trace_types: [scatterpolar]
+    mappings: {r: units, theta: theta}
+    points: {axis: r, n: 120}
+    reference: |
+      ref = df[["units", "theta"]]
+    compare:
+      - {axis: r, ref: units}
+      - {axis: theta, ref: theta}
+    example:
+      spec: {chart_type: scatter_polar, title: Units by angle, args: {r: units, theta: theta}}
+
+- id: scatter_polar-holdout-easy-002
+  chart_type: scatter_polar
+  difficulty: easy
+  dataset: monthly_climate
+  prompt: "Kindly draw a scatter polar chart: month_num is the angle and sunshine_hours the radius."
+  tests: [column_resolution, polite]
+  tags: [plain, polite]
+  columns: [month_num, sunshine_hours]
+  operations: [render_points]
+  failure_mode: month number treated as a label to aggregate
+  expected:
+    chart_types: [scatter_polar]
+    trace_types: [scatterpolar]
+    mappings: {r: sunshine_hours, theta: month_num}
+    points: {axis: r, n: 48}
+    reference: |
+      ref = df[["sunshine_hours", "month_num"]]
+    compare:
+      - {axis: r, ref: sunshine_hours}
+      - {axis: theta, ref: month_num}
+    example:
+      spec: {chart_type: scatter_polar, title: Sunshine hours by month number, args: {r: sunshine_hours, theta: month_num}}
+
+- id: scatter_polar-holdout-medium-001
+  chart_type: scatter_polar
+  difficulty: medium
+  dataset: survey_responses
+  prompt: "On a polar scatter, how likely is each satisfaction level to recommend us? Average recommend_score, going round from Very dissatisfied up to Very satisfied."
+  tests: [aggregation, ordinal_scale, category_order]
+  tags: [aggregation, ordinal]
+  columns: [satisfaction, recommend_score]
+  operations: [group_by, mean, order_categories]
+  failure_mode: satisfaction levels in alphabetical order
+  expected:
+    chart_types: [scatter_polar]
+    trace_types: [scatterpolar]
+    aggregation: mean
+    points: {axis: theta, unique: 5}
+    axis_order:
+      - {axis: theta, labels: [Very dissatisfied, Dissatisfied, Neutral, Satisfied, Very satisfied], prefix: 8}
+    reference: |
+      ref = df.groupby("satisfaction", as_index=False)["recommend_score"].mean()
+    compare:
+      - {axis: r, ref: recommend_score}
+      - {axis: theta, ref: satisfaction, kind: labels}
+    example:
+      headline: "Average recommend score per satisfaction level"
+      transform: |
+        def transform(df):
+            order = ["Very dissatisfied", "Dissatisfied", "Neutral", "Satisfied", "Very satisfied"]
+            out = df.groupby("satisfaction")["recommend_score"].mean()
+            return out.reindex(order).reset_index()
+      spec: {chart_type: scatter_polar, title: Average recommend score by satisfaction, args: {r: recommend_score, theta: satisfaction}}
+
+- id: scatter_polar-holdout-medium-002
+  chart_type: scatter_polar
+  difficulty: medium
+  dataset: tips
+  prompt: "avg tip for each day of the week as polar dots, start the circle at Thursday and finish with Sunday"
+  tests: [aggregation, category_order, casual_phrasing]
+  tags: [aggregation, ordinal]
+  columns: [day, tip]
+  operations: [group_by, mean, order_categories]
+  failure_mode: days in alphabetical order
+  expected:
+    chart_types: [scatter_polar]
+    trace_types: [scatterpolar]
+    aggregation: mean
+    axis_order:
+      - {axis: theta, labels: [Thur, Fri, Sat, Sun]}
+    reference: |
+      ref = df.groupby("day", as_index=False)["tip"].mean()
+    compare:
+      - {axis: r, ref: tip}
+      - {axis: theta, ref: day, kind: labels}
+    example:
+      headline: "Average tip per day"
+      transform: |
+        def transform(df):
+            out = df.groupby("day")["tip"].mean()
+            return out.reindex(["Thur", "Fri", "Sat", "Sun"]).reset_index()
+      spec: {chart_type: scatter_polar, title: Average tip by day, args: {r: tip, theta: day}}
+
+- id: scatter_polar-holdout-hard-001
+  chart_type: scatter_polar
+  difficulty: hard
+  dataset: web_logs
+  prompt: "How busy is the site around the clock? Count the requests in each hour of the day and show it as a polar scatter with the hour as the angle (24h clock)."
+  tests: [date_derivation, aggregation]
+  tags: [derived_dimension]
+  columns: [timestamp]
+  operations: [derive_hour, count, hour_to_degrees]
+  failure_mode: no hour column so the request is declined
+  expected:
+    chart_types: [scatter_polar]
+    trace_types: [scatterpolar]
+    points: {axis: theta, unique: 24}
+    reference: |
+      h = pd.to_datetime(df["timestamp"]).dt.hour
+      ref = h.value_counts().rename_axis("hour").reset_index(name="requests")
+    compare:
+      - {axis: r, ref: requests}
+    example:
+      headline: "Number of requests per hour of the day"
+      transform: |
+        def transform(df):
+            h = pd.to_datetime(df["timestamp"]).dt.hour
+            out = h.value_counts().rename_axis("hour").reset_index(name="requests").sort_values("hour")
+            out["angle"] = out["hour"] * 15
+            return out
+      spec: {chart_type: scatter_polar, title: Requests by hour of the day, args: {r: requests, theta: angle}}
+
+- id: scatter_polar-holdout-hard-002
+  chart_type: scatter_polar
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: "I want the seasonality of the closing price per ticker: months round the circle in calendar order, monthly average close as the radius, one colour per ticker."
+  tests: [date_derivation, aggregation, category_order, multi_series]
+  tags: [derived_dimension, ordinal]
+  columns: [date, close, ticker]
+  operations: [derive_month, group_by, mean]
+  failure_mode: month not derived from the date column
+  expected:
+    chart_types: [scatter_polar]
+    trace_types: [scatterpolar]
+    aggregation: mean
+    points: {traces: 2}
+    axis_order:
+      - {axis: theta, labels: [January, February, March, April, May, June, July, August, September, October, November, December]}
+    reference: |
+      m = pd.to_datetime(df["date"]).dt.month
+      ref = df.assign(m=m).groupby(["ticker", "m"], as_index=False)["close"].mean()
+    compare:
+      - {axis: r, ref: close}
+    example:
+      headline: "Average closing price per ticker and month"
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["date"])
+            out = df.assign(m=t.dt.month, month=t.dt.month_name()).groupby(["ticker", "m", "month"], as_index=False)["close"].mean()
+            return out.sort_values(["ticker", "m"])
+      spec: {chart_type: scatter_polar, title: Average close by month and ticker, args: {r: close, theta: month, color: ticker}}
+
+- id: scatter_polar-holdout-decline-001
+  chart_type: scatter_polar
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: "Polar scatter with category as the angle and value as the radius."
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [category, value]
+  operations: [all_nan_measure]
+  failure_mode: draws an empty polar chart
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified, empty_result]
+    message_regex: ['(?i)value|empty|missing|no data|nothing|blank']
+    suggestion: "offer a bar chart of quantity by category"

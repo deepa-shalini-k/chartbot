@@ -1,0 +1,183 @@
+# scatter. Holdout cases (7). Different datasets or columns than the dev cases, and a different voice. Never used to tune prompts.
+- id: scatter-holdout-easy-001
+  chart_type: scatter
+  difficulty: easy
+  dataset: tiny_scores
+  prompt: "Does studying more raise marks? Dots please, hours_studied across and score up."
+  tests: [column_resolution, small_data]
+  tags: [question_style]
+  columns: [hours_studied, score]
+  operations: [plot_raw_rows]
+  failure_mode: wrong axes on a tiny table
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: hours_studied, y: score}
+    points: {axis: x, n: 8}
+    reference: |
+      ref = df[["hours_studied", "score"]]
+    compare:
+      - {axis: x, ref: hours_studied}
+      - {axis: y, ref: score}
+    example:
+      spec: {chart_type: scatter, title: Score against hours studied, args: {x: hours_studied, y: score}}
+
+- id: scatter-holdout-easy-002
+  chart_type: scatter
+  difficulty: easy
+  dataset: monthly_climate
+  prompt: "sunshine_hours (x) vs avg_temp_c (y), a different colour for every city"
+  tests: [column_resolution, legend]
+  tags: [terse]
+  columns: [sunshine_hours, avg_temp_c, city]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: city colour dropped
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: sunshine_hours, y: avg_temp_c, color: city}
+    legend: true
+    reference: |
+      ref = df[["sunshine_hours", "avg_temp_c"]]
+    compare:
+      - {axis: x, ref: sunshine_hours}
+      - {axis: y, ref: avg_temp_c}
+    example:
+      spec: {chart_type: scatter, title: Temperature against sunshine by city, args: {x: sunshine_hours, y: avg_temp_c, color: city}}
+
+- id: scatter-holdout-medium-001
+  chart_type: scatter
+  difficulty: medium
+  dataset: web_logs
+  prompt: "From the server log I only want mobile visitors whose request went through fine (HTTP 200). Page size against how slow it was."
+  tests: [synonym_resolution, filter]
+  tags: [two_filters, loose_reference]
+  columns: [device, status_code, bytes, response_ms]
+  operations: [filter, filter]
+  failure_mode: only one of the two filters applied
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: bytes, y: response_ms}
+    reference: |
+      d = df[(df["device"] == "mobile") & (df["status_code"] == 200)]
+      ref = d[["bytes", "response_ms"]]
+    compare:
+      - {axis: x, ref: bytes}
+      - {axis: y, ref: response_ms}
+    example:
+      spec:
+        chart_type: scatter
+        title: Response time against page size for successful mobile requests
+        args: {x: bytes, y: response_ms}
+        prep:
+          - {op: filter, column: device, operator: "==", value: mobile}
+          - {op: filter, column: status_code, operator: "==", value: "200"}
+
+- id: scatter-holdout-medium-002
+  chart_type: scatter
+  difficulty: medium
+  dataset: org_budget
+  prompt: "Budget v spend for the Engineering teams - label the dots with team names so the board can see who overspent."
+  tests: [filter, column_resolution, title_labels]
+  tags: [audience]
+  columns: [division, team, budget_k, spend_k]
+  operations: [filter, label_points]
+  failure_mode: other divisions included or labels missing
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    mappings: {x: budget_k, y: spend_k, text: team}
+    points: {axis: x, n: 8}
+    reference: |
+      d = df[df["division"] == "Engineering"]
+      ref = d[["budget_k", "spend_k"]]
+    compare:
+      - {axis: x, ref: budget_k}
+      - {axis: y, ref: spend_k}
+    example:
+      spec:
+        chart_type: scatter
+        title: Budget and spend for Engineering teams
+        args: {x: budget_k, y: spend_k, text: team}
+        prep:
+          - {op: filter, column: division, operator: "==", value: Engineering}
+
+- id: scatter-holdout-hard-001
+  chart_type: scatter
+  difficulty: hard
+  dataset: web_logs
+  prompt: "p50 latency by hour-of-day, dots, from the log timestamps"
+  tests: [date_derivation, aggregation]
+  tags: [derived_dimension, jargon]
+  columns: [timestamp, response_ms]
+  operations: [derive_hour, median, group_by]
+  failure_mode: claims there is no hour column
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    derived: [[hour]]
+    aggregation: median
+    reference: |
+      d = df.copy()
+      d["hour"] = pd.to_datetime(d["timestamp"]).dt.hour
+      ref = d.groupby("hour", as_index=False)["response_ms"].median()
+    compare:
+      - {axis: x, ref: hour}
+      - {axis: y, ref: response_ms}
+    example:
+      spec:
+        chart_type: scatter
+        title: Median response time by hour of day
+        args: {x: timestamp_hour, y: response_ms}
+        prep:
+          - {op: date_part, column: timestamp, part: hour}
+          - op: group_by
+            by: [timestamp_hour]
+            agg:
+              - {column: response_ms, func: median}
+
+- id: scatter-holdout-hard-002
+  chart_type: scatter
+  difficulty: hard
+  dataset: gapminder_wide
+  prompt: "Across countries, how many times richer did each become between 1952 and 2007 (GDP per capita ratio) versus how many extra years of life people gained? Ratio on x, years gained on y."
+  tests: [ratio, column_resolution]
+  tags: [derived_dimension, wide]
+  columns: [gdpPercap_1952, gdpPercap_2007, lifeExp_1952, lifeExp_2007]
+  operations: [ratio, difference]
+  failure_mode: claims growth ratio and gain columns do not exist
+  expected:
+    chart_types: [scatter]
+    trace_types: [scatter, scattergl]
+    points: {axis: x, n: 142}
+    reference: |
+      ref = pd.DataFrame({"growth": df["gdpPercap_2007"] / df["gdpPercap_1952"], "gain": df["lifeExp_2007"] - df["lifeExp_1952"]})
+    compare:
+      - {axis: x, ref: growth}
+      - {axis: y, ref: gain}
+    example:
+      transform: |
+        def transform(df):
+            out = df[["country"]].copy()
+            out["gdp_growth_ratio"] = df["gdpPercap_2007"] / df["gdpPercap_1952"]
+            out["life_years_gained"] = df["lifeExp_2007"] - df["lifeExp_1952"]
+            return out.dropna().reset_index(drop=True)
+      spec: {chart_type: scatter, title: Wealth growth against life expectancy gain 1952 to 2007, args: {x: gdp_growth_ratio, y: life_years_gained, hover_name: country}}
+
+- id: scatter-holdout-decline-001
+  chart_type: scatter
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: "scatter of quantity against value for the three categories"
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [quantity, value, category]
+  operations: [request_empty_measure]
+  failure_mode: draws an empty chart or invents values
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)\bvalue\b']
+    suggestion: "offer a bar chart of quantity by category"

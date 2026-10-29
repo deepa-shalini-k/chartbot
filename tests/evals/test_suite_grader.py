@@ -108,7 +108,7 @@ def test_selection_filters_limit_and_holdout_default():
     assert any(c.split == "holdout" for c in selection.select(cases, include_holdout=True))
     assert len(selection.select(cases, limit=10)) == 10
     spread = selection.select(cases, source="suite", spread_types=True)
-    assert [selection.chart_type_of(c) for c in spread[:1]] == ["imshow"]
+    assert [selection.chart_type_of(c) for c in spread[:1]] == ["scatter"]
     one = selection.select(cases, ids=["imshow-hard-001"])
     assert [c.case_id for c in one] == ["imshow-hard-001"]
     assert all(selection.difficulty_of(c) == "decline" for c in selection.select(cases, difficulties=["decline"]))

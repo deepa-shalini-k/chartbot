@@ -1,0 +1,230 @@
+# line_3d holdout cases: different datasets or columns, deliberately different phrasing from dev. Never used to tune prompts.
+
+- id: line_3d-holdout-easy-001
+  chart_type: line_3d
+  difficulty: easy
+  dataset: stocks
+  prompt: 'line_3d: date, GOOG, AAPL'
+  tests: [column_resolution, date_parsing]
+  tags: [terse]
+  columns: [date, GOOG, AAPL]
+  operations: [render_3d_line]
+  failure_mode: wide price columns melted instead of used as axes
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: date, y: GOOG, z: AAPL}
+    reference: |
+      d = df.copy()
+      ref = pd.DataFrame({
+          "y": d["GOOG"],
+          "z": d["AAPL"],
+      })
+    compare:
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: GOOG and AAPL over time
+        args: {x: date, y: GOOG, z: AAPL}
+
+- id: line_3d-holdout-easy-002
+  chart_type: line_3d
+  difficulty: easy
+  dataset: gapminder
+  prompt: Could I have a three dimensional line graph of Canada, with year, gdpPercap and pop on the three axes?
+  tests: [column_resolution, filter]
+  tags: [polite]
+  columns: [country, year, gdpPercap, pop]
+  operations: [filter, render_3d_line]
+  failure_mode: Canada filter missed
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: year, y: gdpPercap, z: pop}
+    reference: |
+      d = df[df["country"] == "Canada"]
+      ref = pd.DataFrame({
+          "x": d["year"],
+          "y": d["gdpPercap"],
+          "z": d["pop"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: 'Canada: GDP per capita and population over time'
+        args: {x: year, y: gdpPercap, z: pop}
+        prep:
+        - {op: filter, column: country, operator: ==, value: Canada}
+
+- id: line_3d-holdout-medium-001
+  chart_type: line_3d
+  difficulty: medium
+  dataset: stocks
+  prompt: Q1 2018 only, MSFT and FB against the date as a 3D line
+  tests: [filter, date_parsing]
+  tags: [terse]
+  columns: [date, MSFT, FB]
+  operations: [filter_between_dates]
+  failure_mode: date range not applied
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    mappings: {x: date, y: MSFT, z: FB}
+    reference: |
+      d = df[(pd.to_datetime(df["date"]) >= "2018-01-01") & (pd.to_datetime(df["date"]) <= "2018-03-31")]
+      ref = pd.DataFrame({
+          "y": d["MSFT"],
+          "z": d["FB"],
+      })
+    compare:
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: MSFT and FB in Q1 2018
+        args: {x: date, y: MSFT, z: FB}
+        prep:
+        - {op: filter, column: date, operator: between, values: ['2018-01-01', '2018-03-31']}
+
+- id: line_3d-holdout-medium-002
+  chart_type: line_3d
+  difficulty: medium
+  dataset: country_stats
+  prompt: 'Europe''s countries over the years: put population on y and GDP per head on z, a line each.'
+  tests: [filter, synonym_resolution, multi_series]
+  tags: [synonyms]
+  columns: [continent, country, year, population_m, gdp_per_capita]
+  operations: [filter, line_per_series]
+  failure_mode: continent filter missed
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      d = df[df["continent"] == "Europe"]
+      ref = pd.DataFrame({
+          "x": d["year"],
+          "y": d["population_m"],
+          "z": d["gdp_per_capita"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      spec:
+        chart_type: line_3d
+        title: 'Europe: population and GDP per head over time'
+        args: {x: year, y: population_m, z: gdp_per_capita, color: country}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Europe}
+
+- id: line_3d-holdout-hard-001
+  chart_type: line_3d
+  difficulty: hard
+  dataset: web_logs
+  prompt: Each device type gets a line. Hour of the day along x, number of hits up y, and the median response time on z.
+  tests: [date_derivation, aggregation, multi_series]
+  tags: [derived_dimension]
+  columns: [timestamp, device, response_ms]
+  operations: [derive_hour, count, median, group]
+  failure_mode: app claims there is no hour column
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      t = pd.to_datetime(df["timestamp"])
+      g = df.assign(hour=t.dt.hour).groupby(["device", "hour"], as_index=False).agg(hits=("response_ms", "size"), median_ms=("response_ms", "median"))
+      d = g
+      ref = pd.DataFrame({
+          "x": g["hour"],
+          "y": g["hits"],
+          "z": g["median_ms"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["timestamp"])
+            return df.assign(hour=t.dt.hour).groupby(["device", "hour"], as_index=False).agg(hits=("response_ms", "size"), median_ms=("response_ms", "median"))
+      spec:
+        chart_type: line_3d
+        title: Hits and median response time by hour and device
+        args: {x: hour, y: hits, z: median_ms, color: device}
+
+- id: line_3d-holdout-hard-002
+  chart_type: line_3d
+  difficulty: hard
+  dataset: lab_measurements
+  prompt: By lab group, trace batch number (x) against the average absorbance (y) and the 90th percentile of concentration_mm (z).
+  tests: [aggregation, percentile, multi_series]
+  tags: []
+  columns: [group, batch, absorbance, concentration_mm]
+  operations: [mean, percentile, group]
+  failure_mode: percentile or grouping by batch missed
+  expected:
+    chart_types:
+    - line_3d
+    trace_types:
+    - scatter3d
+    legend: true
+    reference: |
+      g = df.groupby(["group", "batch"], as_index=False).agg(avg_abs=("absorbance", "mean"), p90_conc=("concentration_mm", lambda s: s.quantile(0.9)))
+      d = g
+      ref = pd.DataFrame({
+          "x": g["batch"],
+          "y": g["avg_abs"],
+          "z": g["p90_conc"],
+      })
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            return df.groupby(["group", "batch"], as_index=False).agg(avg_abs=("absorbance", "mean"), p90_conc=("concentration_mm", lambda s: s.quantile(0.9)))
+      spec:
+        chart_type: line_3d
+        title: Absorbance and concentration percentile by batch and group
+        args: {x: batch, y: avg_abs, z: p90_conc, color: group}
+
+- id: line_3d-holdout-decline-001
+  chart_type: line_3d
+  difficulty: decline
+  dataset: country_stats
+  prompt: What is a 3D line chart actually good for? Explain it to me.
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [year]
+  operations: [general_question]
+  failure_mode: answers the general question instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - off_topic
+    message_regex:
+    - (?i)only|chart|data|file
+    suggestion: offer a 3D line of year, co2_per_capita_t and gdp_per_capita

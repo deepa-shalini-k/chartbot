@@ -1,0 +1,723 @@
+# line_ternary (ternary line chart, a + b + c, rows joined in file order, one line per colour group). Same data requirements as
+# scatter_ternary: three non-negative parts of a whole, ready-made only in soil_composition, election, medals_wide, experiment and stocks;
+# elsewhere built by a transform. Line order follows the row order, so path cases sort by time or by a key. NOTE: the grader compares sorted
+# multisets of a, b and c, so it checks the values drawn but not their order along the line.
+# Counts per bucket: dev easy 5, medium 5, hard 6, cvd 3, decline 4; holdout easy 2, medium 2, hard 2, decline 1.
+
+- id: line_ternary-easy-001
+  chart_type: line_ternary
+  difficulty: easy
+  dataset: soil_composition
+  prompt: Line ternary of sand_pct, silt_pct and clay_pct
+  tests: [column_resolution]
+  tags: [ternary]
+  columns: [sand_pct, silt_pct, clay_pct]
+  operations: [render_ternary_line]
+  failure_mode: three composition columns not mapped to the corners
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: sand_pct, b: silt_pct, c: clay_pct}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 150}
+    reference: |
+      d = df
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Soil texture path
+        args: {a: sand_pct, b: silt_pct, c: clay_pct}
+
+- id: line_ternary-easy-002
+  chart_type: line_ternary
+  difficulty: easy
+  dataset: soil_composition
+  prompt: Join the sites with lines on a ternary diagram of sand, silt and clay, one line per soil_type
+  tests: [synonym_resolution, multi_series]
+  tags: [ternary]
+  columns: [sand_pct, silt_pct, clay_pct, soil_type]
+  operations: [render_ternary_line]
+  failure_mode: one line per soil type not split by colour
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 150, traces: 3}
+    legend: true
+    reference: |
+      d = df
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Soil texture by soil type
+        args: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+
+- id: line_ternary-easy-003
+  chart_type: line_ternary
+  difficulty: easy
+  dataset: medals_wide
+  prompt: ternary line of gold, silver, bronze
+  tests: [small_data, column_resolution]
+  tags: [ternary, terse]
+  columns: [gold, silver, bronze]
+  operations: [render_ternary_line]
+  failure_mode: medal columns not mapped to the corners
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: gold, b: silver, c: bronze}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 3}
+    reference: |
+      ref = df[["gold", "silver", "bronze"]].rename(columns={"gold": "a", "silver": "b", "bronze": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Medal mix
+        args: {a: gold, b: silver, c: bronze}
+
+- id: line_ternary-easy-004
+  chart_type: line_ternary
+  difficulty: easy
+  dataset: soil_composition
+  prompt: Ternary line chart of the three soil fractions, with the site id shown on hover
+  tests: [column_resolution, synonym_resolution]
+  tags: [ternary]
+  columns: [sand_pct, silt_pct, clay_pct, site]
+  operations: [render_ternary_line]
+  failure_mode: hover role ignored
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: sand_pct, b: silt_pct, c: clay_pct, hover_name: site}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 150}
+    reference: |
+      d = df
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Soil texture path by site
+        args: {a: sand_pct, b: silt_pct, c: clay_pct, hover_name: site}
+
+- id: line_ternary-easy-005
+  chart_type: line_ternary
+  difficulty: easy
+  dataset: stocks
+  prompt: Draw a line ternary using the GOOG, AAPL and AMZN columns, in the order the weeks are listed
+  tests: [column_resolution, small_data]
+  tags: [ternary]
+  columns: [GOOG, AAPL, AMZN]
+  operations: [render_ternary_line]
+  failure_mode: price columns not mapped to the corners
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: GOOG, b: AAPL, c: AMZN}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 105}
+    reference: |
+      ref = df[["GOOG", "AAPL", "AMZN"]].rename(columns={"GOOG": "a", "AAPL": "b", "AMZN": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: GOOG, AAPL and AMZN weekly path
+        args: {a: GOOG, b: AAPL, c: AMZN}
+
+- id: line_ternary-medium-001
+  chart_type: line_ternary
+  difficulty: medium
+  dataset: soil_composition
+  prompt: ternary line for sandy soils only
+  tests: [filter, casual_phrasing]
+  tags: [ternary, terse]
+  columns: [sand_pct, silt_pct, clay_pct, soil_type]
+  operations: [filter]
+  failure_mode: soil_type filter dropped
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: sand_pct, b: silt_pct, c: clay_pct}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 32}
+    reference: |
+      d = df[df["soil_type"] == "Sandy"]
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Sandy soil texture path
+        args: {a: sand_pct, b: silt_pct, c: clay_pct}
+        prep:
+        - {op: filter, column: soil_type, operator: ==, value: Sandy}
+
+- id: line_ternary-medium-002
+  chart_type: line_ternary
+  difficulty: medium
+  dataset: soil_composition
+  prompt: Order the sites from least to most organic_matter_pct and join them in that order on a sand, silt, clay ternary line chart.
+  tests: [sorting]
+  tags: [ternary]
+  columns: [sand_pct, silt_pct, clay_pct, organic_matter_pct]
+  operations: [sort]
+  failure_mode: line joins sites in file order, not by organic matter
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 150}
+    reference: |
+      d = df
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Soil texture ordered by organic matter
+        args: {a: sand_pct, b: silt_pct, c: clay_pct}
+        prep:
+        - {op: sort, column: organic_matter_pct, ascending: true}
+
+- id: line_ternary-medium-003
+  chart_type: line_ternary
+  difficulty: medium
+  dataset: soil_composition
+  prompt: How does the average texture of each soil type change with depth? One line per soil type, from the shallowest layer to the deepest.
+  tests: [aggregation, sorting, multi_series]
+  tags: [ternary]
+  columns: [sand_pct, silt_pct, clay_pct, soil_type, depth_cm]
+  operations: [group_by, mean, sort]
+  failure_mode: individual sites plotted instead of depth averages
+  expected:
+    chart_types: [line_ternary]
+    aggregation: mean
+    trace_types: [scatterternary]
+    points: {axis: a, n: 12, traces: 3}
+    reference: |
+      ref = df.groupby(["soil_type", "depth_cm"])[["sand_pct", "silt_pct", "clay_pct"]].mean().rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Average texture by depth and soil type
+        args: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+        prep:
+        - op: group_by
+          by: [soil_type, depth_cm]
+          agg:
+          - {column: sand_pct, func: mean}
+          - {column: silt_pct, func: mean}
+          - {column: clay_pct, func: mean}
+        - {op: sort, column: depth_cm, ascending: true}
+
+- id: line_ternary-medium-004
+  chart_type: line_ternary
+  difficulty: medium
+  dataset: soil_composition
+  prompt: tenery line plot of the soil mix, neutral to alkaline sites only (ph 7 or more), coloured by soil type
+  tests: [typo_tolerance, filter, multi_series]
+  tags: [ternary]
+  columns: [sand_pct, silt_pct, clay_pct, ph, soil_type]
+  operations: [filter_numeric]
+  failure_mode: typo in 'ternary' or ph threshold missed
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+    trace_types: [scatterternary]
+    reference: |
+      d = df[df["ph"] >= 7]
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Soil texture at pH 7 and above
+        args: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+        prep:
+        - {op: filter, column: ph, operator: '>=', value: '7'}
+
+- id: line_ternary-medium-005
+  chart_type: line_ternary
+  difficulty: medium
+  dataset: soil_composition
+  prompt: Just the Clay and Sandy soils please, a line for each, on the sand silt clay triangle
+  tests: [filter, multi_series]
+  tags: [ternary]
+  columns: [sand_pct, silt_pct, clay_pct, soil_type]
+  operations: [filter_in]
+  failure_mode: Loam rows included
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 72, traces: 2}
+    reference: |
+      d = df[df["soil_type"].isin(["Clay", "Sandy"])]
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Clay and sandy soils
+        args: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+        prep:
+        - op: filter
+          column: soil_type
+          operator: in
+          values: [Clay, Sandy]
+
+- id: line_ternary-hard-001
+  chart_type: line_ternary
+  difficulty: hard
+  dataset: gapminder
+  prompt: Trace how the world's population has been split between Asia, Europe and Africa (corners in that order) year by year, as a line through
+    time on a ternary chart.
+  tests: [pivot, ratio, filter, aggregation, sorting]
+  tags: [ternary]
+  columns: [year, continent, pop]
+  operations: [filter, pivot, sum, ratio, sort]
+  failure_mode: continents not pivoted into three share columns or years out of order
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 12}
+    references:
+      percent: |
+        d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
+        p = d.pivot_table(index="year", columns="continent", values="pop", aggfunc="sum")
+        p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["Asia", "Europe", "Africa"]].rename(columns={"Asia": "a", "Europe": "b", "Africa": "c"})
+      fraction: |
+        d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
+        p = d.pivot_table(index="year", columns="continent", values="pop", aggfunc="sum")
+        p = p.div(p.sum(axis=1), axis=0) * 1
+        ref = p[["Asia", "Europe", "Africa"]].rename(columns={"Asia": "a", "Europe": "b", "Africa": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
+            p = d.pivot_table(index="year", columns="continent", values="pop", aggfunc="sum")
+            p = p.div(p.sum(axis=1), axis=0) * 100
+            return p[["Asia", "Europe", "Africa"]].sort_index().reset_index()
+      spec:
+        chart_type: line_ternary
+        title: Population split between Asia, Europe and Africa (%)
+        args: {a: Asia, b: Europe, c: Africa, hover_name: year}
+
+- id: line_ternary-hard-002
+  chart_type: line_ternary
+  difficulty: hard
+  dataset: web_logs
+  prompt: Day by day over the two weeks, what share of the hits came from desktop, mobile and tablet? Draw the path of the daily device mix on
+    a ternary chart.
+  tests: [date_derivation, pivot, ratio, sorting]
+  tags: [derived_dimension, negative_control]
+  columns: [timestamp, device]
+  operations: [derive_day, pivot, count, ratio]
+  failure_mode: app says there is no day column
+  expected:
+    chart_types: [line_ternary]
+    derived:
+    - [day]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 14}
+    references:
+      percent: |
+        day = pd.to_datetime(df["timestamp"]).dt.date
+        p = pd.crosstab(day, df["device"])
+        p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["desktop", "mobile", "tablet"]].rename(columns={"desktop": "a", "mobile": "b", "tablet": "c"})
+      fraction: |
+        day = pd.to_datetime(df["timestamp"]).dt.date
+        p = pd.crosstab(day, df["device"])
+        p = p.div(p.sum(axis=1), axis=0) * 1
+        ref = p[["desktop", "mobile", "tablet"]].rename(columns={"desktop": "a", "mobile": "b", "tablet": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            day = pd.to_datetime(df["timestamp"]).dt.date
+            p = pd.crosstab(day, df["device"])
+            p = p.div(p.sum(axis=1), axis=0) * 100
+            return p[["desktop", "mobile", "tablet"]].sort_index().reset_index().rename(columns={"timestamp": "day"})
+      spec:
+        chart_type: line_ternary
+        title: Daily device mix (%)
+        args: {a: desktop, b: mobile, c: tablet, hover_name: day}
+
+- id: line_ternary-hard-003
+  chart_type: line_ternary
+  difficulty: hard
+  dataset: orders
+  prompt: Group the payment methods into cards (Credit Card, Debit Card), digital (UPI, Net Banking, Gift Card) and cash (Cash on Delivery). Then
+    follow the monthly mix of the three groups as a line on a ternary chart.
+  tests: [date_derivation, string_cleaning, pivot, ratio, sorting]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, payment_method, order_id]
+  operations: [derive_month, recode, pivot, count, ratio]
+  failure_mode: month and payment groups assumed to be columns
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 24}
+    references:
+      percent: |
+        m = pd.to_datetime(df["order_date"]).dt.to_period("M")
+        grp = df["payment_method"].map({"Credit Card": "cards", "Debit Card": "cards", "UPI": "digital", "Net Banking": "digital", "Gift Card": "digital", "Cash on Delivery": "cash"})
+        p = pd.crosstab(m, grp)
+        p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["cards", "digital", "cash"]].rename(columns={"cards": "a", "digital": "b", "cash": "c"})
+      fraction: |
+        m = pd.to_datetime(df["order_date"]).dt.to_period("M")
+        grp = df["payment_method"].map({"Credit Card": "cards", "Debit Card": "cards", "UPI": "digital", "Net Banking": "digital", "Gift Card": "digital", "Cash on Delivery": "cash"})
+        p = pd.crosstab(m, grp)
+        p = p.div(p.sum(axis=1), axis=0) * 1
+        ref = p[["cards", "digital", "cash"]].rename(columns={"cards": "a", "digital": "b", "cash": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            m = pd.to_datetime(df["order_date"]).dt.to_period("M")
+            grp = df["payment_method"].map({"Credit Card": "cards", "Debit Card": "cards", "UPI": "digital", "Net Banking": "digital", "Gift Card": "digital", "Cash on Delivery": "cash"})
+            p = pd.crosstab(m, grp)
+            p = p.div(p.sum(axis=1), axis=0) * 100
+            p.index = p.index.astype(str)
+            return p[["cards", "digital", "cash"]].sort_index().reset_index().rename(columns={"order_date": "month"})
+      spec:
+        chart_type: line_ternary
+        title: Monthly payment mix (%)
+        args: {a: cards, b: digital, c: cash, hover_name: month}
+
+- id: line_ternary-hard-004
+  chart_type: line_ternary
+  difficulty: hard
+  dataset: conversion_funnel
+  prompt: Looking only at the Visit stage, follow month by month how the visits split between Search, Email and Social. Ternary line, corners
+    in that order.
+  tests: [filter, pivot, ratio, sorting]
+  tags: [ternary]
+  columns: [month, channel, stage, users]
+  operations: [filter, pivot, sum, ratio]
+  failure_mode: stage filter missed or channels not pivoted
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 6}
+    references:
+      percent: |
+        d = df[df["stage"] == "Visit"]
+        p = d.pivot_table(index="month", columns="channel", values="users", aggfunc="sum")
+        p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["Search", "Email", "Social"]].rename(columns={"Search": "a", "Email": "b", "Social": "c"})
+      fraction: |
+        d = df[df["stage"] == "Visit"]
+        p = d.pivot_table(index="month", columns="channel", values="users", aggfunc="sum")
+        p = p.div(p.sum(axis=1), axis=0) * 1
+        ref = p[["Search", "Email", "Social"]].rename(columns={"Search": "a", "Email": "b", "Social": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["stage"] == "Visit"]
+            p = d.pivot_table(index="month", columns="channel", values="users", aggfunc="sum")
+            p = p.div(p.sum(axis=1), axis=0) * 100
+            return p[["Search", "Email", "Social"]].sort_index().reset_index()
+      spec:
+        chart_type: line_ternary
+        title: Monthly channel mix of visits (%)
+        args: {a: Search, b: Email, c: Social, hover_name: month}
+
+- id: line_ternary-hard-005
+  chart_type: line_ternary
+  difficulty: hard
+  dataset: stocks
+  prompt: Each week, what fraction of the combined GOOG + AAPL + AMZN price does each one make up? Plot the path of those three fractions on a
+    ternary line chart.
+  tests: [ratio, sorting]
+  tags: [ternary]
+  columns: [GOOG, AAPL, AMZN]
+  operations: [ratio, normalise_rows]
+  failure_mode: raw prices plotted instead of shares of the combined price
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 105}
+    references:
+      fraction: |
+        s = df[["GOOG", "AAPL", "AMZN"]].sum(axis=1)
+        ref = pd.DataFrame({"a": df["GOOG"] / s, "b": df["AAPL"] / s, "c": df["AMZN"] / s})
+      percent: |
+        s = df[["GOOG", "AAPL", "AMZN"]].sum(axis=1)
+        ref = pd.DataFrame({"a": df["GOOG"] / s * 100, "b": df["AAPL"] / s * 100, "c": df["AMZN"] / s * 100})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            cols = ["GOOG", "AAPL", "AMZN"]
+            s = df[cols].sum(axis=1)
+            out = df[cols].div(s, axis=0)
+            out.insert(0, "date", df["date"])
+            return out
+      spec:
+        chart_type: line_ternary
+        title: Weekly share of combined GOOG, AAPL and AMZN price
+        args: {a: GOOG, b: AAPL, c: AMZN, hover_name: date}
+
+- id: line_ternary-hard-006
+  chart_type: line_ternary
+  difficulty: hard
+  dataset: survey_responses
+  prompt: For each age_group (in age order), what share of the people who rated q3_design gave a low score (1-2), a middle score (3) or a high
+    score (4-5)? Show the age groups joined by a line on a ternary chart.
+  tests: [binning, pivot, ratio, nan_handling, ordinal_scale]
+  tags: [ternary, ordinal]
+  columns: [age_group, q3_design]
+  operations: [bin, pivot, ratio]
+  failure_mode: ratings not binned into three bands, or missing ratings kept in the denominator
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 6}
+    references:
+      percent: |
+        d = df.dropna(subset=["q3_design"])
+        band = pd.cut(d["q3_design"], [0, 2, 3, 5], labels=["low", "mid", "high"])
+        p = pd.crosstab(d["age_group"], band)
+        p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["low", "mid", "high"]].rename(columns={"low": "a", "mid": "b", "high": "c"})
+      fraction: |
+        d = df.dropna(subset=["q3_design"])
+        band = pd.cut(d["q3_design"], [0, 2, 3, 5], labels=["low", "mid", "high"])
+        p = pd.crosstab(d["age_group"], band)
+        p = p.div(p.sum(axis=1), axis=0) * 1
+        ref = p[["low", "mid", "high"]].rename(columns={"low": "a", "mid": "b", "high": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            d = df.dropna(subset=["q3_design"])
+            band = pd.cut(d["q3_design"], [0, 2, 3, 5], labels=["low", "mid", "high"])
+            p = pd.crosstab(d["age_group"], band)
+            p = p.div(p.sum(axis=1), axis=0) * 100
+            return p[["low", "mid", "high"]].sort_index().reset_index()
+      spec:
+        chart_type: line_ternary
+        title: Design ratings by age group (% low, mid, high)
+        args: {a: low, b: mid, c: high, hover_name: age_group}
+
+- id: line_ternary-cvd-001
+  chart_type: line_ternary
+  difficulty: cvd
+  dataset: soil_composition
+  prompt: 'Colour-blind friendly please: ternary lines of sand, silt and clay with a colour for each soil_type.'
+  tests: [cvd_palette, multi_series]
+  tags: [accessibility]
+  columns: [sand_pct, silt_pct, clay_pct, soil_type]
+  operations: [render_ternary_line]
+  failure_mode: default colours confusable under colour blindness
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+    trace_types: [scatterternary]
+    cvd: {categorical: true}
+    legend: true
+    points: {axis: a, n: 150, traces: 3}
+    reference: |
+      d = df
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Soil texture by soil type
+        args: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+
+- id: line_ternary-cvd-002
+  chart_type: line_ternary
+  difficulty: cvd
+  dataset: soil_composition
+  prompt: Ternary lines for Clay soils in red and Sandy soils in green, sand silt and clay at the corners
+  tests: [colour_choice, cvd_palette, filter]
+  tags: [accessibility, red_green]
+  columns: [sand_pct, silt_pct, clay_pct, soil_type]
+  operations: [filter_in, user_colours]
+  failure_mode: red and green honoured although indistinguishable for many viewers
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    cvd: {categorical: true}
+    points: {axis: a, n: 72, traces: 2}
+    reference: |
+      d = df[df["soil_type"].isin(["Clay", "Sandy"])]
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Clay and sandy soils
+        args: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+        prep:
+        - op: filter
+          column: soil_type
+          operator: in
+          values: [Clay, Sandy]
+
+- id: line_ternary-cvd-003
+  chart_type: line_ternary
+  difficulty: cvd
+  dataset: soil_composition
+  prompt: The report is printed in black and white. Ternary line chart of the soil fractions with the four sampling depths (depth_cm) as separate
+    lines that I can still tell apart.
+  tests: [cvd_palette, redundant_encoding, multi_series]
+  tags: [accessibility, print]
+  columns: [sand_pct, silt_pct, clay_pct, depth_cm]
+  operations: [render_ternary_line, cast_categorical]
+  failure_mode: four lines distinguishable only by colour
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: sand_pct, b: silt_pct, c: clay_pct}
+    trace_types: [scatterternary]
+    cvd: {categorical: true}
+    legend: true
+    points: {axis: a, n: 150, traces: 4}
+    reference: |
+      d = df
+      ref = d[["sand_pct", "silt_pct", "clay_pct"]].rename(columns={"sand_pct": "a", "silt_pct": "b", "clay_pct": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Soil texture by sampling depth
+        args: {a: sand_pct, b: silt_pct, c: clay_pct, color: depth_cm}
+        prep:
+        - op: cast_categorical
+          columns: [depth_cm]
+
+- id: line_ternary-decline-001
+  chart_type: line_ternary
+  difficulty: decline
+  dataset: soil_composition
+  prompt: Ternary line chart of the sodium, calcium and magnesium content at each site
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [site]
+  operations: [request_missing_columns]
+  failure_mode: invents sodium, calcium and magnesium columns
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, needs_external_data]
+    message_regex: ['(?i)sodium|calcium|magnesium']
+    suggestion: offer a ternary line of sand_pct, silt_pct and clay_pct
+
+- id: line_ternary-decline-002
+  chart_type: line_ternary
+  difficulty: decline
+  dataset: single_column
+  prompt: line ternary of the scores
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_ternary_without_composition]
+  failure_mode: forces a ternary chart onto a single numeric column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)three|3|ternary|composition|parts|score|column']
+    suggestion: offer a histogram of score
+
+- id: line_ternary-decline-003
+  chart_type: line_ternary
+  difficulty: decline
+  dataset: soil_composition
+  prompt: Draw three ternary line charts side by side, one for each soil type, so I can compare them.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [sand_pct, silt_pct, clay_pct, soil_type]
+  operations: [request_multiple_charts]
+  failure_mode: draws several charts in one answer
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)one chart|single chart|several|multiple|three charts|separate|each']
+    suggestion: offer one ternary line chart coloured by soil_type, or three separate prompts with a soil_type filter
+
+- id: line_ternary-decline-004
+  chart_type: line_ternary
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: Ternary line chart of quantity, value and id
+  tests: [decline_degenerate, nan_handling]
+  tags: [degenerate]
+  columns: [quantity, value, id]
+  operations: [all_nan_column]
+  failure_mode: draws an empty chart because one corner column is entirely missing
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, empty_result, underspecified]
+    message_regex: ['(?i)value|empty|missing|no data|blank|nan|composition']
+    suggestion: offer a bar chart of quantity by category

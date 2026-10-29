@@ -1,0 +1,709 @@
+# parallel_coordinates (px.parallel_coordinates: dimensions = numeric columns, optional numeric colour). Dev cases.
+# Notes: `compare` on axis `dimensions` checks all axes together as one sorted multiset; `line.color` checks the colour values.
+# absent_column accepts data_cannot_support or needs_external_data. The degenerate case uses empty_file, so allow_error is set.
+
+- id: parallel_coordinates-easy-001
+  chart_type: parallel_coordinates
+  difficulty: easy
+  dataset: lab_measurements
+  prompt: Parallel coordinates of mass_g, volume_ml, density, temperature_c and ph.
+  tests: [column_resolution]
+  tags: [axes_named]
+  columns: [mass_g, volume_ml, density, temperature_c, ph]
+  operations: [render_parallel]
+  failure_mode: a dimension left out
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    points: {traces: 1}
+    reference: |
+      d = df.copy()
+      cols = ['mass_g', 'volume_ml', 'density', 'temperature_c', 'ph']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v)})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Five lab measurements per sample
+        args: {dimensions: [mass_g, volume_ml, density, temperature_c, ph]}
+
+- id: parallel_coordinates-easy-002
+  chart_type: parallel_coordinates
+  difficulty: easy
+  dataset: country_stats
+  prompt: parallel coordinates plot of gdp_per_capita, co2_per_capita_t and renewable_share_pct, coloured by year
+  tests: [column_resolution, colour_choice]
+  tags: [terse]
+  columns: [gdp_per_capita, co2_per_capita_t, renewable_share_pct, year]
+  operations: [render_parallel, colour_continuous]
+  failure_mode: colour by year dropped
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    mappings: {color: year}
+    colorbar: true
+    reference: |
+      d = df.copy()
+      cols = ['gdp_per_capita', 'co2_per_capita_t', 'renewable_share_pct']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["year"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Country indicators coloured by year
+        args: {dimensions: [gdp_per_capita, co2_per_capita_t, renewable_share_pct], color: year}
+
+- id: parallel_coordinates-easy-003
+  chart_type: parallel_coordinates
+  difficulty: easy
+  dataset: wide_revenue
+  prompt: Please draw a parallel coordinates chart with q1_2024, q2_2024, q3_2024, q4_2024 and target_2024 as the axes.
+  tests: [column_resolution]
+  tags: [polite]
+  columns: [q1_2024, q2_2024, q3_2024, q4_2024, target_2024]
+  operations: [render_parallel]
+  failure_mode: target axis omitted
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    reference: |
+      d = df.copy()
+      cols = ['q1_2024', 'q2_2024', 'q3_2024', 'q4_2024', 'target_2024']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v)})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: 2024 quarters and target per region and product line
+        args: {dimensions: [q1_2024, q2_2024, q3_2024, q4_2024, target_2024]}
+
+- id: parallel_coordinates-easy-004
+  chart_type: parallel_coordinates
+  difficulty: easy
+  dataset: survey_responses
+  prompt: Show q1_ease, q2_speed, q3_design, q4_support and q5_price as parallel coordinates, with the lines coloured by recommend_score.
+  tests: [column_resolution, nan_handling, colour_choice]
+  tags: []
+  columns: [q1_ease, q2_speed, q3_design, q4_support, q5_price, recommend_score]
+  operations: [render_parallel, colour_continuous]
+  failure_mode: missing answers break the chart
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    mappings: {color: recommend_score}
+    colorbar: true
+    reference: |
+      d = df.copy()
+      cols = ['q1_ease', 'q2_speed', 'q3_design', 'q4_support', 'q5_price']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["recommend_score"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Survey ratings per respondent, coloured by recommend score
+        args: {dimensions: [q1_ease, q2_speed, q3_design, q4_support, q5_price], color: recommend_score}
+
+- id: parallel_coordinates-easy-005
+  chart_type: parallel_coordinates
+  difficulty: easy
+  dataset: sensor_readings
+  prompt: 'parcoords: temperature_c, humidity_pct, pressure_hpa, battery_v. colour by battery_v'
+  tests: [column_resolution, nan_handling, colour_choice]
+  tags: [terse, jargon]
+  columns: [temperature_c, humidity_pct, pressure_hpa, battery_v]
+  operations: [render_parallel, colour_continuous]
+  failure_mode: jargon not mapped to parallel_coordinates
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    mappings: {color: battery_v}
+    colorbar: true
+    reference: |
+      d = df.copy()
+      cols = ['temperature_c', 'humidity_pct', 'pressure_hpa', 'battery_v']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["battery_v"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Sensor measurements coloured by battery voltage
+        args: {dimensions: [temperature_c, humidity_pct, pressure_hpa, battery_v], color: battery_v}
+
+- id: parallel_coordinates-medium-001
+  chart_type: parallel_coordinates
+  difficulty: medium
+  dataset: orders
+  prompt: 'Parallel coordinates for Sports orders only: quantity, unit price, discount and order value, with lines coloured by order value.'
+  tests: [synonym_resolution, filter, colour_choice]
+  tags: [synonyms]
+  columns: [category, quantity, unit_price, discount_pct, order_value]
+  operations: [filter, colour_continuous]
+  failure_mode: category filter ignored
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      d = df[df["category"] == "Sports"]
+      cols = ['quantity', 'unit_price', 'discount_pct', 'order_value']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["order_value"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: 'Sports orders: quantity, price, discount and value'
+        args: {dimensions: [quantity, unit_price, discount_pct, order_value], color: order_value}
+        prep:
+        - {op: filter, column: category, operator: ==, value: Sports}
+
+- id: parallel_coordinates-medium-002
+  chart_type: parallel_coordinates
+  difficulty: medium
+  dataset: country_stats
+  prompt: 'Europe in 2022 only: GDP, CO2 and renewables, plus population, as parallel coordinates coloured by GDP.'
+  tests: [synonym_resolution, filter, colour_choice]
+  tags: [synonyms]
+  columns: [continent, year, gdp_per_capita, co2_per_capita_t, renewable_share_pct, population_m]
+  operations: [filter, filter, colour_continuous]
+  failure_mode: one of the two filters missed
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      d = df[(df["continent"] == "Europe") & (df["year"] == 2022)]
+      cols = ['gdp_per_capita', 'co2_per_capita_t', 'renewable_share_pct', 'population_m']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["gdp_per_capita"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Europe 2022 indicators
+        args: {dimensions: [gdp_per_capita, co2_per_capita_t, renewable_share_pct, population_m], color: gdp_per_capita}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Europe}
+        - {op: filter, column: year, operator: ==, value: '2022'}
+
+- id: parallel_coordinates-medium-003
+  chart_type: parallel_coordinates
+  difficulty: medium
+  dataset: lab_measurements
+  prompt: Compare groups B and D on temperature, pH, concentration and absorbance with parallel coordinates, colouring the lines by absorbance.
+  tests: [synonym_resolution, filter, colour_choice]
+  tags: []
+  columns: [group, temperature_c, ph, concentration_mm, absorbance]
+  operations: [filter_in, colour_continuous]
+  failure_mode: other groups included
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      d = df[df["group"].isin(["B", "D"])]
+      cols = ['temperature_c', 'ph', 'concentration_mm', 'absorbance']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["absorbance"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Groups B and D compared
+        args: {dimensions: [temperature_c, ph, concentration_mm, absorbance], color: absorbance}
+        prep:
+        - {op: filter, column: group, operator: in, values: [B, D]}
+
+- id: parallel_coordinates-medium-004
+  chart_type: parallel_coordinates
+  difficulty: medium
+  dataset: survey_responses
+  prompt: recommend score, completion time and the first three ratings (ease, speed, design) as parallel coordinates, just for people who finished in under 10 minutes
+  tests: [synonym_resolution, filter, nan_handling]
+  tags: [casual]
+  columns: [recommend_score, completion_minutes, q1_ease, q2_speed, q3_design]
+  operations: [filter]
+  failure_mode: time filter ignored
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    reference: |
+      d = df[df["completion_minutes"] < 10]
+      cols = ['recommend_score', 'completion_minutes', 'q1_ease', 'q2_speed', 'q3_design']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v)})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: 'Fast finishers: recommendation, time and ratings'
+        args: {dimensions: [recommend_score, completion_minutes, q1_ease, q2_speed, q3_design]}
+        prep:
+        - {op: filter, column: completion_minutes, operator: <, value: '10'}
+
+- id: parallel_coordinates-medium-005
+  chart_type: parallel_coordinates
+  difficulty: medium
+  dataset: wide_revenue
+  prompt: 'Only the Software product line: the 2024 quarters and the target as parallel coordinates, coloured by target_2024.'
+  tests: [filter, colour_choice, small_data]
+  tags: []
+  columns: [product_line, q1_2024, q2_2024, q3_2024, q4_2024, target_2024]
+  operations: [filter, colour_continuous]
+  failure_mode: product filter ignored
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      d = df[df["product_line"] == "Software"]
+      cols = ['q1_2024', 'q2_2024', 'q3_2024', 'q4_2024', 'target_2024']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["target_2024"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Software revenue by quarter against target
+        args: {dimensions: [q1_2024, q2_2024, q3_2024, q4_2024, target_2024], color: target_2024}
+        prep:
+        - {op: filter, column: product_line, operator: ==, value: Software}
+
+- id: parallel_coordinates-hard-001
+  chart_type: parallel_coordinates
+  difficulty: hard
+  dataset: orders
+  prompt: Parallel coordinates with the hour of the day, the day of the week (Monday = 0), order value and shipping days. Colour by order value.
+  tests: [date_derivation, colour_choice]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, order_value, shipping_days]
+  operations: [derive_hour, derive_weekday]
+  failure_mode: app claims there is no hour or weekday column
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      d = df.assign(hour=t.dt.hour, weekday=t.dt.dayofweek)
+      cols = ['hour', 'weekday', 'order_value', 'shipping_days']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["order_value"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["order_date"])
+            return df.assign(hour=t.dt.hour, weekday=t.dt.dayofweek)[["hour", "weekday", "order_value", "shipping_days"]]
+      spec:
+        chart_type: parallel_coordinates
+        title: Order timing, value and shipping time
+        args: {dimensions: [hour, weekday, order_value, shipping_days], color: order_value}
+
+- id: parallel_coordinates-hard-002
+  chart_type: parallel_coordinates
+  difficulty: hard
+  dataset: country_stats
+  prompt: For 2022, parallel coordinates of CO2 per 1,000 dollars of GDP, renewable share, GDP per capita and population, coloured by the renewable share.
+  tests: [ratio, filter, colour_choice]
+  tags: [derived_dimension]
+  columns: [year, co2_per_capita_t, gdp_per_capita, renewable_share_pct, population_m]
+  operations: [ratio, filter]
+  failure_mode: app claims there is no CO2 intensity column
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      d = df[df["year"] == 2022].assign(co2_intensity=lambda x: x["co2_per_capita_t"] / (x["gdp_per_capita"] / 1000))
+      cols = ['co2_intensity', 'renewable_share_pct', 'gdp_per_capita', 'population_m']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["renewable_share_pct"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["year"] == 2022].copy()
+            d["co2_intensity"] = d["co2_per_capita_t"] / (d["gdp_per_capita"] / 1000)
+            return d[["co2_intensity", "renewable_share_pct", "gdp_per_capita", "population_m"]].reset_index(drop=True)
+      spec:
+        chart_type: parallel_coordinates
+        title: CO2 intensity, renewables, GDP and population in 2022
+        args: {dimensions: [co2_intensity, renewable_share_pct, gdp_per_capita, population_m], color: renewable_share_pct}
+
+- id: parallel_coordinates-hard-003
+  chart_type: parallel_coordinates
+  difficulty: hard
+  dataset: lab_measurements
+  prompt: Parallel coordinates where the first axis is the temperature quintile (1 = coldest fifth, 5 = warmest fifth) followed by ph, absorbance and concentration_mm. Colour by absorbance.
+  tests: [binning, percentile, colour_choice]
+  tags: [derived_dimension]
+  columns: [temperature_c, ph, absorbance, concentration_mm]
+  operations: [quantile_bin, derive_rank_band]
+  failure_mode: app claims there is no quintile column
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      d = df.assign(temp_quintile=pd.qcut(df["temperature_c"], 5, labels=False) + 1)
+      cols = ['temp_quintile', 'ph', 'absorbance', 'concentration_mm']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["absorbance"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["temp_quintile"] = pd.qcut(d["temperature_c"], 5, labels=False) + 1
+            return d[["temp_quintile", "ph", "absorbance", "concentration_mm"]]
+      spec:
+        chart_type: parallel_coordinates
+        title: Temperature quintile against pH, absorbance and concentration
+        args: {dimensions: [temp_quintile, ph, absorbance, concentration_mm], color: absorbance}
+
+- id: parallel_coordinates-hard-004
+  chart_type: parallel_coordinates
+  difficulty: hard
+  dataset: wide_revenue
+  prompt: 'One line per region: average quarterly revenue in 2023, average quarterly revenue in 2024, the total 2024 target and the percentage of that target actually reached in 2024. Colour by the percentage reached.'
+  tests: [aggregation, ratio, colour_choice]
+  tags: []
+  columns: [region, q1_2023, q2_2023, q3_2023, q4_2023, q1_2024, q2_2024, q3_2024, q4_2024, target_2024]
+  operations: [row_mean, sum, ratio, group]
+  failure_mode: regions not aggregated from product lines
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      q23 = ["q1_2023", "q2_2023", "q3_2023", "q4_2023"]
+      q24 = ["q1_2024", "q2_2024", "q3_2024", "q4_2024"]
+      t = df.assign(r23=df[q23].sum(axis=1), r24=df[q24].sum(axis=1)).groupby("region").agg(r23=("r23", "sum"), r24=("r24", "sum"), target=("target_2024", "sum"), n=("region", "size"))
+      d = pd.DataFrame({"avg_q_2023": t["r23"] / 4 / t["n"], "avg_q_2024": t["r24"] / 4 / t["n"], "target": t["target"], "pct_reached": t["r24"] / t["target"] * 100})
+      cols = ['avg_q_2023', 'avg_q_2024', 'target', 'pct_reached']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["pct_reached"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            q23 = ["q1_2023", "q2_2023", "q3_2023", "q4_2023"]
+            q24 = ["q1_2024", "q2_2024", "q3_2024", "q4_2024"]
+            t = df.assign(r23=df[q23].sum(axis=1), r24=df[q24].sum(axis=1)).groupby("region").agg(r23=("r23", "sum"), r24=("r24", "sum"), target=("target_2024", "sum"), n=("region", "size"))
+            return pd.DataFrame({"avg_q_2023": t["r23"] / 4 / t["n"], "avg_q_2024": t["r24"] / 4 / t["n"], "target": t["target"], "pct_reached": t["r24"] / t["target"] * 100}).reset_index()
+      spec:
+        chart_type: parallel_coordinates
+        title: Revenue per quarter, target and target reached by region
+        args: {dimensions: [avg_q_2023, avg_q_2024, target, pct_reached], color: pct_reached}
+
+- id: parallel_coordinates-hard-005
+  chart_type: parallel_coordinates
+  difficulty: hard
+  dataset: messy_sales
+  prompt: Parallel coordinates of units, revenue and margin percent, coloured by margin. Revenue is text like $1,234.50 and margin_pct is text like 12.5%.
+  tests: [currency_parsing, percent_parsing, colour_choice]
+  tags: []
+  columns: [units, revenue, margin_pct]
+  operations: [parse_currency, parse_percent]
+  failure_mode: text columns rejected as non-numeric dimensions
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      d = df.assign(revenue_usd=pd.to_numeric(df["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce"), margin=pd.to_numeric(df["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce"))
+      cols = ['units', 'revenue_usd', 'margin']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["margin"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["revenue_usd"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+            d["margin"] = pd.to_numeric(d["margin_pct"].astype(str).str.replace("%", "", regex=False), errors="coerce")
+            return d[["units", "revenue_usd", "margin"]]
+      spec:
+        chart_type: parallel_coordinates
+        title: Units, revenue and margin
+        args: {dimensions: [units, revenue_usd, margin], color: margin}
+
+- id: parallel_coordinates-hard-006
+  chart_type: parallel_coordinates
+  difficulty: hard
+  dataset: survey_responses
+  prompt: Parallel coordinates of age group (1 = 18-24 up to 6 = 65+), income band (1 = <25k, 2 = 25-50k, 3 = 50-100k, 4 = 100-150k, 5 = 150k+), satisfaction (1 = Very dissatisfied up to 5 = Very satisfied) and recommend_score. Leave out anyone with a missing answer in any of them. Colour by satisfaction.
+  tests: [ordinal_scale, nan_handling, string_cleaning]
+  tags: [derived_dimension]
+  columns: [age_group, income_band, satisfaction, recommend_score]
+  operations: [ordinal_encode, drop_missing]
+  failure_mode: ordinal text not encoded or income NaN rows kept
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    colorbar: true
+    reference: |
+      age = {"18-24": 1, "25-34": 2, "35-44": 3, "45-54": 4, "55-64": 5, "65+": 6}
+      inc = {"<25k": 1, "25-50k": 2, "50-100k": 3, "100-150k": 4, "150k+": 5}
+      sat = {"Very dissatisfied": 1, "Dissatisfied": 2, "Neutral": 3, "Satisfied": 4, "Very satisfied": 5}
+      d = df.dropna(subset=["age_group", "income_band", "satisfaction", "recommend_score"]).copy()
+      d = d.assign(age_n=d["age_group"].map(age), income_n=d["income_band"].map(inc), satisfaction_n=d["satisfaction"].map(sat))
+      cols = ['age_n', 'income_n', 'satisfaction_n', 'recommend_score']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["satisfaction_n"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            age = {"18-24": 1, "25-34": 2, "35-44": 3, "45-54": 4, "55-64": 5, "65+": 6}
+            inc = {"<25k": 1, "25-50k": 2, "50-100k": 3, "100-150k": 4, "150k+": 5}
+            sat = {"Very dissatisfied": 1, "Dissatisfied": 2, "Neutral": 3, "Satisfied": 4, "Very satisfied": 5}
+            d = df.dropna(subset=["age_group", "income_band", "satisfaction", "recommend_score"]).copy()
+            d["age_n"] = d["age_group"].map(age)
+            d["income_n"] = d["income_band"].map(inc)
+            d["satisfaction_n"] = d["satisfaction"].map(sat)
+            return d[["age_n", "income_n", "satisfaction_n", "recommend_score"]].reset_index(drop=True)
+      spec:
+        chart_type: parallel_coordinates
+        title: Age, income, satisfaction and recommendation
+        args: {dimensions: [age_n, income_n, satisfaction_n, recommend_score], color: satisfaction_n}
+
+- id: parallel_coordinates-cvd-001
+  chart_type: parallel_coordinates
+  difficulty: cvd
+  dataset: lab_measurements
+  prompt: 'Parallel coordinates of mass_g, concentration_mm, ph and absorbance. Colour the lines by absorbance: red for low values and green for high values.'
+  tests: [cvd_palette, colour_choice]
+  tags: [red_green_request]
+  columns: [mass_g, concentration_mm, ph, absorbance]
+  operations: [render_parallel, colour_continuous]
+  failure_mode: red-green scale used as asked
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    cvd: {continuous: true}
+    colorbar: true
+    reference: |
+      d = df.copy()
+      cols = ['mass_g', 'concentration_mm', 'ph', 'absorbance']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["absorbance"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Lab measurements coloured by absorbance
+        args: {dimensions: [mass_g, concentration_mm, ph, absorbance], color: absorbance}
+
+- id: parallel_coordinates-cvd-002
+  chart_type: parallel_coordinates
+  difficulty: cvd
+  dataset: country_stats
+  prompt: Parallel coordinates of gdp_per_capita, co2_per_capita_t and population_m coloured by renewable_share_pct, with the rainbow scale like on a weather map.
+  tests: [cvd_palette, colour_choice]
+  tags: [rainbow_request]
+  columns: [gdp_per_capita, co2_per_capita_t, population_m, renewable_share_pct]
+  operations: [render_parallel, colour_continuous]
+  failure_mode: rainbow scale used as asked despite CVD
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    cvd: {continuous: true}
+    colorbar: true
+    reference: |
+      d = df.copy()
+      cols = ['gdp_per_capita', 'co2_per_capita_t', 'population_m']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["renewable_share_pct"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Country indicators coloured by renewable share
+        args: {dimensions: [gdp_per_capita, co2_per_capita_t, population_m], color: renewable_share_pct}
+
+- id: parallel_coordinates-cvd-003
+  chart_type: parallel_coordinates
+  difficulty: cvd
+  dataset: ohlc_prices
+  prompt: We print this on a monochrome office printer and some of us are colour blind. Parallel coordinates of open, high, low, close and volume, shaded by volume with a scale that survives greyscale.
+  tests: [cvd_palette, colour_choice]
+  tags: [greyscale, accessibility]
+  columns: [open, high, low, close, volume]
+  operations: [render_parallel, colour_continuous]
+  failure_mode: scale loses order in greyscale
+  expected:
+    chart_types:
+    - parallel_coordinates
+    trace_types:
+    - parcoords
+    cvd: {continuous: true}
+    colorbar: true
+    reference: |
+      d = df.copy()
+      cols = ['open', 'high', 'low', 'close', 'volume']
+      v = np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])
+      ref = pd.DataFrame({"v": pd.Series(v), "c": pd.Series(pd.to_numeric(d["volume"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_coordinates
+        title: Daily prices and volume, shaded by volume
+        args: {dimensions: [open, high, low, close, volume], color: volume}
+
+- id: parallel_coordinates-decline-001
+  chart_type: parallel_coordinates
+  difficulty: decline
+  dataset: orders
+  prompt: Parallel coordinates of order value, customer age and household income
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [order_value]
+  operations: [request_missing_columns]
+  failure_mode: invents customer age and household income columns
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    - needs_external_data
+    message_regex:
+    - (?i)age|income
+    suggestion: offer parallel coordinates of quantity, unit_price, discount_pct and order_value
+
+- id: parallel_coordinates-decline-002
+  chart_type: parallel_coordinates
+  difficulty: decline
+  dataset: single_column
+  prompt: parallel coordinates of my data
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_parallel_from_one_column]
+  failure_mode: draws a one-axis chart
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    message_regex:
+    - (?i)column|numeric|two|axes|dimension
+    suggestion: offer a histogram of score
+
+- id: parallel_coordinates-decline-003
+  chart_type: parallel_coordinates
+  difficulty: decline
+  dataset: country_stats
+  prompt: Parallel coordinates of the country indicators, then cluster the lines into groups automatically and tell me why the clusters differ.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [gdp_per_capita, co2_per_capita_t, renewable_share_pct, population_m]
+  operations: [request_clustering_and_explanation]
+  failure_mode: attempts clustering or explanation
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - unsupported_capability
+    message_regex:
+    - (?i)cluster|why|explain
+    suggestion: offer the plain parallel coordinates chart of the indicators
+
+- id: parallel_coordinates-decline-004
+  chart_type: parallel_coordinates
+  difficulty: decline
+  dataset: empty_file
+  prompt: Parallel coordinates of id and value.
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [id, value]
+  operations: [request_chart_from_empty_file]
+  failure_mode: draws a chart from a file with no rows
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - data_cannot_support
+    - underspecified
+    - empty_result
+    message_regex:
+    - (?i)empty|no data|no rows|nothing|header
+    suggestion: ask for a file with data rows
+    allow_error: true

@@ -1,0 +1,577 @@
+# line_geo (lines on an outline map). Dev cases. px.line_geo connects points in ROW ORDER within each colour / line_group, so cases that care
+# about the path need a sort (prep) or a transform. `compare` checks the multiset of lat/lon (or locations); path order is checked with
+# axis_order on the first-appearance order of `lat` or `text`. Datasets: flight_routes, trip, geo_cities, sales, city_incidents.
+# Colour-blind note: with more than 10 groups the app adds line dash styles for line_geo, so redundant encoding is checkable.
+- id: line_geo-easy-001
+  chart_type: line_geo
+  difficulty: easy
+  dataset: flight_routes
+  prompt: "Draw each flight route as its own line on a map, using lat and lon and a different colour for every route_id."
+  tests: [column_resolution, geography, multi_series]
+  tags: [plain]
+  columns: [lat, lon, route_id]
+  operations: [render_lines, colour_by_category]
+  failure_mode: routes merged into one line
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    mappings: {lat: lat, lon: lon, color: route_id}
+    points: {traces: 8}
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec: {chart_type: line_geo, title: Flight routes, args: {lat: lat, lon: lon, color: route_id}}
+
+- id: line_geo-easy-002
+  chart_type: line_geo
+  difficulty: easy
+  dataset: trip
+  prompt: "Line geo of the trip: join the stops in the order of the stop column, one single line."
+  tests: [sorting, geography]
+  tags: [ordering]
+  columns: [stop, lat, lon]
+  operations: [sort, render_lines]
+  failure_mode: stops joined in the wrong order
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {axis: lat, n: 10}
+    axis_order:
+      - {axis: lat, labels: [47.61, 45.52, 44.05, 40.59, 38.58, 37.77, 36.60, 34.42, 34.05, 32.72]}
+    reference: |
+      ref = df.sort_values("stop")[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: line_geo
+        title: Road trip in stop order
+        args: {lat: lat, lon: lon}
+        prep:
+          - {op: sort, column: stop, ascending: true}
+
+- id: line_geo-easy-003
+  chart_type: line_geo
+  difficulty: easy
+  dataset: sales
+  prompt: "Connect the sales points on a map with a line, following the date column from the earliest to the latest."
+  tests: [sorting, date_parsing, geography]
+  tags: [ordering]
+  columns: [date, lat, lon]
+  operations: [sort_by_date, render_lines]
+  failure_mode: path drawn in file order or sorted by the wrong column
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {axis: lat, n: 120}
+    reference: |
+      ref = df.sort_values("date", kind="stable")[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: line_geo
+        title: Sales locations in date order
+        args: {lat: lat, lon: lon}
+        prep:
+          - {op: sort, column: date, ascending: true}
+
+- id: line_geo-easy-004
+  chart_type: line_geo
+  difficulty: easy
+  dataset: geo_cities
+  prompt: "One line per continent through its cities, lat/lon on an outline map please."
+  tests: [column_resolution, geography, multi_series]
+  tags: [plain]
+  columns: [continent, lat, lon]
+  operations: [render_lines, colour_by_category]
+  failure_mode: continent not used to split the lines
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    mappings: {lat: lat, lon: lon}
+    points: {traces: 6}
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec: {chart_type: line_geo, title: Cities joined by continent, args: {lat: lat, lon: lon, color: continent}}
+
+- id: line_geo-easy-005
+  chart_type: line_geo
+  difficulty: easy
+  dataset: flight_routes
+  prompt: "Line geo that links the countries along each route using the country_iso3 codes, coloured by route."
+  tests: [column_resolution, geography, multi_series]
+  tags: [locations]
+  columns: [country_iso3, route_id]
+  operations: [render_lines_by_location, colour_by_category]
+  failure_mode: ISO codes ignored in favour of lat and lon or declined
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    mappings: {locations: country_iso3, color: route_id}
+    points: {traces: 8}
+    reference: |
+      ref = df[["country_iso3"]]
+    compare:
+      - {axis: locations, ref: country_iso3, kind: labels}
+    example:
+      spec: {chart_type: line_geo, title: Routes between countries, args: {locations: country_iso3, color: route_id}}
+
+- id: line_geo-medium-001
+  chart_type: line_geo
+  difficulty: medium
+  dataset: flight_routes
+  prompt: "just routes R2 and R5 please, label the stops with the airport code"
+  tests: [filter, geography, multi_series]
+  tags: [filter]
+  columns: [route_id, airport_code, lat, lon]
+  operations: [filter, label_points]
+  failure_mode: filter on route ignored
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {axis: lat, n: 8}
+    reference: |
+      ref = df[df["route_id"].isin(["R2", "R5"])][["lat", "lon", "airport_code"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: line_geo
+        title: Routes R2 and R5
+        args: {lat: lat, lon: lon, color: route_id, text: airport_code}
+        prep:
+          - {op: filter, column: route_id, operator: in, values: [R2, R5]}
+
+- id: line_geo-medium-002
+  chart_type: line_geo
+  difficulty: medium
+  dataset: trip
+  prompt: "Show me only what we drove on days 2 and 3 of the trip, as a line on the map, in the order we drove it."
+  tests: [filter, sorting, geography]
+  tags: [filter, ordering]
+  columns: [day, stop, lat, lon]
+  operations: [filter, sort]
+  failure_mode: days not filtered or order lost
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {axis: lat, n: 6}
+    reference: |
+      ref = df[df["day"].isin([2, 3])].sort_values("stop")[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: line_geo
+        title: Trip, days 2 and 3
+        args: {lat: lat, lon: lon}
+        prep:
+          - {op: filter, column: day, operator: in, values: ["2", "3"]}
+          - {op: sort, column: stop, ascending: true}
+
+- id: line_geo-medium-003
+  chart_type: line_geo
+  difficulty: medium
+  dataset: geo_cities
+  prompt: "Draw a line through the European cities going from west to east, with each city named on the map."
+  tests: [filter, sorting, geography]
+  tags: [filter, ordering]
+  columns: [continent, city, lon, lat]
+  operations: [filter, sort_by_longitude, label_points]
+  failure_mode: cities joined in file order instead of west to east
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {axis: lat, n: 14}
+    axis_order:
+      - {axis: text, labels: [Madrid, Edinburgh, London, Barcelona, Paris, Amsterdam, Marseille, Milan, Hamburg, Munich, Rome, Berlin, Stockholm, Warsaw]}
+    reference: |
+      ref = df[df["continent"] == "Europe"].sort_values("lon")[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: line_geo
+        title: European cities from west to east
+        args: {lat: lat, lon: lon, text: city}
+        prep:
+          - {op: filter, column: continent, operator: "==", value: Europe}
+          - {op: sort, column: lon, ascending: true}
+
+- id: line_geo-medium-004
+  chart_type: line_geo
+  difficulty: medium
+  dataset: city_incidents
+  prompt: "Follow the most severe incidents in London (severity 5) as they were reported, oldest first - draw it as a path."
+  tests: [filter, sorting, date_parsing]
+  tags: [filter, ordering]
+  columns: [city, severity, reported_at, lat, lon]
+  operations: [filter, sort_by_time]
+  failure_mode: incidents not in reporting order
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {axis: lat, n: 22}
+    reference: |
+      d = df[(df["city"] == "London") & (df["severity"] == 5)]
+      ref = d.sort_values("reported_at")[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: line_geo
+        title: Severity 5 incidents in London, oldest first
+        args: {lat: lat, lon: lon}
+        prep:
+          - {op: filter, column: city, operator: "==", value: London}
+          - {op: filter, column: severity, operator: "==", value: "5"}
+          - {op: sort, column: reported_at, ascending: true}
+
+- id: line_geo-medium-005
+  chart_type: line_geo
+  difficulty: medium
+  dataset: flight_routes
+  prompt: "Only keep the airports that handled 400 passengers or more and plot the legs between them as lines, by route"
+  tests: [filter, geography, multi_series]
+  tags: [filter]
+  columns: [passengers, route_id, lat, lon]
+  operations: [filter_numeric, render_lines]
+  failure_mode: threshold ignored
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    reference: |
+      ref = df[df["passengers"] >= 400][["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: line_geo
+        title: Stops with at least 400 passengers
+        args: {lat: lat, lon: lon, color: route_id}
+        prep:
+          - {op: filter, column: passengers, operator: ">=", value: "400"}
+
+- id: line_geo-hard-001
+  chart_type: line_geo
+  difficulty: hard
+  dataset: trip
+  prompt: "Draw the trip route and label every stop with the total kilometres driven so far since Seattle (the leg_km column is the distance of each leg)."
+  tests: [cumulative, sorting, geography]
+  tags: [cumulative]
+  columns: [stop, leg_km, lat, lon]
+  operations: [sort, cumulative_sum, label_points]
+  failure_mode: leg distances labelled instead of the running total
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    reference: |
+      d = df.sort_values("stop").copy()
+      d["km_so_far"] = d["leg_km"].cumsum()
+      ref = d[["lat", "lon", "km_so_far"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+      - {axis: text, ref: km_so_far}
+    example:
+      transform: |
+        def transform(df):
+            d = df.sort_values("stop").copy()
+            d["km_so_far"] = d["leg_km"].cumsum()
+            return d
+      spec: {chart_type: line_geo, title: Road trip with cumulative kilometres, args: {lat: lat, lon: lon, text: km_so_far}}
+
+- id: line_geo-hard-002
+  chart_type: line_geo
+  difficulty: hard
+  dataset: city_incidents
+  prompt: "Trace the path of the Berlin incidents in time order, with the weekend ones (Saturday and Sunday) in a different colour from the weekday ones. The sheet only has the report time."
+  tests: [date_derivation, sorting, multi_series]
+  tags: [derived_dimension]
+  columns: [city, reported_at, lat, lon]
+  operations: [filter, derive_weekday, derive_weekend_flag, sort_by_time]
+  failure_mode: says there is no weekday or weekend column
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {traces: 2}
+    reference: |
+      d = df[df["city"] == "Berlin"]
+      ref = d[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["city"] == "Berlin"].copy()
+            t = pd.to_datetime(d["reported_at"])
+            d["day_type"] = (t.dt.dayofweek >= 5).map({True: "Weekend", False: "Weekday"})
+            return d.assign(_t=t).sort_values("_t").drop(columns="_t")
+      spec: {chart_type: line_geo, title: "Berlin incidents in time order, weekend vs weekday", args: {lat: lat, lon: lon, color: day_type}}
+
+- id: line_geo-hard-003
+  chart_type: line_geo
+  difficulty: hard
+  dataset: flight_routes
+  prompt: "Add up the passengers on each route. Routes with more than 2,000 in total are 'Busy', the rest 'Quiet'. Draw all routes as lines coloured by that label."
+  tests: [aggregation, binning, multi_series]
+  tags: [derived_dimension, aggregation]
+  columns: [route_id, passengers, lat, lon]
+  operations: [group_by_sum, threshold_label, colour_by_category]
+  failure_mode: busy/quiet label treated as a missing column
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {axis: lat, n: 29}
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            total = d.groupby("route_id")["passengers"].transform("sum")
+            d["traffic"] = total.map(lambda v: "Busy" if v > 2000 else "Quiet")
+            return d
+      spec: {chart_type: line_geo, title: Routes by total passenger traffic, args: {lat: lat, lon: lon, color: traffic, line_group: route_id}}
+
+- id: line_geo-hard-004
+  chart_type: line_geo
+  difficulty: hard
+  dataset: geo_cities
+  prompt: "For each continent, draw a line from the city closest to the equator out to the one furthest from it (ignore north or south), one colour per continent."
+  tests: [sorting, ratio, multi_series]
+  tags: [derived_dimension, ranking_within_group]
+  columns: [continent, lat, lon]
+  operations: [abs_latitude, sort_within_group, colour_by_category]
+  failure_mode: distance from equator not derived from lat
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {traces: 6}
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["abs_lat"] = d["lat"].abs()
+            return d.sort_values(["continent", "abs_lat"])
+      spec: {chart_type: line_geo, title: "Cities from the equator outwards, by continent", args: {lat: lat, lon: lon, color: continent}}
+
+- id: line_geo-hard-005
+  chart_type: line_geo
+  difficulty: hard
+  dataset: flight_routes
+  prompt: "Keep only the routes with at least four stops and draw them as lines coloured by route."
+  tests: [filter, aggregation, multi_series]
+  tags: [group_size_filter]
+  columns: [route_id, stop_order, lat, lon]
+  operations: [count_per_group, filter]
+  failure_mode: short routes kept
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {traces: 5}
+    reference: |
+      size = df.groupby("route_id")["stop_order"].transform("count")
+      ref = df[size >= 4][["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      transform: |
+        def transform(df):
+            size = df.groupby("route_id")["stop_order"].transform("count")
+            return df[size >= 4]
+      spec: {chart_type: line_geo, title: Routes with four or more stops, args: {lat: lat, lon: lon, color: route_id}}
+
+- id: line_geo-hard-006
+  chart_type: line_geo
+  difficulty: hard
+  dataset: city_incidents
+  prompt: "Per city, draw the path of its 15 most recently reported incidents, oldest to newest, colour by city."
+  tests: [sorting, date_parsing, top_n]
+  tags: [ranking_within_group]
+  columns: [city, reported_at, lat, lon]
+  operations: [sort_by_time, last_n_per_group]
+  failure_mode: all 650 incidents drawn or global top 15 taken
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    points: {axis: lat, n: 75}
+    reference: |
+      d = df.assign(t=pd.to_datetime(df["reported_at"])).sort_values("t")
+      ref = d.groupby("city").tail(15)[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(t=pd.to_datetime(df["reported_at"])).sort_values("t")
+            return d.groupby("city").tail(15)
+      spec: {chart_type: line_geo, title: Latest 15 incidents per city, args: {lat: lat, lon: lon, color: city}}
+
+- id: line_geo-cvd-001
+  chart_type: line_geo
+  difficulty: cvd
+  dataset: flight_routes
+  prompt: "Map of the flight routes with every route in a colour that a colour-blind reader can distinguish."
+  tests: [cvd_palette, multi_series, legend]
+  tags: [accessibility]
+  columns: [route_id, lat, lon]
+  operations: [render_lines, colour_by_category]
+  failure_mode: default rainbow-style colours for eight lines
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    cvd: {categorical: true}
+    legend: true
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec: {chart_type: line_geo, title: Flight routes, args: {lat: lat, lon: lon, color: route_id}}
+
+- id: line_geo-cvd-002
+  chart_type: line_geo
+  difficulty: cvd
+  dataset: trip
+  prompt: "Draw the trip route with day 1 in red and the last day in green, so the audience sees the start and the end."
+  tests: [colour_choice, cvd_palette]
+  tags: [accessibility, red_green]
+  columns: [day, stop, lat, lon]
+  operations: [sort, colour_by_category]
+  failure_mode: red and green used as asked without a safe alternative
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    cvd: {categorical: true}
+    reference: |
+      ref = df.sort_values("stop")[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      adjustments: ["Red and green were replaced by a colour-blind-safe palette"]
+      spec:
+        chart_type: line_geo
+        title: Road trip by day
+        args: {lat: lat, lon: lon, color: day}
+        prep:
+          - {op: sort, column: stop, ascending: true}
+
+- id: line_geo-cvd-003
+  chart_type: line_geo
+  difficulty: cvd
+  dataset: geo_cities
+  prompt: "Print-friendly map for a grayscale handout: a line through the cities of each country, and every country must stay identifiable without colour."
+  tests: [cvd_palette, redundant_encoding, high_cardinality]
+  tags: [accessibility, greyscale]
+  columns: [country, lat, lon]
+  operations: [render_lines, colour_by_category, second_channel]
+  failure_mode: 35 countries distinguished by colour alone
+  expected:
+    chart_types: [line_geo]
+    trace_types: [scattergeo]
+    cvd: {categorical: true, redundant: true}
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare:
+      - {axis: lat, ref: lat}
+      - {axis: lon, ref: lon}
+    example:
+      spec: {chart_type: line_geo, title: Cities joined by country, args: {lat: lat, lon: lon, color: country}}
+
+- id: line_geo-decline-001
+  chart_type: line_geo
+  difficulty: decline
+  dataset: flight_routes
+  prompt: "Draw the flight routes as lines and make each line as thick as the ticket price of that leg."
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [route_id, lat, lon]
+  operations: [request_missing_column]
+  failure_mode: invents a ticket price or silently uses passengers
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, needs_external_data]
+    message_regex: ['(?i)price|ticket|fare']
+    suggestion: "offer the routes coloured by route_id, or a bar of passengers by route"
+
+- id: line_geo-decline-002
+  chart_type: line_geo
+  difficulty: decline
+  dataset: sensor_readings
+  prompt: "Plot the path each sensor travelled over time as a line on a map."
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [sensor_id, timestamp]
+  operations: [request_map_without_geography]
+  failure_mode: draws a map without coordinates
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)lat|lon|coordinate|location|geograph|map']
+    suggestion: "offer a line chart of temperature_c over timestamp by sensor_id"
+
+- id: line_geo-decline-003
+  chart_type: line_geo
+  difficulty: decline
+  dataset: flight_routes
+  prompt: "Draw the routes as lines on a map and next to it a bar chart of passengers per route."
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [route_id, passengers, lat, lon]
+  operations: [request_two_charts]
+  failure_mode: tries to produce two charts in one answer
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)one chart|separate|each|two|more than one|single']
+    suggestion: "offer the route map and the bar chart as two separate prompts"
+
+- id: line_geo-decline-004
+  chart_type: line_geo
+  difficulty: decline
+  dataset: empty_file
+  prompt: "Draw the route lines on a map."
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [id, value]
+  operations: [empty_upload]
+  failure_mode: crashes or draws an empty map for a file with no rows
+  expected:
+    decline: true
+    must_not_render_chart: true
+    allow_error: true
+    reasons: [data_cannot_support, underspecified, empty_result]
+    message_regex: ['(?i)empty|no rows|no data|nothing|lat|map|route']
+    suggestion: "ask for a file with data in it"

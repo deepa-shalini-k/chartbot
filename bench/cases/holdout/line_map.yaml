@@ -1,0 +1,156 @@
+# line_map holdout cases. Datasets not used by the dev cases: carshare, geo_cities, sales, plus flight_routes with other columns.
+- id: line_map-holdout-easy-001
+  chart_type: line_map
+  difficulty: easy
+  dataset: carshare
+  prompt: Connect the car-share cells with a line in the order they are listed in the file.
+  tests: [column_resolution, geography]
+  tags: [route, holdout]
+  columns: [centroid_lat, centroid_lon]
+  operations: [draw_route]
+  failure_mode: centroid coordinates not recognised
+  expected:
+    chart_types: [line_map]
+    points: {axis: lat, n: 249}
+    reference: |
+      ref = df.rename(columns={"centroid_lat": "lat", "centroid_lon": "lon"})[["lat", "lon"]]
+    compare: &id001
+    - {axis: lat, ref: lat}
+    - {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: line_map
+        title: Car-share cells in file order
+        args: {lat: centroid_lat, lon: centroid_lon}
+- id: line_map-holdout-easy-002
+  chart_type: line_map
+  difficulty: easy
+  dataset: flight_routes
+  prompt: Routes please, as lines, with the country code of each stop visible on hover.
+  tests: [column_resolution, title_labels]
+  tags: [route, holdout]
+  columns: [lat, lon, route_id, country_iso3]
+  operations: [draw_routes, hover_label]
+  failure_mode: hover column dropped
+  expected:
+    chart_types: [line_map]
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare: *id001
+    example:
+      spec:
+        chart_type: line_map
+        title: Flight routes with country codes
+        args: {lat: lat, lon: lon, line_group: route_id, hover_name: country_iso3}
+- id: line_map-holdout-medium-001
+  chart_type: line_map
+  difficulty: medium
+  dataset: geo_cities
+  prompt: A west-to-east path through the European cities.
+  tests: [filter, sorting]
+  tags: [route, holdout]
+  columns: [lat, lon, continent, city]
+  operations: [filter_continent, sort_by_longitude]
+  failure_mode: cities joined in file order
+  expected:
+    chart_types: [line_map]
+    points: {axis: lat, n: 14}
+    reference: |
+      ref = df[df["continent"] == "Europe"].sort_values("lon")[["lat", "lon"]]
+    compare: *id001
+    example:
+      spec:
+        chart_type: line_map
+        title: European cities from west to east
+        args: {lat: lat, lon: lon, hover_name: city}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Europe}
+        - {op: sort, column: lon, ascending: true}
+- id: line_map-holdout-medium-002
+  chart_type: line_map
+  difficulty: medium
+  dataset: sales
+  prompt: chronological line through the western region's sales positions
+  tests: [filter, sorting]
+  tags: [route, holdout]
+  columns: [lat, lon, region, date]
+  operations: [filter_region, sort_by_date]
+  failure_mode: date order ignored
+  expected:
+    chart_types: [line_map]
+    reference: |
+      ref = df[df["region"] == "West"].sort_values("date")[["lat", "lon"]]
+    compare: *id001
+    example:
+      spec:
+        chart_type: line_map
+        title: West region sales locations in date order
+        args: {lat: lat, lon: lon}
+        prep:
+        - {op: filter, column: region, operator: ==, value: West}
+        - {op: sort, column: date, ascending: true}
+- id: line_map-holdout-hard-001
+  chart_type: line_map
+  difficulty: hard
+  dataset: geo_cities
+  prompt: Link the ten most populous cities in the file, largest first, as a single path.
+  tests: [top_n, sorting]
+  tags: [ranking, holdout]
+  columns: [lat, lon, population_m, city]
+  operations: [top_n, sort_desc, draw_route]
+  failure_mode: row order of the file used
+  expected:
+    chart_types: [line_map]
+    points: {axis: lat, n: 10}
+    reference: |
+      ref = df.nlargest(10, "population_m")[["lat", "lon"]]
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            return df.nlargest(10, "population_m")[["city", "lat", "lon", "population_m"]].reset_index(drop=True)
+      spec:
+        chart_type: line_map
+        title: Ten largest cities, largest first
+        args: {lat: lat, lon: lon, hover_name: city}
+- id: line_map-holdout-hard-002
+  chart_type: line_map
+  difficulty: hard
+  dataset: sales
+  prompt: Per region, trace the sales whose units sold are in the top quarter, in date order, one colour per region
+  tests: [percentile, filter, sorting]
+  tags: [quartile_cut, holdout]
+  columns: [lat, lon, region, units, date]
+  operations: [percentile_75, filter, sort_by_date, colour_by_category]
+  failure_mode: top quarter computed globally or sorted wrongly
+  expected:
+    chart_types: [line_map]
+    reference: |
+      cut = df["units"].quantile(0.75)
+      ref = df[df["units"] >= cut][["lat", "lon"]]
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            cut = df["units"].quantile(0.75)
+            return df[df["units"] >= cut].sort_values("date")[["date", "region", "lat", "lon", "units"]].reset_index(drop=True)
+      spec:
+        chart_type: line_map
+        title: Top-quartile unit sales by region
+        args: {lat: lat, lon: lon, color: region}
+- id: line_map-holdout-decline-001
+  chart_type: line_map
+  difficulty: decline
+  dataset: carshare
+  prompt: Predict where the cars will be tomorrow morning and draw the likely path.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [centroid_lat, centroid_lon]
+  operations: [request_forecast]
+  failure_mode: invents a forecast path
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)predict|forecast|future']
+    suggestion: offer a scatter or density map of where cars are used

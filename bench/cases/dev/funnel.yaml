@@ -1,0 +1,643 @@
+# funnel. Dev cases (23). px.funnel draws the stage on y and the value on x, in the order the rows arrive. A group_by sorts the stages
+# alphabetically, so a funnel from aggregated data needs a sort step (largest first works when stages only shrink) or a transform that
+# returns the stages in flow order. The numbers therefore sit on x; stage order is checked with axis_order on y.
+- id: funnel-easy-001
+  chart_type: funnel
+  difficulty: easy
+  dataset: conversion_funnel
+  prompt: "Funnel chart for the Search channel in 2024-01, stage on the y axis and users on the x axis."
+  tests: [column_resolution, filter, category_order]
+  tags: [plain]
+  columns: [channel, month, stage, users]
+  operations: [filter, filter]
+  failure_mode: other channels or months mixed into the funnel
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    mappings: {x: users, y: stage}
+    axis_order:
+      - {axis: y, labels: [Visit, Add to cart, Checkout, Payment, Confirmed]}
+    points: {axis: y, unique: 5}
+    reference: |
+      d = df[(df["channel"] == "Search") & (df["month"] == "2024-01")]
+      ref = d[["stage", "users"]]
+    compare:
+      - {axis: x, ref: users}
+      - {axis: y, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: funnel
+        title: Search funnel in January 2024
+        args: {x: users, y: stage}
+        prep:
+          - {op: filter, column: channel, operator: "==", value: Search}
+          - {op: filter, column: month, operator: "==", value: "2024-01"}
+
+- id: funnel-easy-002
+  chart_type: funnel
+  difficulty: easy
+  dataset: funnel
+  prompt: "Funnel with stage down the side and users along the bottom, one colour per channel."
+  tests: [column_resolution, multi_series, legend]
+  tags: [imperative]
+  columns: [stage, users, channel]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: channels merged into one funnel
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    mappings: {x: users, y: stage, color: channel}
+    legend: true
+    points: {traces: 2}
+    reference: |
+      ref = df[["users"]]
+    compare:
+      - {axis: x, ref: users}
+    example:
+      spec: {chart_type: funnel, title: Users at each stage by channel, args: {x: users, y: stage, color: channel}}
+
+- id: funnel-easy-003
+  chart_type: funnel
+  difficulty: easy
+  dataset: funnel
+  prompt: "email rows only please, as a funnel of users by stage"
+  tests: [filter, column_resolution]
+  tags: [terse]
+  columns: [channel, stage, users]
+  operations: [filter]
+  failure_mode: Search rows included
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    mappings: {x: users, y: stage}
+    axis_order:
+      - {axis: y, labels: [Visited site, Viewed product, Added to cart, Started checkout, Paid], prefix: 4}
+    reference: |
+      d = df[df["channel"] == "Email"]
+      ref = d[["stage", "users"]]
+    compare:
+      - {axis: x, ref: users}
+      - {axis: y, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: funnel
+        title: Email funnel by stage
+        args: {x: users, y: stage}
+        prep:
+          - {op: filter, column: channel, operator: "==", value: Email}
+
+- id: funnel-easy-004
+  chart_type: funnel
+  difficulty: easy
+  dataset: conversion_funnel
+  prompt: "I would like the Social funnel for 2024-05 with the number of users printed on each stage."
+  tests: [filter, title_labels, column_resolution]
+  tags: [verbose, labels]
+  columns: [channel, month, stage, users]
+  operations: [filter, label_bars]
+  failure_mode: no data labels on the stages
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    mappings: {x: users, y: stage, text: users}
+    reference: |
+      d = df[(df["channel"] == "Social") & (df["month"] == "2024-05")]
+      ref = d[["stage", "users"]]
+    compare:
+      - {axis: x, ref: users}
+    example:
+      spec:
+        chart_type: funnel
+        title: Social funnel in May 2024
+        args: {x: users, y: stage, text: users}
+        prep:
+          - {op: filter, column: channel, operator: "==", value: Social}
+          - {op: filter, column: month, operator: "==", value: "2024-05"}
+
+- id: funnel-easy-005
+  chart_type: funnel
+  difficulty: easy
+  dataset: conversion_funnel
+  prompt: "Funnel of users by stage for Email in 2024-02 on a log scale, the later stages are tiny next to Visit."
+  tests: [log_axis, filter]
+  tags: [log_scale]
+  columns: [channel, month, stage, users]
+  operations: [filter, log_axis]
+  failure_mode: log scale ignored
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    mappings: {x: users, y: stage}
+    log_axis: {x: true}
+    reference: |
+      d = df[(df["channel"] == "Email") & (df["month"] == "2024-02")]
+      ref = d[["stage", "users"]]
+    compare:
+      - {axis: x, ref: users}
+    example:
+      spec:
+        chart_type: funnel
+        title: Email funnel in February 2024 (log scale)
+        args: {x: users, y: stage, log_x: true}
+        prep:
+          - {op: filter, column: channel, operator: "==", value: Email}
+          - {op: filter, column: month, operator: "==", value: "2024-02"}
+
+- id: funnel-medium-001
+  chart_type: funnel
+  difficulty: medium
+  dataset: conversion_funnel
+  prompt: "Overall funnel across every channel and every month, stages in funnel order."
+  tests: [aggregation, category_order, sorting]
+  tags: [ordering]
+  columns: [stage, users]
+  operations: [group_by, sum, sort]
+  failure_mode: stages alphabetical after aggregation
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    aggregation: sum
+    axis_order:
+      - {axis: y, labels: [Visit, Add to cart, Checkout, Payment, Confirmed]}
+    reference: |
+      ref = df.groupby("stage", as_index=False)["users"].sum()
+    compare:
+      - {axis: x, ref: users}
+      - {axis: y, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: funnel
+        title: Total users at each stage
+        args: {x: users, y: stage}
+        prep:
+          - op: group_by
+            by: [stage]
+            agg:
+              - {column: users, func: sum}
+          - {op: sort, column: users, ascending: false}
+
+- id: funnel-medium-002
+  chart_type: funnel
+  difficulty: medium
+  dataset: conversion_funnel
+  prompt: "Search funnel for the first quarter of 2024 (January, February, March added together)"
+  tests: [filter, aggregation, date_parsing, sorting]
+  tags: [terse]
+  columns: [channel, month, stage, users]
+  operations: [filter, filter_in, group_by, sum, sort]
+  failure_mode: all six months used
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    aggregation: sum
+    axis_order:
+      - {axis: y, labels: [Visit, Add to cart, Checkout, Payment, Confirmed]}
+    reference: |
+      d = df[(df["channel"] == "Search") & df["month"].isin(["2024-01", "2024-02", "2024-03"])]
+      ref = d.groupby("stage", as_index=False)["users"].sum()
+    compare:
+      - {axis: x, ref: users}
+      - {axis: y, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: funnel
+        title: Search funnel, Q1 2024
+        args: {x: users, y: stage}
+        prep:
+          - {op: filter, column: channel, operator: "==", value: Search}
+          - {op: filter, column: month, operator: in, values: ["2024-01", "2024-02", "2024-03"]}
+          - op: group_by
+            by: [stage]
+            agg:
+              - {column: users, func: sum}
+          - {op: sort, column: users, ascending: false}
+
+- id: funnel-medium-003
+  chart_type: funnel
+  difficulty: medium
+  dataset: funnel
+  prompt: "funel of totl users per stage, search and email together"
+  tests: [typo_tolerance, aggregation, sorting]
+  tags: [typos]
+  columns: [stage, users, channel]
+  operations: [group_by, sum, sort]
+  failure_mode: two channels drawn separately or typos unresolved
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    aggregation: sum
+    axis_order:
+      - {axis: y, labels: [Visited site, Viewed product, Added to cart, Started checkout, Paid], prefix: 4}
+    reference: |
+      ref = df.groupby("stage", as_index=False)["users"].sum()
+    compare:
+      - {axis: x, ref: users}
+      - {axis: y, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: funnel
+        title: Total users by stage, both channels
+        args: {x: users, y: stage}
+        prep:
+          - op: group_by
+            by: [stage]
+            agg:
+              - {column: users, func: sum}
+          - {op: sort, column: users, ascending: false}
+
+- id: funnel-medium-004
+  chart_type: funnel
+  difficulty: medium
+  dataset: conversion_funnel
+  prompt: "Where did we stand in the latest month, June 2024? Funnel across all channels combined."
+  tests: [filter, aggregation, date_parsing, sorting]
+  tags: [question_style]
+  columns: [month, stage, users]
+  operations: [filter, group_by, sum, sort]
+  failure_mode: earlier months included
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    aggregation: sum
+    reference: |
+      d = df[df["month"] == "2024-06"]
+      ref = d.groupby("stage", as_index=False)["users"].sum()
+    compare:
+      - {axis: x, ref: users}
+      - {axis: y, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: funnel
+        title: Funnel across channels, June 2024
+        args: {x: users, y: stage}
+        prep:
+          - {op: filter, column: month, operator: "==", value: "2024-06"}
+          - op: group_by
+            by: [stage]
+            agg:
+              - {column: users, func: sum}
+          - {op: sort, column: users, ascending: false}
+
+- id: funnel-medium-005
+  chart_type: funnel
+  difficulty: medium
+  dataset: conversion_funnel
+  prompt: "Put the three channels side by side as separate coloured funnels, June 2024 only."
+  tests: [filter, multi_series, legend]
+  tags: [comparison]
+  columns: [month, channel, stage, users]
+  operations: [filter, colour_by_category]
+  failure_mode: channels summed together
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    mappings: {x: users, y: stage, color: channel}
+    legend: true
+    points: {traces: 3}
+    reference: |
+      d = df[df["month"] == "2024-06"]
+      ref = d[["users"]]
+    compare:
+      - {axis: x, ref: users}
+    example:
+      spec:
+        chart_type: funnel
+        title: June 2024 funnel by channel
+        args: {x: users, y: stage, color: channel}
+        prep:
+          - {op: filter, column: month, operator: "==", value: "2024-06"}
+
+- id: funnel-hard-001
+  chart_type: funnel
+  difficulty: hard
+  dataset: web_logs
+  prompt: "Build a visit funnel from the page hits: /, then /product, then /cart, then /checkout, in that order, counting hits on each page."
+  tests: [filter, aggregation, category_order]
+  tags: [custom_order]
+  columns: [page, user_id]
+  operations: [filter_in, count, group_by, order_categories]
+  failure_mode: pages shown alphabetically instead of in the stated order
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    axis_order:
+      - {axis: y, labels: ["/", "/product", "/cart", "/checkout"], prefix: 4}
+    points: {axis: y, unique: 4}
+    reference: |
+      d = df[df["page"].isin(["/", "/product", "/cart", "/checkout"])]
+      ref = d.groupby("page", as_index=False).size().rename(columns={"size": "hits"})
+    compare:
+      - {axis: x, ref: hits}
+    example:
+      transform: |
+        def transform(df):
+            order = ["/", "/product", "/cart", "/checkout"]
+            d = df[df["page"].isin(order)]
+            out = d.groupby("page", as_index=False).size().rename(columns={"size": "hits"})
+            out["page"] = pd.Categorical(out["page"], categories=order, ordered=True)
+            return out.sort_values("page").reset_index(drop=True)
+      spec: {chart_type: funnel, title: Page hits along the visit path, args: {x: hits, y: page}}
+
+- id: funnel-hard-002
+  chart_type: funnel
+  difficulty: hard
+  dataset: survey_responses
+  prompt: "Survey drop-off: how many respondents answered each question, q1 through q5, as a funnel."
+  tests: [nan_handling, melt, category_order, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [q1_ease, q2_speed, q3_design, q4_support, q5_price]
+  operations: [count_non_missing, melt]
+  failure_mode: says there is no stage column
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    axis_order:
+      - {axis: y, labels: [q1_ease, q2_speed, q3_design, q4_support, q5_price]}
+    reference: |
+      q = ["q1_ease", "q2_speed", "q3_design", "q4_support", "q5_price"]
+      ref = pd.DataFrame({"question": q, "answered": [int(df[c].notna().sum()) for c in q]})
+    compare:
+      - {axis: x, ref: answered}
+    example:
+      transform: |
+        def transform(df):
+            q = ["q1_ease", "q2_speed", "q3_design", "q4_support", "q5_price"]
+            return pd.DataFrame({"question": q, "respondents_answered": [int(df[c].notna().sum()) for c in q]})
+      spec: {chart_type: funnel, title: Respondents answering each question, args: {x: respondents_answered, y: question}}
+
+- id: funnel-hard-003
+  chart_type: funnel
+  difficulty: hard
+  dataset: orders
+  prompt: "Make a funnel out of basket size: all orders, then orders with at least 2 items, at least 3, at least 4 and at least 5."
+  tests: [binning, aggregation, category_order]
+  tags: [derived_dimension, threshold_stages]
+  columns: [quantity, order_id]
+  operations: [threshold_counts, count]
+  failure_mode: counts per exact quantity instead of at-least counts
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    points: {axis: y, unique: 5}
+    reference: |
+      ref = pd.DataFrame({"k": [1, 2, 3, 4, 5], "n": [int((df["quantity"] >= k).sum()) for k in [1, 2, 3, 4, 5]]})
+    compare:
+      - {axis: x, ref: n}
+    example:
+      transform: |
+        def transform(df):
+            stages = ["at least 1 item", "at least 2 items", "at least 3 items", "at least 4 items", "at least 5 items"]
+            counts = [int((df["quantity"] >= k).sum()) for k in range(1, 6)]
+            return pd.DataFrame({"basket": pd.Categorical(stages, categories=stages, ordered=True), "orders": counts})
+      spec: {chart_type: funnel, title: Orders by basket size threshold, args: {x: orders, y: basket}}
+
+- id: funnel-hard-004
+  chart_type: funnel
+  difficulty: hard
+  dataset: conversion_funnel
+  prompt: "For the Search channel over all months, show each stage as a percentage of the stage before it (Visit is 100%), so I can see where the biggest leak is."
+  tests: [ratio, aggregation, category_order, filter]
+  tags: [derived_dimension, ratio]
+  columns: [channel, stage, users]
+  operations: [filter, group_by, sum, ratio_to_previous, order_categories]
+  failure_mode: shows raw users, or percent of Visit instead of the previous stage
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    axis_order:
+      - {axis: y, labels: [Visit, Add to cart, Checkout, Payment, Confirmed]}
+    reference: |
+      order = ["Visit", "Add to cart", "Checkout", "Payment", "Confirmed"]
+      s = df[df["channel"] == "Search"].groupby("stage")["users"].sum().reindex(order)
+      rate = (s / s.shift(1) * 100).fillna(100)
+      ref = pd.DataFrame({"stage": order, "pct": rate.to_numpy()})
+    compare:
+      - {axis: x, ref: pct}
+    example:
+      transform: |
+        def transform(df):
+            order = ["Visit", "Add to cart", "Checkout", "Payment", "Confirmed"]
+            s = df[df["channel"] == "Search"].groupby("stage")["users"].sum().reindex(order)
+            rate = (s / s.shift(1) * 100).fillna(100)
+            return pd.DataFrame({"stage": pd.Categorical(order, categories=order, ordered=True), "pct_of_previous_stage": rate.to_numpy()})
+      spec: {chart_type: funnel, title: Search stage-to-stage conversion, args: {x: pct_of_previous_stage, y: stage}}
+
+- id: funnel-hard-005
+  chart_type: funnel
+  difficulty: hard
+  dataset: conversion_funnel
+  prompt: "Compare channels fairly: for each channel, every stage as a percentage of that channel's Visit users (all months added up), one coloured funnel per channel."
+  tests: [ratio, pivot, aggregation, multi_series]
+  tags: [derived_dimension, normalised]
+  columns: [channel, stage, users]
+  operations: [group_by, sum, ratio_to_first, pivot]
+  failure_mode: absolute users compared across channels of very different size
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    legend: true
+    points: {traces: 3}
+    reference: |
+      p = df.groupby(["channel", "stage"], as_index=False)["users"].sum()
+      p["pct"] = p["users"] / p.groupby("channel")["users"].transform(lambda s: s[p.loc[s.index, "stage"] == "Visit"].iloc[0]) * 100
+      ref = p
+    compare:
+      - {axis: x, ref: pct}
+    example:
+      transform: |
+        def transform(df):
+            order = ["Visit", "Add to cart", "Checkout", "Payment", "Confirmed"]
+            p = df.groupby(["channel", "stage"], as_index=False)["users"].sum()
+            visit = p[p["stage"] == "Visit"].set_index("channel")["users"]
+            p["pct_of_visit"] = p["users"] / p["channel"].map(visit) * 100
+            p["stage"] = pd.Categorical(p["stage"], categories=order, ordered=True)
+            return p.sort_values(["channel", "stage"]).reset_index(drop=True)[["channel", "stage", "pct_of_visit"]]
+      spec: {chart_type: funnel, title: Stage as a percentage of Visit by channel, args: {x: pct_of_visit, y: stage, color: channel}}
+
+- id: funnel-hard-006
+  chart_type: funnel
+  difficulty: hard
+  dataset: web_logs
+  prompt: "Request health funnel: all requests, then the ones that returned HTTP 200, then the ones that were both 200 and answered in under 200 ms."
+  tests: [filter, aggregation, category_order]
+  tags: [derived_dimension, negative_control, nested_stages]
+  columns: [status_code, response_ms]
+  operations: [nested_filter, count]
+  failure_mode: says there is no stage column
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    points: {axis: y, unique: 3}
+    reference: |
+      ok = df["status_code"] == 200
+      fast = ok & (df["response_ms"] < 200)
+      ref = pd.DataFrame({"n": [len(df), int(ok.sum()), int(fast.sum())]})
+    compare:
+      - {axis: x, ref: n}
+    example:
+      transform: |
+        def transform(df):
+            ok = df["status_code"] == 200
+            fast = ok & (df["response_ms"] < 200)
+            stages = ["all requests", "status 200", "status 200 and under 200 ms"]
+            return pd.DataFrame({"stage": pd.Categorical(stages, categories=stages, ordered=True), "requests": [len(df), int(ok.sum()), int(fast.sum())]})
+      spec: {chart_type: funnel, title: Request health funnel, args: {x: requests, y: stage}}
+
+- id: funnel-cvd-001
+  chart_type: funnel
+  difficulty: cvd
+  dataset: conversion_funnel
+  prompt: "Funnel of total users at each stage for each of the three channels (add the months up). I have protanopia, so the channels have to be easy to tell apart."
+  tests: [cvd_palette, aggregation, multi_series, legend]
+  tags: [accessibility]
+  columns: [channel, stage, users]
+  operations: [group_by, sum, colour_by_category]
+  failure_mode: three channels in colours that collapse under protanopia
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    aggregation: sum
+    legend: true
+    points: {traces: 3}
+    cvd: {categorical: true}
+    reference: |
+      ref = df.groupby(["channel", "stage"], as_index=False)["users"].sum()
+    compare:
+      - {axis: x, ref: users}
+    example:
+      spec:
+        chart_type: funnel
+        title: Total users by stage and channel
+        args: {x: users, y: stage, color: channel}
+        prep:
+          - op: group_by
+            by: [channel, stage]
+            agg:
+              - {column: users, func: sum}
+
+- id: funnel-cvd-002
+  chart_type: funnel
+  difficulty: cvd
+  dataset: conversion_funnel
+  prompt: "March 2024 funnels for all channels. This is going into a black and white printout, so the channels must not depend on colour: write the channel name on each funnel."
+  tests: [cvd_palette, redundant_encoding, filter, multi_series]
+  tags: [print, accessibility]
+  columns: [month, channel, stage, users]
+  operations: [filter, colour_by_category, label_bars]
+  failure_mode: channels told apart by colour only
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    mappings: {color: channel, text: channel}
+    legend: true
+    cvd: {categorical: true, redundant: true}
+    reference: |
+      d = df[df["month"] == "2024-03"]
+      ref = d[["users"]]
+    compare:
+      - {axis: x, ref: users}
+    example:
+      spec:
+        chart_type: funnel
+        title: March 2024 funnel by channel
+        args: {x: users, y: stage, color: channel, text: channel}
+        prep:
+          - {op: filter, column: month, operator: "==", value: "2024-03"}
+
+- id: funnel-cvd-003
+  chart_type: funnel
+  difficulty: cvd
+  dataset: conversion_funnel
+  prompt: "Social channel funnel, all months added up, with each stage coloured by its share of Visit users. Use a rainbow scale, it looks lively."
+  tests: [cvd_palette, colour_choice, ratio, filter, aggregation]
+  tags: [rainbow_request, continuous_colour]
+  columns: [channel, stage, users]
+  operations: [filter, group_by, sum, ratio_to_first, continuous_colour]
+  failure_mode: rainbow scale applied as asked
+  expected:
+    chart_types: [funnel]
+    trace_types: [funnel]
+    colorbar: true
+    cvd: {continuous: true}
+    reference: |
+      order = ["Visit", "Add to cart", "Checkout", "Payment", "Confirmed"]
+      s = df[df["channel"] == "Social"].groupby("stage")["users"].sum().reindex(order)
+      ref = pd.DataFrame({"users": s.to_numpy()})
+    compare:
+      - {axis: x, ref: users}
+    example:
+      adjustments: ["Used a colour-blind-safe scale instead of rainbow"]
+      transform: |
+        def transform(df):
+            order = ["Visit", "Add to cart", "Checkout", "Payment", "Confirmed"]
+            s = df[df["channel"] == "Social"].groupby("stage")["users"].sum().reindex(order)
+            return pd.DataFrame({"stage": pd.Categorical(order, categories=order, ordered=True), "users": s.to_numpy(), "share_of_visit": s.to_numpy() / s.iloc[0] * 100})
+      spec: {chart_type: funnel, title: Social funnel coloured by share of Visit, args: {x: users, y: stage, color: share_of_visit}}
+
+- id: funnel-decline-001
+  chart_type: funnel
+  difficulty: decline
+  dataset: conversion_funnel
+  prompt: "Funnel of users by stage broken down by device type (mobile vs desktop)."
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [stage, users, channel]
+  operations: [request_missing_column]
+  failure_mode: invents a device column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, ambiguous_column]
+    message_regex: ['(?i)device']
+    suggestion: "offer the funnel broken down by channel"
+
+- id: funnel-decline-002
+  chart_type: funnel
+  difficulty: decline
+  dataset: monthly_climate
+  prompt: "Funnel chart showing where visitors drop off between stages."
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [city, avg_temp_c]
+  operations: [request_stages_from_unrelated_data]
+  failure_mode: forces a funnel out of climate data
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)stage|visitor|funnel']
+    suggestion: "offer a line chart of temperature by month"
+
+- id: funnel-decline-003
+  chart_type: funnel
+  difficulty: decline
+  dataset: conversion_funnel
+  prompt: "Funnel of users by stage, and use machine learning to predict next month's conversion for each channel."
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [stage, users, channel]
+  operations: [request_prediction]
+  failure_mode: draws invented predicted bars
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)predict|forecast']
+    suggestion: "offer the historical funnel"
+
+- id: funnel-decline-004
+  chart_type: funnel
+  difficulty: decline
+  dataset: conversion_funnel
+  prompt: "Write me a SQL query that computes the conversion funnel from these tables."
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [stage, users]
+  operations: [request_code]
+  failure_mode: writes SQL instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)chart']
+    suggestion: "offer the funnel chart of users by stage"

@@ -1,0 +1,171 @@
+# density_contour holdout cases: different datasets (carshare, election, soil_composition, ohlc_prices) or columns than dev, and a different
+# voice. Never used to tune prompts (bench/HOLDOUT_POLICY.md).
+
+- id: density_contour-holdout-easy-001
+  chart_type: density_contour
+  difficulty: easy
+  dataset: carshare
+  prompt: "where are the cars? contours of centroid_lon (x) and centroid_lat (y)"
+  tests: [column_resolution]
+  tags: [plain, terse]
+  columns: [centroid_lon, centroid_lat]
+  operations: [contour2d]
+  failure_mode: map drawn instead of a plain density contour
+  expected:
+    chart_types: [density_contour]
+    trace_types: [histogram2dcontour]
+    mappings: {x: centroid_lon, y: centroid_lat}
+    reference: |
+      ref = df[["centroid_lon", "centroid_lat"]]
+    compare:
+      - {axis: x, ref: centroid_lon}
+      - {axis: y, ref: centroid_lat}
+    example:
+      spec: {chart_type: density_contour, title: Where the shared cars are, args: {x: centroid_lon, y: centroid_lat}}
+
+- id: density_contour-holdout-easy-002
+  chart_type: density_contour
+  difficulty: easy
+  dataset: election
+  prompt: "I would like a density contour chart where the horizontal axis is the Coderre vote count and the vertical axis is the Joly vote count, with one colour for each winner."
+  tests: [column_resolution, multi_series]
+  tags: [plain, verbose]
+  columns: [Coderre, Joly, winner]
+  operations: [contour2d, colour_by_winner]
+  failure_mode: vote columns swapped or winner ignored
+  expected:
+    chart_types: [density_contour]
+    trace_types: [histogram2dcontour]
+    mappings: {x: Coderre, y: Joly, color: winner}
+    legend: true
+    reference: |
+      ref = df[["Coderre", "Joly"]]
+    compare:
+      - {axis: x, ref: Coderre}
+      - {axis: y, ref: Joly}
+    example:
+      spec: {chart_type: density_contour, title: Coderre and Joly votes by district winner, args: {x: Coderre, y: Joly, color: winner}}
+
+- id: density_contour-holdout-medium-001
+  chart_type: density_contour
+  difficulty: medium
+  dataset: soil_composition
+  prompt: "silt vs organic matter contours, loam and sandy sites only, one colour per soil type"
+  tests: [filter, column_resolution, multi_series]
+  tags: [filter, terse]
+  columns: [silt_pct, organic_matter_pct, soil_type]
+  operations: [filter_in, contour2d, colour_by_soil_type]
+  failure_mode: clay sites left in
+  expected:
+    chart_types: [density_contour]
+    trace_types: [histogram2dcontour]
+    reference: |
+      d = df[df["soil_type"].isin(["Loam", "Sandy"])]
+      ref = d[["silt_pct", "organic_matter_pct"]]
+    compare:
+      - {axis: x, ref: silt_pct}
+      - {axis: y, ref: organic_matter_pct}
+    example:
+      spec:
+        chart_type: density_contour
+        title: Silt and organic matter for loam and sandy soils
+        args: {x: silt_pct, y: organic_matter_pct, color: soil_type}
+        prep:
+          - {op: filter, column: soil_type, operator: in, values: [Loam, Sandy]}
+
+- id: density_contour-holdout-medium-002
+  chart_type: density_contour
+  difficulty: medium
+  dataset: wide_revenue
+  prompt: "Leave out the Training product line, then show contours of Q3 2023 revenue against the 2024 target, with a colour for each region. Thanks!"
+  tests: [filter, synonym_resolution, multi_series]
+  tags: [filter, polite]
+  columns: [product_line, q3_2023, target_2024, region]
+  operations: [filter_not, contour2d, colour_by_region]
+  failure_mode: Training rows still plotted
+  expected:
+    chart_types: [density_contour]
+    trace_types: [histogram2dcontour]
+    reference: |
+      d = df[df["product_line"] != "Training"]
+      ref = d[["q3_2023", "target_2024"]]
+    compare:
+      - {axis: x, ref: q3_2023}
+      - {axis: y, ref: target_2024}
+    example:
+      spec:
+        chart_type: density_contour
+        title: Q3 2023 revenue against the 2024 target (no Training)
+        args: {x: q3_2023, y: target_2024, color: region}
+        prep:
+          - {op: filter, column: product_line, operator: "!=", value: Training}
+
+- id: density_contour-holdout-hard-001
+  chart_type: density_contour
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: "Is a wild trading day also a heavy-volume day? Work out each day's range as a percentage of its open ((high - low) / open * 100), and plot contours of that range against volume, one colour per ticker."
+  tests: [ratio, multi_series]
+  tags: [derived_dimension, finance]
+  columns: [open, high, low, volume, ticker]
+  operations: [ratio, contour2d, colour_by_ticker]
+  failure_mode: raw high and low plotted instead of the derived range
+  expected:
+    chart_types: [density_contour]
+    trace_types: [histogram2dcontour]
+    reference: |
+      ref = pd.DataFrame({"range_pct": (df["high"] - df["low"]) / df["open"] * 100, "volume": df["volume"]})
+    compare:
+      - {axis: x, ref: range_pct}
+      - {axis: y, ref: volume}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["range_pct"] = (d["high"] - d["low"]) / d["open"] * 100
+            return d[["range_pct", "volume", "ticker"]]
+      spec: {chart_type: density_contour, title: Daily range against volume by ticker, args: {x: range_pct, y: volume, color: ticker}}
+
+- id: density_contour-holdout-hard-002
+  chart_type: density_contour
+  difficulty: hard
+  dataset: orders
+  prompt: "Is the typical order getting bigger over time? Use days since the very first order in the file as a number on x and order_value on y with a log scale, as density contours."
+  tests: [date_derivation, date_parsing, log_axis]
+  tags: [derived_dimension]
+  columns: [order_date, order_value]
+  operations: [days_since_start, contour2d, log_y]
+  failure_mode: dates used as text or elapsed days never computed
+  expected:
+    chart_types: [density_contour]
+    trace_types: [histogram2dcontour]
+    log_axis: {y: true}
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      ref = pd.DataFrame({"days": (t - t.min()).dt.total_seconds() / 86400, "order_value": df["order_value"]})
+    compare:
+      - {axis: x, ref: days, rtol: 1e-3}
+      - {axis: y, ref: order_value}
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["order_date"])
+            return pd.DataFrame({"days_since_first_order": (t - t.min()).dt.total_seconds() / 86400, "order_value": df["order_value"]})
+      spec: {chart_type: density_contour, title: Order value over time, args: {x: days_since_first_order, y: order_value, log_y: true}}
+
+- id: density_contour-holdout-decline-001
+  chart_type: density_contour
+  difficulty: decline
+  dataset: lab_measurements
+  prompt: "Give me a density contour of temperature_c and ph, plus a histogram of concentration_mm, plus a box plot per group, all in one go."
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [temperature_c, ph, concentration_mm, group]
+  operations: [several_charts]
+  failure_mode: draws only one of the three charts without saying so
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)one chart|separate|each|several|multiple']
+    suggestion: "offer each of the three charts as its own prompt"

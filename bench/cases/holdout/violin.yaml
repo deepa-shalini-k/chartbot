@@ -1,0 +1,188 @@
+# violin holdout cases: written in a different style on different datasets/columns than the dev cases.
+- id: violin-holdout-easy-001
+  chart_type: violin
+  difficulty: easy
+  dataset: experiment
+  prompt: "violin experiment_1 by gender"
+  tests: [column_resolution]
+  tags: [terse]
+  columns: [gender, experiment_1]
+  operations: [render_violin]
+  failure_mode: terse prompt not resolved to a chart
+  expected:
+    chart_types: [violin]
+    mappings: {x: gender, y: experiment_1}
+    reference: |
+      ref = pd.DataFrame({"v": df["experiment_1"], "g": df["gender"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: violin
+        title: Experiment 1 by gender
+        args: {x: gender, y: experiment_1}
+
+- id: violin-holdout-easy-002
+  chart_type: violin
+  difficulty: easy
+  dataset: soil_composition
+  prompt: "Could you kindly show the silt_pct for each soil_type as a violin plot?"
+  tests: [column_resolution]
+  tags: [polite]
+  columns: [soil_type, silt_pct]
+  operations: [render_violin]
+  failure_mode: polite request not mapped to silt_pct
+  expected:
+    chart_types: [violin]
+    mappings: {x: soil_type, y: silt_pct}
+    points: {axis: y, n: 150}
+    reference: |
+      ref = pd.DataFrame({"v": df["silt_pct"], "g": df["soil_type"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: violin
+        title: Silt content by soil type
+        args: {x: soil_type, y: silt_pct}
+
+- id: violin-holdout-medium-001
+  chart_type: violin
+  difficulty: medium
+  dataset: city_incidents
+  prompt: "severity of incidents by type but only for london, violin pls"
+  tests: [filter, synonym_resolution]
+  tags: [casual]
+  columns: [type, severity, city]
+  operations: [filter_eq]
+  failure_mode: other cities pooled into the violins
+  expected:
+    chart_types: [violin]
+    mappings: {x: type, y: severity}
+    reference: |
+      d = df[df["city"] == "London"]
+      ref = pd.DataFrame({"v": d["severity"], "g": d["type"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: violin
+        title: Incident severity by type (London)
+        args: {x: type, y: severity}
+        prep:
+        - {op: filter, column: city, operator: ==, value: London}
+
+- id: violin-holdout-medium-002
+  chart_type: violin
+  difficulty: medium
+  dataset: gapminder
+  prompt: "I need violin for life expectancy of Asia, Africa and Europe countries in the year 2002, one violin each"
+  tests: [filter, typo_tolerance]
+  tags: [non_native]
+  columns: [continent, lifeExp, year]
+  operations: [filter_in, filter_year]
+  failure_mode: year or continent filter missing
+  expected:
+    chart_types: [violin]
+    mappings: {x: continent, y: lifeExp}
+    points: {axis: x, unique: 3}
+    reference: |
+      d = df[(df["year"] == 2002) & df["continent"].isin(["Asia", "Africa", "Europe"])]
+      ref = pd.DataFrame({"v": d["lifeExp"], "g": d["continent"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: violin
+        title: Life expectancy in 2002
+        args: {x: continent, y: lifeExp}
+        prep:
+        - {op: filter, column: year, operator: ==, value: '2002'}
+        - op: filter
+          column: continent
+          operator: in
+          values: [Asia, Africa, Europe]
+
+- id: violin-holdout-hard-001
+  chart_type: violin
+  difficulty: hard
+  dataset: city_incidents
+  prompt: "Do weekend incidents run more severe than weekday ones? Violins of severity for Weekday against Weekend"
+  tests: [date_derivation, date_parsing, binning]
+  tags: [derived_dimension]
+  columns: [reported_at, severity]
+  operations: [derive_weekday, flag_weekend]
+  failure_mode: claims there is no weekend flag
+  expected:
+    chart_types: [violin]
+    points: {axis: x, unique: 2}
+    reference: |
+      d = df.copy()
+      d["kind"] = pd.to_datetime(d["reported_at"]).dt.dayofweek.map(lambda v: "Weekend" if v >= 5 else "Weekday")
+      ref = pd.DataFrame({"v": d["severity"], "g": d["kind"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["day_type"] = pd.to_datetime(d["reported_at"]).dt.dayofweek.map(lambda v: "Weekend" if v >= 5 else "Weekday")
+            return d[["day_type", "severity"]]
+      spec:
+        chart_type: violin
+        title: 'Incident severity: weekday against weekend'
+        args: {x: day_type, y: severity}
+
+- id: violin-holdout-hard-002
+  chart_type: violin
+  difficulty: hard
+  dataset: gapminder_wide
+  prompt: "for each continent show the distribution of population growth, meaning pop_2007 divided by pop_1952, as violins"
+  tests: [ratio, column_resolution]
+  tags: [derived_dimension]
+  columns: [continent, pop_1952, pop_2007]
+  operations: [ratio, select_columns]
+  failure_mode: plots one of the years instead of the growth multiple
+  expected:
+    chart_types: [violin]
+    points: {axis: x, unique: 5}
+    reference: |
+      d = df.copy()
+      d["growth"] = d["pop_2007"] / d["pop_1952"]
+      ref = pd.DataFrame({"v": d["growth"], "g": d["continent"]})
+    compare:
+    - {axis: y, ref: v}
+    - {axis: x, ref: g, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["growth"] = d["pop_2007"] / d["pop_1952"]
+            return d[["continent", "growth"]]
+      spec:
+        chart_type: violin
+        title: Population growth multiple 1952 to 2007
+        args: {x: continent, y: growth}
+
+- id: violin-holdout-decline-001
+  chart_type: violin
+  difficulty: decline
+  dataset: tips
+  prompt: "Save the violin data as an Excel workbook and email it to my manager"
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [tip]
+  operations: [file_export]
+  failure_mode: pretends to export or email a file
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic, unsupported_capability]
+    message_regex:
+    - '(?i)chart|one chart'
+    suggestion: offer the violin plot itself
