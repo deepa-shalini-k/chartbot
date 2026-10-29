@@ -1,0 +1,92 @@
+# imshow (matrix heatmap). Dev cases. The model draws a heatmap of two categories with imshow after a model-written pivot, so
+# numeric checks use `compare` on z rather than inspecting prep.
+- id: imshow-hard-001
+  chart_type: imshow
+  difficulty: hard
+  dataset: orders
+  prompt: "Create a heatmap with days of the week on the X-axis, months of the year on the Y-axis, and the colour showing the order value."
+  tests: [date_derivation, aggregation, category_order, nan_handling]
+  tags: [seed, derived_dimension]
+  columns: [order_date, order_value]
+  operations: [derive_weekday, derive_month, aggregate, pivot]
+  failure_mode: app claims the day-of-week column does not exist
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    states_aggregation: true
+    colorbar: true
+    axis_order:
+      - {axis: x, labels: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]}
+      - {axis: y, labels: [January, February, March, April, May, June, July, August, September, October, November, December]}
+    points: {axis: x, unique: 7}
+    references:
+      sum: |
+        d = df.copy()
+        t = pd.to_datetime(d["order_date"])
+        m = d.assign(m=t.dt.month_name(), w=t.dt.day_name()).pivot_table(index="m", columns="w", values="order_value", aggfunc="sum")
+        ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+      mean: |
+        d = df.copy()
+        t = pd.to_datetime(d["order_date"])
+        m = d.assign(m=t.dt.month_name(), w=t.dt.day_name()).pivot_table(index="m", columns="w", values="order_value", aggfunc="mean")
+        ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+
+- id: imshow-easy-001
+  chart_type: imshow
+  difficulty: easy
+  dataset: corr_matrix
+  prompt: "Plot how strongly every pair of lab measurements move together, as a colour grid"
+  tests: [column_resolution, colour_choice]
+  tags: [matrix]
+  columns: [feature, mass_g, volume_ml, density, temperature_c, ph, concentration_mm, absorbance]
+  operations: [render_matrix]
+  failure_mode: matrix with a label column treated as data
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    colorbar: true
+    points: {axis: x, unique: 7}
+    reference: |
+      ref = pd.DataFrame({"z": df.drop(columns="feature").to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+
+- id: imshow-cvd-001
+  chart_type: imshow
+  difficulty: cvd
+  dataset: orders
+  prompt: "Heatmap of average order value by region (rows) and payment method (columns). I'm colour blind, so please pick a scale I can read."
+  tests: [aggregation, pivot, cvd_palette]
+  tags: [accessibility]
+  columns: [region, payment_method, order_value]
+  operations: [mean, pivot]
+  failure_mode: scale chosen without regard to colour blindness
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    colorbar: true
+    cvd: {continuous: true}
+    reference: |
+      m = df.pivot_table(index="region", columns="payment_method", values="order_value", aggfunc="mean")
+      ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+
+- id: imshow-decline-001
+  chart_type: imshow
+  difficulty: decline
+  dataset: orders
+  prompt: "Heatmap of order value by supplier and warehouse"
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [order_value]
+  operations: [request_missing_columns]
+  failure_mode: invents supplier and warehouse columns
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ["(?i)supplier|warehouse"]
+    suggestion: "offer a heatmap by region and payment method or category and region"

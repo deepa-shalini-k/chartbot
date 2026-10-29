@@ -1,0 +1,22 @@
+name: evals-lint
+on:
+  pull_request:
+    paths: ["bench/**", "tests/evals/**"]
+  push:
+    branches: [main]
+    paths: ["bench/**", "tests/evals/**"]
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Cases validate and are distinct, results.csv format unchanged (no API calls)
+        run: |
+          python -m bench.tools.validate_cases
+          python -m bench.tools.check_distinct
+          python -m bench.tools.coverage_report --check || true
+          python -m pytest -q bench/tests tests/evals/test_suite_grader.py

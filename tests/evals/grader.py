@@ -12,6 +12,7 @@ Success cases, six layers in order (the failure layer is the first that fails; `
 Decline cases reuse the same six slots: 1 execution (an error is allowed only where the case says so), 2 figure (no chart may be
 drawn), 3 chart_type (the decline reason is an expected one), 4 mapping (the message matches the expected regexes), 5 and 6 `na`.
 """
+import base64
 import re
 from dataclasses import dataclass, field
 
@@ -58,18 +59,27 @@ def _get(obj, path: str):
     return obj
 
 
+def decode(value):
+    """Plotly 6 writes numeric arrays in fig.to_dict() as {'dtype': 'f8', 'bdata': base64, 'shape': '3, 4'}; turn them back into arrays."""
+    if isinstance(value, dict) and "bdata" in value and "dtype" in value:
+        arr = np.frombuffer(base64.b64decode(value["bdata"]), dtype=np.dtype(value["dtype"]))
+        shape = value.get("shape")
+        return arr.reshape([int(n) for n in str(shape).split(",")]) if shape else arr
+    return value
+
+
 def trace_arrays(fig: dict, axis: str) -> list[np.ndarray]:
     """The values of one role (x, y, z, values, link.value, ...) in every trace, flattened. Parallel dimensions are all collected."""
     out = []
     for trace in fig.get("data", []):
         if axis == "dimensions":
             for dim in trace.get("dimensions") or []:
-                out.append(np.asarray(dim.get("values"), dtype=object).ravel())
+                out.append(np.asarray(decode(dim.get("values")), dtype=object).ravel())
             continue
         value = _get(trace, axis)
         if value is None:
             continue
-        out.append(np.asarray(value, dtype=object).ravel())
+        out.append(np.asarray(decode(value), dtype=object).ravel())
     return out
 
 
@@ -103,16 +113,12 @@ def run_reference(code: str, frame: pd.DataFrame):
     return ref if isinstance(ref, pd.DataFrame) else pd.DataFrame(ref)
 
 
-def compare_reference(fig: dict, expected: dict, frame: pd.DataFrame) -> tuple[str, str]:
-    code, compare = expected.get("reference"), expected.get("compare") or []
-    if not code or not compare:
-        return "na", "no reference solution"
-    try:
-        ref = run_reference(code, frame)
-    except Exception as error:  # a broken reference is a broken case: validate_cases catches it, the run just reports it
-        return "fail", f"reference solution failed: {type(error).__name__}: {error}"[:200]
-    problems = []
+def _compare_one(fig: dict, compare: list, ref: pd.DataFrame) -> tuple[str, str]:
+    problems, used = [], 0
     for item in compare:
+        if item.get("when_trace") and not set(item["when_trace"]) & set(trace_types(fig)):
+            continue  # this comparison is for another way of drawing the chart (a pivoted heatmap vs a binned one)
+        used += 1
         axis, column, tol = item["axis"], item["ref"], float(item.get("rtol", RTOL))
         arrays = trace_arrays(fig, axis)
         if column not in ref:
@@ -132,7 +138,37 @@ def compare_reference(fig: dict, expected: dict, frame: pd.DataFrame) -> tuple[s
         if not ok:
             problems.append(f"{axis}: {got.size} values vs {want.size} in the reference"
                             + ("" if got.size != want.size else ", values differ"))
-    return ("fail", "; ".join(problems)[:200]) if problems else ("pass", f"{len(compare)} series match the reference")
+    if problems:
+        return "fail", "; ".join(problems)
+    return ("pass", f"{used} series match the reference") if used else ("na", "no comparison applies to the traces drawn")
+
+
+def reference_variants(expected: dict) -> dict[str, str]:
+    """{name: code}. `reference` is one solution; `references` maps a name (sum, mean ...) to each defensible one."""
+    if expected.get("references"):
+        return dict(expected["references"])
+    return {"reference": expected["reference"]} if expected.get("reference") else {}
+
+
+def compare_reference(fig: dict, expected: dict, frame: pd.DataFrame) -> tuple[str, str]:
+    """The figure's numbers against the pandas reference. With several references the case passes if any one matches in full."""
+    variants, compare = reference_variants(expected), expected.get("compare") or []
+    if not variants or not compare:
+        return "na", "no reference solution"
+    results = {}
+    for name, code in variants.items():
+        try:
+            ref = run_reference(code, frame)
+        except Exception as error:  # a broken reference is a broken case: validate_cases catches it, the run just reports it
+            return "fail", f"reference solution {name} failed: {type(error).__name__}: {error}"[:200]
+        results[name] = _compare_one(fig, compare, ref)
+    for name, (status, detail) in results.items():
+        if status == "pass":
+            return "pass", detail + (f" (variant {name})" if len(results) > 1 else "")
+    for name, (status, detail) in results.items():
+        if status == "na":
+            return "na", detail
+    return "fail", "; ".join(f"{n}: {d}" for n, (_, d) in results.items())[:200]
 
 
 # ---------------------------------------------------------------------------------------------------------- the layers
@@ -186,13 +222,17 @@ def _mapping(case: EvalCase, exp: dict, observed: Observed, transformed: bool) -
     return ("pass", "mappings as expected") if checked else ("na", "no mapping expectations" if not transformed else "model-written transform")
 
 
-def _formatting(exp: dict, fig: dict) -> tuple[str, str, tuple]:
+def _formatting(exp: dict, fig: dict, said: str = "") -> tuple[str, str, tuple]:
     layout, problems, checked = fig.get("layout") or {}, [], False
     title = ((layout.get("title") or {}).get("text") or "").strip()
     if exp.get("title", True):
         checked = True
         if not title:
             problems.append("no title")
+    if exp.get("states_aggregation"):
+        checked = True
+        if not re.search(r"\b(sum|total|mean|average|avg|median|count|maximum|minimum)\b", f"{said} {title}", re.I):
+            problems.append("neither the title, headline nor notes say which aggregation was used")
     if exp.get("axis_titles"):
         checked = True
         for axis in ("xaxis", "yaxis"):
@@ -298,7 +338,8 @@ def grade_success(case: EvalCase, observed: Observed, frame: pd.DataFrame | None
         g.layers["numbers"] = ("fail", "; ".join(problems)[:200])
         return g
     g.layers["numbers"] = (status, detail) if status != "na" or points else ("na", detail)
-    fmt_status, fmt_detail, cvd = _formatting(exp, fd)
+    said = " ".join([observed.headline or "", *observed.adjustments])
+    fmt_status, fmt_detail, cvd = _formatting(exp, fd, said)
     g.layers["formatting"], g.cvd = (fmt_status, fmt_detail), cvd
     return g
 
