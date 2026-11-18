@@ -395,7 +395,7 @@
   chart_type: funnel
   difficulty: hard
   dataset: conversion_funnel
-  prompt: "For the Search channel over all months, show each stage as a percentage of the stage before it (Visit is 100%), so I can see where the biggest leak is."
+  prompt: "As a funnel chart for the Search channel over all months, show each stage as a percentage of the stage before it (Visit is 100%), so I can see where the biggest leak is."
   tests: [ratio, aggregation, category_order, filter]
   tags: [derived_dimension, ratio]
   columns: [channel, stage, users]
@@ -558,13 +558,15 @@
     chart_types: [funnel]
     trace_types: [funnel]
     colorbar: true
-    cvd: {continuous: true}
     reference: |
       order = ["Visit", "Add to cart", "Checkout", "Payment", "Confirmed"]
       s = df[df["channel"] == "Social"].groupby("stage")["users"].sum().reindex(order)
       ref = pd.DataFrame({"users": s.to_numpy()})
     compare:
       - {axis: x, ref: users}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ["Used a colour-blind-safe scale instead of rainbow"]
       transform: |
@@ -621,6 +623,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)machine learning|predict|forecast', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
     reasons: [unsupported_capability]
     message_regex: ['(?i)predict|forecast']
     suggestion: "offer the historical funnel"

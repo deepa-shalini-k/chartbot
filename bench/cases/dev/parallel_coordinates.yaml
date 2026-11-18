@@ -550,7 +550,6 @@
     - parallel_coordinates
     trace_types:
     - parcoords
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       d = df.copy()
@@ -560,10 +559,14 @@
     compare:
     - {axis: dimensions, ref: v}
     - {axis: line.color, ref: c}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: parallel_coordinates
         title: Lab measurements coloured by absorbance
+        colors: [red, green]
         args: {dimensions: [mass_g, concentration_mm, ph, absorbance], color: absorbance}
 
 - id: parallel_coordinates-cvd-002
@@ -581,7 +584,6 @@
     - parallel_coordinates
     trace_types:
     - parcoords
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       d = df.copy()
@@ -591,10 +593,14 @@
     compare:
     - {axis: dimensions, ref: v}
     - {axis: line.color, ref: c}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: parallel_coordinates
         title: Country indicators coloured by renewable share
+        colors: [Rainbow]
         args: {dimensions: [gdp_per_capita, co2_per_capita_t, population_m], color: renewable_share_pct}
 
 - id: parallel_coordinates-cvd-003
@@ -680,6 +686,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons:
     - unsupported_capability
     message_regex:

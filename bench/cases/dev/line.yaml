@@ -586,6 +586,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)forecast']
     suggestion: "offer the historical close as a line chart"

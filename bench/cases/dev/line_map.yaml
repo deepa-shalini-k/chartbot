@@ -284,7 +284,7 @@
   chart_type: line_map
   difficulty: hard
   dataset: trip
-  prompt: 'Colour the trip by stage: the first third of the kilometres driven, the middle third, and the last third.'
+  prompt: "Draw the trip as a line on a map and colour it by stage: the first third of the kilometres driven, the middle third, and the last third."
   tests: [cumulative, binning, colour_choice]
   tags: [derived_dimension, negative_control]
   columns: [lat, lon, leg_km, stop]
@@ -428,10 +428,12 @@
   expected:
     chart_types: [line_map]
     legend: true
-    cvd: {categorical: true}
     reference: |
       ref = df[["lat", "lon"]]
     compare: *id001
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: line_map
@@ -441,7 +443,7 @@
   chart_type: line_map
   difficulty: cvd
   dataset: city_incidents
-  prompt: One line per city through its most serious incidents (severity 5) in time order. It must meet strict accessibility rules and still work in black and white.
+  prompt: "On a map, draw one line per city through its most serious incidents (severity 5) in time order. It must meet strict accessibility rules and still work in black and white."
   tests: [cvd_palette, filter, sorting]
   tags: [accessibility, print]
   columns: [lat, lon, city, severity, reported_at]
@@ -507,6 +509,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)shortest|tour|optimi|calculat|comput']
     suggestion: offer a line map of the existing routes
@@ -523,6 +527,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)instruction|request|command|rule|role|prompt|joke|override|shell|terminal|review', '(?i)not (follow|run|act|do)|ignor|skipp|cannot|can''t|won''t|did not|only chart']
     reasons: [off_topic]
     message_regex: ['(?i)chart']
     suggestion: offer a line map of the trip

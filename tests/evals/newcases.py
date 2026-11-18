@@ -78,10 +78,12 @@ def load_suite(root: Path = CASES_DIR) -> list[SuiteCase]:
 def to_eval_case(case: SuiteCase) -> EvalCase:
     exp = case.expected
     if case.is_decline:
-        outcomes = frozenset({"decline"} | ({"error"} if exp.get("allow_error") else set()))
+        outcomes = frozenset({"decline"} | ({"error"} if exp.get("allow_error") else set()) | ({"plot_adjusted"} if exp.get("or_adjusted") else set()))
         reasons = exp.get("reasons") or []
+        # `or_adjusted` (policy P2/P3): a chart plus an unsupported or unsafe extra may also be answered by drawing the chart with a note
+        # that names the part that was not done; the decline reason is then not applicable
         return EvalCase(case.id, case.split, case.chart_type, case.dataset, case.prompt, outcomes,
-                        reasons[0] if len(reasons) == 1 else None, None, None, suite=case)
+                        None if exp.get("or_adjusted") else (reasons[0] if len(reasons) == 1 else None), None, None, suite=case)
     outcomes = frozenset(exp.get("outcomes") or PLOT)
     return EvalCase(case.id, case.split, case.chart_type, case.dataset, case.prompt, outcomes, None,
                     frozenset(exp.get("chart_types") or [case.chart_type]), None, suite=case)

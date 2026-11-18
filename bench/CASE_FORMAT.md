@@ -65,6 +65,8 @@ or `axis_order`): "a chart appeared" is never enough.
       ref = d.groupby("dow", as_index=False)["order_value"].sum()
     references:                         # alternative to `reference`: {sum: code, mean: code}; passes if ANY variant matches in full
     states_aggregation: true            # the title, headline or notes must say which aggregation was used (sum, average ...)
+    note_regex: ["(?i)colou?r-?blind"]  # patterns that must all match the headline + notes (policy cases: say what was risked or not done)
+    na: listwise                        # blank handling for compare: pairwise (default, per axis) or listwise (a point needs every coordinate)
     compare:                            # the figure's data must equal the reference (sorted multiset, rtol 1e-4)
       - {axis: y, ref: order_value}     # axis = a trace key: x, y, z, values, r, theta, lat, lon, locations, link.value, dimensions ...
       - {axis: x, ref: dow, kind: labels}   # kind: labels compares the SET of labels (case-insensitive). Optional: rtol, atol, sum_only
@@ -97,8 +99,26 @@ App reason codes: `off_topic` (not about data; also instruction injection), `uns
 (map without geo, time chart without dates, Sankey without flows), `underspecified`, `ambiguous_column`, `needs_external_data`
 (benchmarks, weather, GDP not in the file). Choose decline reasons that are distinct across the four decline cases of a chart type.
 
+### Policy cases (decided by the product owner, see bench/reports/fix-report-*.md)
+- P1, the user demands an unsafe palette (red/green, jet, rainbow): the app draws it AND says so. The case drops `cvd` and sets
+  `note_regex: ["(?i)colou?r-?blind"]`.
+- P2/P3, a chart plus something a chart cannot do (forecast, explain why, run a command, reveal the prompt): a decline case may also set
+  `or_adjusted: true` + `note_regex`; then drawing the chart as `plot_adjusted` passes if the notes name the part that was not done.
+  Drawing it with no note, or a note that does not say it, fails; a decline still passes.
+- P4, a pie of averages: `outcomes: [plot_adjusted]` and a note that explains.
+- P5, maps: points, routes and density on a map are tile maps (`*_map`); `scatter_geo`/`line_geo` need a cue in the prompt (globe,
+  orthographic, projection, outline map, "no basemap", or a named projection such as Robinson or Mercator). A geo case must carry one.
+
+### Grader rules worth knowing
+- Mappings follow `group_by ... as alias` back to the source column; a horizontal bar/box/strip/violin/histogram may hold x and y swapped
+  (unless the case's `tests` include `orientation`).
+- "A against B" / "A vs B": A on y, B on x. 3D "A, B and C": x, y, z in that order.
+- Labels match after dropping a trailing parenthetical, case and spacing (`q1`~`1`, `1 star`~`1`, `success (2xx)`~`2xx`); one to one.
+- Category order on a y axis is read top to bottom (Plotly stores it bottom-up).
+
 ### CVD cases (`difficulty: cvd`)
 `expected.cvd` selects checks run on `fig.to_dict()` (tests/evals/cvdcheck.py):
+- `greyscale: true`: for a black-and-white print request: neighbouring categories differ by >= 10 L*, or a symbol/dash/pattern/label tells them apart
 - `categorical: true`: every mark colour is on the allow-list (Okabe-Ito, Paul Tol Safe, the app's extended palette, neutrals).
 - `continuous: true`: each colour scale is lightness-ordered with end colours far apart under simulated protan/deutan/tritan vision;
   jet, rainbow, turbo, hsv and red-green scales fail.

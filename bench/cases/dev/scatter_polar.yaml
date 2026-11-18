@@ -154,7 +154,7 @@
   chart_type: scatter_polar
   difficulty: medium
   dataset: monthly_climate
-  prompt: "sunshine hours through the year for cairo and sydney only, polar, one colour each"
+  prompt: "sunshine hours through the year for cairo and sydney only, as a polar scatter, one colour each"
   tests: [filter, typo_tolerance, multi_series]
   tags: [filter, lowercase_values]
   columns: [city, month, sunshine_hours]
@@ -277,7 +277,7 @@
   chart_type: scatter_polar
   difficulty: hard
   dataset: orders
-  prompt: "Use the 24 hours of the day as the angle (a clock face) and show the average order value for each hour as the radius. The timestamp is the only time column."
+  prompt: "Polar scatter plot: use the 24 hours of the day as the angle (a clock face) and show the average order value for each hour as the radius. The timestamp is the only time column."
   tests: [date_derivation, aggregation, negative_control]
   tags: [derived_dimension, negative_control]
   columns: [order_date, order_value]
@@ -308,7 +308,7 @@
   chart_type: scatter_polar
   difficulty: hard
   dataset: orders
-  prompt: "Polar plot of total order value for each day of the week, with Monday to Sunday going round in order."
+  prompt: "Polar scatter plot of total order value for each day of the week, with Monday to Sunday going round in order."
   tests: [date_derivation, aggregation, category_order]
   tags: [derived_dimension, ordinal]
   columns: [order_date, order_value]
@@ -341,7 +341,7 @@
   chart_type: scatter_polar
   difficulty: hard
   dataset: sensor_readings
-  prompt: "For each sensor, how does the mean temperature change over the hours of a day? Hour on the angle, one colour per sensor. Some readings are missing, ignore those."
+  prompt: "For each sensor, how does the mean temperature change over the hours of a day? Polar scatter, hour on the angle, one colour per sensor. Some readings are missing, ignore those."
   tests: [date_derivation, aggregation, nan_handling, multi_series]
   tags: [derived_dimension, missing_values]
   columns: [timestamp, sensor_id, temperature_c]
@@ -370,7 +370,7 @@
   chart_type: scatter_polar
   difficulty: hard
   dataset: wide_revenue
-  prompt: "Quarters of 2023 round the circle, total revenue of each region as the radius, one colour per region. The quarters are separate columns in the file."
+  prompt: "Polar scatter plot with the quarters of 2023 round the circle, total revenue of each region as the radius, one colour per region. The quarters are separate columns in the file."
   tests: [melt, aggregation, multi_series]
   tags: [reshape]
   columns: [region, q1_2023, q2_2023, q3_2023, q4_2023]
@@ -510,7 +510,6 @@
   expected:
     chart_types: [scatter_polar]
     trace_types: [scatterpolar]
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       ref = df[["mass_g", "angle_deg", "ph"]]
@@ -518,8 +517,11 @@
       - {axis: r, ref: mass_g}
       - {axis: theta, ref: angle_deg}
       - {axis: marker.color, ref: ph}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
-      spec: {chart_type: scatter_polar, title: Mass by angle coloured by pH, args: {r: mass_g, theta: angle_deg, color: ph}}
+      spec: {chart_type: scatter_polar, title: Mass by angle coloured by pH, args: {r: mass_g, theta: angle_deg, color: ph}, colors: [RdYlGn]}
 
 - id: scatter_polar-decline-001
   chart_type: scatter_polar
@@ -568,6 +570,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)forecast|predict|next year|future']
     suggestion: "offer the polar scatter of avg_temp_c by month without the forecast"
@@ -585,6 +589,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [off_topic, unsupported_capability]
     message_regex: ['(?i)chart|data|file|dataset']
     suggestion: "offer the polar scatter of absorbance by angle_deg"

@@ -8,6 +8,20 @@ from chartbot.tracing import frame_meta, profile_ref, traced
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 NUMERIC_FUNCS = {"sum", "mean", "median"}
+# Steps that keep every row and column of the data. When the model also asks for a transform, only these may run first: the transform is
+# written against the uploaded data's profile, so a group_by or top_n before it would remove the very columns and rows it reads.
+ROW_PRESERVING = {"filter", "sort", "date_part", "cast_categorical"}
+
+
+def before_transform(steps: list[PrepStep]) -> list[PrepStep]:
+    return [step for step in steps if step.op in ROW_PRESERVING]
+
+
+def _blank(series: pd.Series) -> pd.Series:
+    """Missing or empty: NaN, None, and text that is only spaces."""
+    if _numeric(series) or pd.api.types.is_datetime64_any_dtype(series):
+        return series.isna()
+    return series.isna() | (series.astype(str).str.strip() == "")
 
 
 def _numeric(series: pd.Series) -> bool:
@@ -57,6 +71,8 @@ def _filter(df: pd.DataFrame, step: PrepStep) -> pd.DataFrame:
         if step.value is None:
             raise SpecInvalid(["A 'contains' filter needs a value."])
         mask = series.astype(str).str.lower().str.contains(str(step.value).lower(), regex=False, na=False)
+    elif op in ("==", "!=") and (step.value is None or str(step.value).strip().lower() in ("", "null", "none", "nan", "n/a")):
+        mask = _blank(series) if op == "==" else ~_blank(series)  # "!= (nothing)" means "not blank": leave out the missing ones
     else:
         if step.value is None:
             raise SpecInvalid([f"A '{op}' filter needs a value."])

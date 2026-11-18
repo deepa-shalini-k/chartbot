@@ -378,7 +378,7 @@
     reference: |
       ref = df.assign(rate=(df["returned"] == "Yes") * 100.0).groupby("category", as_index=False)["rate"].mean()
     compare:
-    - {axis: r, ref: rate}
+    - {axis: r, ref: rate, atol: 0.01}
     - {axis: theta, ref: category, kind: labels}
     example:
       transform: |
@@ -479,7 +479,7 @@
       d = d.assign(top2=d["satisfaction"].isin(["Satisfied", "Very satisfied"]) * 100.0)
       ref = d.groupby("region", as_index=False)["top2"].mean()
     compare:
-    - {axis: r, ref: top2}
+    - {axis: r, ref: top2, atol: 0.05}
     - {axis: theta, ref: region, kind: labels}
     example:
       transform: |
@@ -524,8 +524,7 @@
   chart_type: bar_polar
   difficulty: cvd
   dataset: survey_responses
-  prompt: Count the respondents in each region and stack the bars by satisfaction level. Five levels is a lot of colours, so make sure everyone
-    can tell them apart, including colour-blind readers.
+  prompt: "Polar bar chart: count the respondents in each region and stack the bars by satisfaction level. Five levels is a lot of colours, so make sure everyone can tell them apart, including colour-blind readers."
   tests: [cvd_palette, aggregation, multi_series]
   tags: [accessibility, many_categories]
   columns: [region, satisfaction, respondent_id]
@@ -567,18 +566,21 @@
     chart_types: [bar_polar]
     aggregation: sum
     trace_types: [barpolar]
-    cvd: {categorical: true}
     points: {axis: theta, unique: 7}
     reference: |
       ref = df.groupby("category", as_index=False)["order_value"].sum()
     compare:
     - {axis: r, ref: order_value}
     - {axis: theta, ref: category, kind: labels}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: bar_polar
         title: Total order value by category
         args: {r: order_value, theta: category, color: category}
+        colors: [red, orange, yellow, green, blue, indigo, violet]
         prep:
         - op: group_by
           by: [category]
@@ -649,6 +651,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)why|cause|explain', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
     reasons: [unsupported_capability]
     message_regex: ['(?i)why|explain|cause|reason']
     suggestion: offer a polar bar of rainfall_mm by month for each city

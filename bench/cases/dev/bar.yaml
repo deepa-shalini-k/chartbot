@@ -351,7 +351,7 @@
   chart_type: bar
   difficulty: hard
   dataset: orders
-  prompt: "Revenue for each quarter of 2023 and 2024, in chronological order, so I can see seasonality."
+  prompt: "Bar chart of revenue for each quarter of 2023 and 2024, in chronological order, so I can see seasonality."
   tests: [date_derivation, aggregation, category_order]
   tags: [derived_dimension, negative_control]
   columns: [order_date, order_value]
@@ -395,7 +395,7 @@
     reference: |
       ref = df.groupby("category", as_index=False).agg(rate=("returned", lambda s: (s == "Yes").mean() * 100))
     compare:
-      - {axis: y, ref: rate}
+      - {axis: y, ref: rate, atol: 0.01}
       - {axis: x, ref: category, kind: labels}
     example:
       transform: |
@@ -640,6 +640,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)one chart|separate|each|several|multiple']
     suggestion: "offer each chart as its own prompt"

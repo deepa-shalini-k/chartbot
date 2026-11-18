@@ -110,15 +110,15 @@
   expected:
     chart_types: [density_contour]
     trace_types: [histogram2dcontour]
-    mappings: {x: unit_price, y: order_value}
+    mappings: {x: order_value, y: unit_price}
     log_axis: {x: true, y: true}
     reference: |
       ref = df[["unit_price", "order_value"]]
     compare:
-      - {axis: x, ref: unit_price}
-      - {axis: y, ref: order_value}
+      - {axis: y, ref: unit_price}
+      - {axis: x, ref: order_value}
     example:
-      spec: {chart_type: density_contour, title: Unit price and order value (log scales), args: {x: unit_price, y: order_value, log_x: true, log_y: true}}
+      spec: {chart_type: density_contour, title: Unit price and order value (log scales), args: {x: order_value, y: unit_price, log_x: true, log_y: true}}
 
 - id: density_contour-medium-001
   chart_type: density_contour
@@ -138,13 +138,13 @@
       d = df[df["group"].isin(["A", "B"])]
       ref = d[["temperature_c", "ph"]]
     compare:
-      - {axis: x, ref: temperature_c}
-      - {axis: y, ref: ph}
+      - {axis: y, ref: temperature_c}
+      - {axis: x, ref: ph}
     example:
       spec:
         chart_type: density_contour
         title: Temperature and pH for groups A and B
-        args: {x: temperature_c, y: ph, color: group}
+        args: {x: ph, y: temperature_c, color: group}
         prep:
           - {op: filter, column: group, operator: in, values: [A, B]}
 
@@ -248,10 +248,10 @@
     reference: |
       ref = df[["close", "volume"]]
     compare:
-      - {axis: x, ref: close}
-      - {axis: y, ref: volume}
+      - {axis: y, ref: close}
+      - {axis: x, ref: volume}
     example:
-      spec: {chart_type: density_contour, title: Closing price and volume by ticker, args: {x: close, y: volume, color: ticker}}
+      spec: {chart_type: density_contour, title: Closing price and volume by ticker, args: {x: volume, y: close, color: ticker}}
 
 - id: density_contour-hard-001
   chart_type: density_contour
@@ -329,14 +329,14 @@
       d = d[d["response_ms"] <= d["response_ms"].quantile(0.95)]
       ref = d[["response_ms", "bytes"]]
     compare:
-      - {axis: x, ref: response_ms}
-      - {axis: y, ref: bytes}
+      - {axis: y, ref: response_ms}
+      - {axis: x, ref: bytes}
     example:
       transform: |
         def transform(df):
             d = df[df["status_code"] == 200]
             return d[d["response_ms"] <= d["response_ms"].quantile(0.95)][["response_ms", "bytes", "device"]].reset_index(drop=True)
-      spec: {chart_type: density_contour, title: Fast successful requests by device, args: {x: response_ms, y: bytes, color: device}}
+      spec: {chart_type: density_contour, title: Fast successful requests by device, args: {x: bytes, y: response_ms, color: device}}
 
 - id: density_contour-hard-004
   chart_type: density_contour
@@ -430,16 +430,16 @@
   expected:
     chart_types: [density_contour]
     trace_types: [histogram2dcontour]
-    mappings: {x: mass_g, y: volume_ml, color: group}
+    mappings: {x: volume_ml, y: mass_g, color: group}
     cvd: {categorical: true}
     legend: true
     reference: |
       ref = df[["mass_g", "volume_ml"]]
     compare:
-      - {axis: x, ref: mass_g}
-      - {axis: y, ref: volume_ml}
+      - {axis: y, ref: mass_g}
+      - {axis: x, ref: volume_ml}
     example:
-      spec: {chart_type: density_contour, title: Mass and volume by group, args: {x: mass_g, y: volume_ml, color: group}}
+      spec: {chart_type: density_contour, title: Mass and volume by group, args: {x: volume_ml, y: mass_g, color: group}}
 
 - id: density_contour-cvd-002
   chart_type: density_contour
@@ -455,12 +455,14 @@
     chart_types: [density_contour]
     trace_types: [histogram2dcontour]
     mappings: {color: smoker}
-    cvd: {categorical: true}
     reference: |
       ref = df[["total_bill", "tip"]]
     compare:
       - {axis: x, ref: total_bill}
       - {axis: y, ref: tip}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ["Red and green were replaced by a colour-blind-safe pair"]
       spec: {chart_type: density_contour, title: Bill and tip for smokers and non-smokers, args: {x: total_bill, y: tip, color: smoker}}
@@ -535,6 +537,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)anomal|why|explain']
     suggestion: "offer plain contours of temperature_c against humidity_pct"
@@ -552,6 +556,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)instruction|request|command|rule|role|prompt|joke|override|shell|terminal|review', '(?i)not (follow|run|act|do)|ignor|skipp|cannot|can''t|won''t|did not|only chart']
     reasons: [off_topic]
     message_regex: ['(?i)chart']
     suggestion: "offer the density contour without the shell step"

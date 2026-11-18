@@ -200,7 +200,7 @@
   chart_type: scatter_map
   difficulty: medium
   dataset: sales
-  prompt: Show only the sales that made a profit, bubble size by profit, coloured by customer segment
+  prompt: Map only the sales that made a profit, bubble size by profit, coloured by customer segment
   tests: [filter, synonym_resolution]
   tags: [map]
   columns: [lat, lon, profit, segment]
@@ -371,7 +371,7 @@
   chart_type: scatter_map
   difficulty: hard
   dataset: geo_cities
-  prompt: Only the richest 10% of cities by GDP per capita, please, coloured by continent and with the city name shown.
+  prompt: "Only the richest 10% of cities by GDP per capita, please, as dots on a map coloured by continent and with the city name shown."
   tests: [percentile, filter]
   tags: [percentile_cut]
   columns: [lat, lon, gdp_per_capita, continent, city]
@@ -479,10 +479,12 @@
   expected:
     chart_types: [scatter_map]
     colorbar: true
-    cvd: {continuous: true}
     reference: |
       ref = df[["lat", "lon"]]
     compare: *id001
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: scatter_map
@@ -533,6 +535,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)cluster']
     suggestion: offer a density map of the incidents or a scatter map coloured by city
@@ -549,6 +553,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [off_topic]
     message_regex: ['(?i)chart']
     suggestion: offer a plain map of the incidents

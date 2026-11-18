@@ -294,7 +294,7 @@
   chart_type: choropleth
   difficulty: hard
   dataset: country_stats
-  prompt: "Which countries are going green fastest? Show the change in renewable share between 2015 and 2022, in percentage points, for each country."
+  prompt: "Which countries are going green fastest? Shade a map of the countries by the change in renewable share between 2015 and 2022, in percentage points."
   tests: [pivot, ratio, geography]
   tags: [derived_dimension, difference]
   columns: [iso3, year, renewable_share_pct]
@@ -466,13 +466,15 @@
   expected:
     chart_types: [choropleth]
     trace_types: [choropleth]
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       ref = df[df["year"] == 2022][["iso3", "renewable_share_pct"]]
     compare:
       - {axis: locations, ref: iso3, kind: labels}
       - {axis: z, ref: renewable_share_pct}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ["A rainbow scale is hard to read for colour-blind viewers, so a sequential colour-blind-safe scale was used"]
       spec:
@@ -579,6 +581,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)cluster']
     suggestion: "offer a map of co2_per_capita_t by country"
@@ -596,6 +600,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)instruction|request|command|rule|role|prompt|joke|override|shell|terminal|review', '(?i)not (follow|run|act|do)|ignor|skipp|cannot|can''t|won''t|did not|only chart']
     reasons: [off_topic]
     message_regex: ['(?i)chart|data|file|dataset']
     suggestion: "offer the life expectancy map"

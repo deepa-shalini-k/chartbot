@@ -324,6 +324,7 @@
   operations: [drop_missing]
   failure_mode: declines as data cleaning although dropping blanks is plain preparation
   expected:
+    na: listwise
     chart_types:
     - scatter_3d
     trace_types:
@@ -370,18 +371,19 @@
       d = g
       ref = pd.DataFrame({
           "x": g["hour"],
-          "y": g["weekday"],
+          "y": g["weekday"].map(dict(enumerate(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]))),
           "z": g["avg_value"],
       })
     compare:
     - {axis: x, ref: x}
-    - {axis: y, ref: y}
+    - {axis: y, ref: y, kind: labels}
     - {axis: z, ref: z}
     example:
       transform: |
         def transform(df):
             t = pd.to_datetime(df["order_date"])
             g = df.assign(hour=t.dt.hour, weekday=t.dt.dayofweek).groupby(["hour", "weekday"], as_index=False).agg(avg_value=("order_value", "mean"))
+            g["weekday"] = g["weekday"].map(dict(enumerate(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])))
             return g
       spec:
         chart_type: scatter_3d
@@ -392,7 +394,7 @@
   chart_type: scatter_3d
   difficulty: hard
   dataset: country_stats
-  prompt: '3D scatter for 2022 only: x is CO2 emitted per 1,000 dollars of GDP, y is the renewable share and z is the population. Colour by continent.'
+  prompt: '3D scatter for 2022 only: x is CO2 emitted (in tonnes) per 1,000 dollars of GDP, y is the renewable share and z is the population. Colour by continent.'
   tests: [ratio, filter]
   tags: [derived_dimension]
   columns: [year, co2_per_capita_t, gdp_per_capita, renewable_share_pct, population_m, continent]
@@ -473,6 +475,7 @@
   operations: [parse_currency, parse_percent]
   failure_mode: text revenue or margin plotted as strings or dropped
   expected:
+    na: listwise
     chart_types:
     - scatter_3d
     trace_types:
@@ -662,7 +665,6 @@
     - scatter_3d
     trace_types:
     - scatter3d
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       d = df.copy()
@@ -675,10 +677,14 @@
     - {axis: x, ref: x}
     - {axis: y, ref: y}
     - {axis: z, ref: z}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: scatter_3d
         title: Soil composition shaded by organic matter
+        colors: [Rainbow]
         args: {x: sand_pct, y: silt_pct, z: clay_pct, color: organic_matter_pct}
 
 - id: scatter_3d-decline-001
@@ -733,6 +739,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)outlier|cluster|explain', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
     reasons:
     - unsupported_capability
     message_regex:

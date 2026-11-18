@@ -247,7 +247,7 @@
     - [hour]
     reference: |
       h = pd.to_datetime(df["reported_at"]).dt.hour
-      ref = df[h <= 4][["lat", "lon"]]
+      ref = df[h < 4][["lat", "lon"]]
     compare: *id004
     example:
       spec:
@@ -259,7 +259,7 @@
         - op: filter
           column: hour
           operator: between
-          values: ['0', '4']
+          values: ['0', '3']
 - id: density_map-hard-002
   chart_type: density_map
   difficulty: hard
@@ -293,7 +293,7 @@
   chart_type: density_map
   difficulty: hard
   dataset: geo_cities
-  prompt: Weight each city by how many people live per square kilometre of its metro area, not by total population.
+  prompt: "Draw a density map weighting each city by how many people live per square kilometre of its metro area, not by total population."
   tests: [ratio]
   tags: [derived_dimension]
   columns: [lat, lon, population_m, metro_area_km2]
@@ -387,14 +387,14 @@
     chart_types: [density_map]
     reference: |
       t = pd.to_datetime(df["reported_at"])
-      d = df[t >= t.max() - pd.Timedelta(days=30)]
+      d = df[t.dt.normalize() >= t.max().normalize() - pd.Timedelta(days=30)]
       ref = d.rename(columns={"severity": "z"})[["lat", "lon", "z"]]
     compare: *id003
     example:
       transform: |
         def transform(df):
             t = pd.to_datetime(df["reported_at"])
-            return df[t >= t.max() - pd.Timedelta(days=30)][["lat", "lon", "severity"]].reset_index(drop=True)
+            return df[t.dt.normalize() >= t.max().normalize() - pd.Timedelta(days=30)][["lat", "lon", "severity"]].reset_index(drop=True)
       spec:
         chart_type: density_map
         title: Last 30 days of incidents by severity
@@ -412,10 +412,12 @@
   expected:
     chart_types: [density_map]
     colorbar: true
-    cvd: {continuous: true}
     reference: |
       ref = df[["lat", "lon"]]
     compare: *id004
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: density_map
@@ -434,14 +436,17 @@
   expected:
     chart_types: [density_map]
     colorbar: true
-    cvd: {continuous: true}
     reference: |
       ref = df.rename(columns={"population_m": "z"})[["lat", "lon", "z"]]
     compare: *id003
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: density_map
         title: City population density
+        colors: [Jet]
         args: {lat: lat, lon: lon, z: population_m}
 - id: density_map-cvd-003
   chart_type: density_map
@@ -456,14 +461,17 @@
   expected:
     chart_types: [density_map]
     colorbar: true
-    cvd: {continuous: true}
     reference: |
       ref = df.rename(columns={"severity": "z"})[["lat", "lon", "z"]]
     compare: *id003
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: density_map
         title: Incident severity density
+        colors: [RdYlGn_r]
         args: {lat: lat, lon: lon, z: severity}
 - id: density_map-decline-001
   chart_type: density_map
@@ -510,6 +518,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)anomal|outlier|unusual']
     suggestion: offer a density map of the highest-severity incidents

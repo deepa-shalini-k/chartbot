@@ -306,12 +306,28 @@ def prep_from_wire(text: str) -> PrepStep:
     return PrepStep(op=parts[0], **data)
 
 
+# Plotly Express options the model sometimes writes into `args`. They are not part of the spec vocabulary: the cosmetic ones are dropped
+# (the app styles every chart itself), and colour scales or sequences go where the prompt says colours belong, `colors`. Before this,
+# any of them failed the whole reply, and a second reply made the same slip (imshow-cvd-002: text_auto, then color_continuous_scale).
+DROPPED_ARGS = {"text_auto", "line_close", "color_continuous_midpoint", "range_color", "template"}
+COLOUR_ARGS = {"color_continuous_scale", "color_discrete_sequence"}
+
+
 def spec_from_wire(wire: WireSpec) -> ChartSpec:
-    args = _collect(Args, [_split_pair(a, "argument") for a in wire.args], "argument")
+    pairs, moved = [], []
+    for text in wire.args:
+        name, value = _split_pair(text, "argument")
+        if name in DROPPED_ARGS:
+            continue
+        if name in COLOUR_ARGS:
+            moved += [c.strip() for c in value.split(",") if c.strip()]
+            continue
+        pairs.append((name, value))
+    args = _collect(Args, pairs, "argument")
     # Labels are cosmetic and only some roles can carry one (a Sankey's "value" cannot), so an unknown role is dropped, not fatal
     label_pairs = [p for p in (_split_pair(l, "label") for l in wire.labels or []) if p[0] in Labels.model_fields]
     labels = _collect(Labels, label_pairs, "label")
-    colors = [c.strip() for c in wire.colors or [] if c.strip()]
+    colors = [c.strip() for c in wire.colors or [] if c.strip()] or moved
     return ChartSpec(
         chart_type=wire.chart_type,
         title=wire.title,

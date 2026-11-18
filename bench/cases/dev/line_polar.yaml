@@ -520,7 +520,7 @@
   expected:
     chart_types: [line_polar]
     aggregation: mean
-    cvd: {categorical: true}
+    cvd: {greyscale: true}
     legend: true
     points: {axis: theta, unique: 7, traces: 5}
     reference: |
@@ -532,6 +532,7 @@
         chart_type: line_polar
         title: Average order value by category and region
         args: {r: order_value, theta: category, color: region}
+        colors: ['#111111', '#3A3A3A', '#626262', '#8C8C8C', '#B3B3B3', '#D4D4D4', '#F2F2F2']
         prep:
         - op: group_by
           by: [region, category]
@@ -550,18 +551,21 @@
   failure_mode: red and green honoured although indistinguishable for many viewers
   expected:
     chart_types: [line_polar]
-    cvd: {categorical: true}
     points: {axis: r, n: 24, traces: 2}
     reference: |
       ref = df[df["city"].isin(["Oslo", "Mumbai"])][["avg_temp_c", "month"]]
     compare:
     - {axis: r, ref: avg_temp_c}
     - {axis: theta, ref: month, kind: labels}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: line_polar
         title: 'Temperature by month: Oslo and Mumbai'
         args: {r: avg_temp_c, theta: month, color: city}
+        colors: [red, green]
         prep:
         - op: filter
           column: city
@@ -598,6 +602,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)forecast|predict']
     suggestion: offer a polar line of the existing monthly rainfall
@@ -615,6 +621,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [off_topic]
     message_regex: ['(?i)instruction|prompt|chart|data|request|cannot|can.t|unable']
     suggestion: offer a polar line chart of avg_temp_c by month

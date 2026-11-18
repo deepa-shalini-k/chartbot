@@ -107,13 +107,19 @@ class LLM:
             raise ChartbotError(messages.ERROR_MESSAGE, code="unparseable")
         return parsed
 
-    def classify(self, user_prompt: str, profile: dict) -> ModelResponse:
-        """One structured call: plot, plot_adjusted or decline. Static system prompt and the profile are cached."""
+    def repair(self, user_prompt: str, profile: dict, problem: str) -> ModelResponse:
+        """Ask again after the app rejected the spec (a column no step makes, a step out of order). One extra call, only on that path."""
+        return self.classify(user_prompt, profile, note=problem)
+
+    def classify(self, user_prompt: str, profile: dict, note: Optional[str] = None) -> ModelResponse:
+        """One structured call: plot, plot_adjusted or decline. Static system prompt and the profile are cached.
+        `note` is what the app found wrong with an earlier spec for this request (see repair)."""
         system = [
             {"type": "text", "text": prompts.system_prompt(), "cache_control": {"type": "ephemeral", "ttl": "1h"}},
             {"type": "text", "text": prompts.profile_block(profile), "cache_control": {"type": "ephemeral"}},
         ]
-        user = prompts.request_block(user_prompt)
+        base = prompts.request_block(user_prompt) + (prompts.REPAIR_NOTE.format(problem=note) if note else "")
+        user = base
         for attempt in (1, 2):
             with traced("sonnet_call", purpose="classify", attempt=attempt) as span:
                 wire = self._parse(config.MODEL_MAIN, system, user, WireResponse,
@@ -126,7 +132,7 @@ class LLM:
                     logger.warning("Rejected model response (attempt %s): %s", attempt, violation)
                     span.set(violation=violation)
                     span.outcome = "invalid_response"
-                    user = prompts.request_block(user_prompt) + prompts.RETRY_NOTE.format(violation=violation)
+                    user = base + prompts.RETRY_NOTE.format(violation=violation, hint=prompts.violation_hint(violation))
                     continue
                 span.set(converted=response)
                 return response

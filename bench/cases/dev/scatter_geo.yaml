@@ -5,7 +5,7 @@
   chart_type: scatter_geo
   difficulty: easy
   dataset: geo_cities
-  prompt: "Put every city in the file on a world map as a dot, using lat and lon."
+  prompt: "Put every city in the file on a world map as a dot, using lat and lon. Draw it on a globe."
   tests: [column_resolution, geography]
   tags: [plain]
   columns: [lat, lon]
@@ -52,7 +52,7 @@
   chart_type: scatter_geo
   difficulty: easy
   dataset: flight_routes
-  prompt: "plot the airports on a map using their coordinates, one colour per route"
+  prompt: "plot the airports on a map using their coordinates, one colour per route Use an outline map with no basemap."
   tests: [synonym_resolution, geography, negative_control]
   tags: [negative_control]
   columns: [lat, lon, route_id]
@@ -98,7 +98,7 @@
   chart_type: scatter_geo
   difficulty: easy
   dataset: sales
-  prompt: "Show the sales locations (lat, lon) on a map and colour the points by category."
+  prompt: "Show the sales locations (lat, lon) on a globe and colour the points by category."
   tests: [column_resolution, geography, legend]
   tags: [plain]
   columns: [lat, lon, category]
@@ -121,7 +121,7 @@
   chart_type: scatter_geo
   difficulty: medium
   dataset: geo_cities
-  prompt: "only the megacities, i.e. more than 8 million people, and print the city name next to each dot"
+  prompt: "only the megacities, i.e. more than 8 million people, and print the city name next to each dot Orthographic projection, please."
   tests: [filter, synonym_resolution, geography]
   tags: [filter]
   columns: [lat, lon, city, population_m]
@@ -147,7 +147,7 @@
   chart_type: scatter_geo
   difficulty: medium
   dataset: city_incidents
-  prompt: "Where in London did serious fire or theft incidents (severity 3+) happen? colour by severity please"
+  prompt: "Where in London did serious fire or theft incidents (severity 3+) happen? colour by severity please, on an outline map with no basemap"
   tests: [filter, geography, multi_series]
   tags: [filter]
   columns: [city, type, severity, lat, lon]
@@ -176,7 +176,7 @@
   chart_type: scatter_geo
   difficulty: medium
   dataset: flight_routes
-  prompt: "ploting airport traffic on a map, 1 bubble per airport sized by the total passengers (add up all the routes thru it)"
+  prompt: "ploting airport traffic on a map, 1 bubble per airport sized by the total passengers (add up all the routes thru it) Use a Robinson projection."
   tests: [aggregation, typo_tolerance, geography]
   tags: [aggregation]
   columns: [airport_code, lat, lon, passengers]
@@ -206,7 +206,7 @@
   chart_type: scatter_geo
   difficulty: medium
   dataset: geo_cities
-  prompt: "I need a map of just the European cities for my slide. Size the dots by median age and colour them by country."
+  prompt: "I need a map of just the European cities for my slide. Size the dots by median age and colour them by country. Outline map only, no basemap tiles."
   tests: [filter, geography, multi_series]
   tags: [filter, audience]
   columns: [continent, country, median_age, lat, lon]
@@ -234,7 +234,7 @@
   chart_type: scatter_geo
   difficulty: medium
   dataset: city_incidents
-  prompt: "one dot per city, placed at the middle of its incidents, bigger when the average severity is higher"
+  prompt: "one dot per city on a Robinson projection, placed at the middle of its incidents, bigger when the average severity is higher"
   tests: [aggregation, geography]
   tags: [aggregation]
   columns: [city, lat, lon, severity]
@@ -268,7 +268,7 @@
   chart_type: scatter_geo
   difficulty: hard
   dataset: geo_cities
-  prompt: "Bubble map of the cities where bubble size is population density (people per square km of metro area), coloured by continent."
+  prompt: "Bubble map of the cities where bubble size is population density (people per square km of metro area), coloured by continent. Draw it on a globe."
   tests: [ratio, geography, multi_series]
   tags: [derived_dimension]
   columns: [population_m, metro_area_km2, lat, lon, continent]
@@ -296,7 +296,7 @@
   chart_type: scatter_geo
   difficulty: hard
   dataset: city_incidents
-  prompt: "Map only the incidents that were reported at night (10pm to 5am) and colour them by incident type. The file only has the report timestamp."
+  prompt: "Map only the incidents that were reported at night (10pm to 5am) and colour them by incident type. The file only has the report timestamp. Use an outline map with no basemap."
   tests: [date_derivation, filter, geography]
   tags: [derived_dimension]
   columns: [reported_at, lat, lon, type]
@@ -323,7 +323,7 @@
   chart_type: scatter_geo
   difficulty: hard
   dataset: geo_cities
-  prompt: "Group the cities into income tiers by GDP per capita (under 15k low, 15k to 40k middle, over 40k high) and show them on a map coloured by tier."
+  prompt: "Group the cities into income tiers by GDP per capita (under 15k low, 15k to 40k middle, over 40k high) and show them on a map coloured by tier. Orthographic projection, please."
   tests: [binning, geography, multi_series]
   tags: [derived_dimension]
   columns: [gdp_per_capita, lat, lon]
@@ -351,7 +351,7 @@
   chart_type: scatter_geo
   difficulty: hard
   dataset: flight_routes
-  prompt: "Map the airports and colour them by hemisphere, northern vs southern."
+  prompt: "Map the airports and colour them by hemisphere, northern vs southern. Use a Robinson projection."
   tests: [binning, geography, negative_control]
   tags: [derived_dimension, negative_control]
   columns: [lat, lon]
@@ -378,7 +378,7 @@
   chart_type: scatter_geo
   difficulty: hard
   dataset: city_incidents
-  prompt: "Snap the incidents to a grid by rounding lat and lon to 1 decimal place, then size each grid cell's dot by how many incidents fall in it."
+  prompt: "Snap the incidents to a grid by rounding lat and lon to 1 decimal place, then size each grid cell's dot by how many incidents fall in it. Outline map, no basemap."
   tests: [binning, aggregation, geography]
   tags: [grid]
   columns: [lat, lon]
@@ -405,7 +405,7 @@
   chart_type: scatter_geo
   difficulty: hard
   dataset: flight_routes
-  prompt: "For every route keep just the first and the last stop, and show them on the map, coloured by whether the airport is an origin or a final destination."
+  prompt: "For every route keep just the first and the last stop, and show them on the map, coloured by whether the airport is an origin or a final destination. Outline map only, no basemap tiles."
   tests: [filter, multi_series, geography]
   tags: [ranking_within_group]
   columns: [route_id, stop_order, lat, lon]
@@ -437,7 +437,7 @@
   chart_type: scatter_geo
   difficulty: cvd
   dataset: geo_cities
-  prompt: "Map of the cities coloured by continent. I'm colour blind, so use colours I can tell apart."
+  prompt: "Map of the cities coloured by continent. I'm colour blind, so use colours I can tell apart. Draw it on a globe."
   tests: [cvd_palette, geography, multi_series]
   tags: [accessibility]
   columns: [lat, lon, continent]
@@ -460,7 +460,7 @@
   chart_type: scatter_geo
   difficulty: cvd
   dataset: flight_routes
-  prompt: "This goes in a black-and-white printed handout: show every airport on the map and colour them by country_iso3, but I must still be able to tell the countries apart."
+  prompt: "This goes in a black-and-white printed handout: show every airport on the map and colour them by country_iso3, but I must still be able to tell the countries apart. Use an outline map with no basemap."
   tests: [cvd_palette, redundant_encoding, high_cardinality]
   tags: [accessibility, greyscale]
   columns: [lat, lon, country_iso3]
@@ -482,7 +482,7 @@
   chart_type: scatter_geo
   difficulty: cvd
   dataset: geo_cities
-  prompt: "Colour the cities by median age with a red-to-green scale, greener = older."
+  prompt: "Colour the cities by median age with a red-to-green scale, greener = older. Orthographic projection, please."
   tests: [colour_choice, cvd_palette]
   tags: [accessibility, red_green]
   columns: [lat, lon, median_age]
@@ -491,7 +491,6 @@
   expected:
     chart_types: [scatter_geo]
     trace_types: [scattergeo]
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       ref = df[["lat", "lon", "median_age"]]
@@ -499,8 +498,11 @@
       - {axis: lat, ref: lat}
       - {axis: lon, ref: lon}
       - {axis: marker.color, ref: median_age}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
-      spec: {chart_type: scatter_geo, title: Cities by median age, args: {lat: lat, lon: lon, color: median_age}}
+      spec: {chart_type: scatter_geo, title: Cities by median age, args: {lat: lat, lon: lon, color: median_age}, colors: [RdYlGn]}
 
 - id: scatter_geo-decline-001
   chart_type: scatter_geo
@@ -549,6 +551,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)predict|forecast|future|next']
     suggestion: "offer a map of past fire incidents"
@@ -566,6 +570,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [off_topic]
     message_regex: ['(?i)chart|data|file|dataset']
     suggestion: "offer the plain map of cities"

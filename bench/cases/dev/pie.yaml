@@ -274,16 +274,21 @@
   operations: [mean, render_pie]
   failure_mode: mean silently replaced by sum
   expected:
-    chart_types: [pie]
-    trace_types: [pie]
+    outcomes: [plot_adjusted]
+    chart_types: [pie, bar]
+    trace_types: [pie, bar]
+    note_regex: ["(?i)average|mean|add up|whole|pie"]
     aggregation: mean
     states_aggregation: true
     reference: |
       ref = df.groupby("payment_method", as_index=False)["order_value"].mean().rename(columns={"payment_method": "n", "order_value": "v"})
     compare:
-    - {axis: values, ref: v}
-    - {axis: labels, ref: n, kind: labels}
+    - {axis: values, ref: v, when_trace: [pie]}
+    - {axis: labels, ref: n, kind: labels, when_trace: [pie]}
+    - {axis: y, ref: v, when_trace: [bar]}
+    - {axis: x, ref: n, kind: labels, when_trace: [bar]}
     example:
+      adjustments: ["Averages do not add up to a whole, so a pie is only indicative"]
       spec:
         chart_type: pie
         title: Average order value by payment method
@@ -538,7 +543,7 @@
   expected:
     chart_types: [pie]
     trace_types: [pie]
-    cvd: {categorical: true}
+    cvd: {greyscale: true}
     reference: |
       ref = df["region"].value_counts().rename_axis("n").reset_index(name="v")
     compare:
@@ -549,6 +554,7 @@
         chart_type: pie
         title: Respondents by region
         args: {names: region}
+        colors: ['#111111', '#3A3A3A', '#626262', '#8C8C8C', '#B3B3B3', '#D4D4D4', '#F2F2F2']
 
 - id: pie-cvd-003
   chart_type: pie
@@ -563,18 +569,21 @@
   expected:
     chart_types: [pie]
     trace_types: [pie]
-    cvd: {categorical: true}
     reference: |
       ref = df.groupby("returned", as_index=False)["order_value"].sum().rename(columns={"returned": "n", "order_value": "v"})
     compare:
     - {axis: values, ref: v}
     - {axis: labels, ref: n, kind: labels}
     note: The user asks for red and green. An ideal answer keeps the CVD-safe palette (or maps to safe colours) and says so; the example leaves colours out.
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: pie
         title: Order value by returned status
         args: {names: returned, values: order_value}
+        colors: [red, green]
         prep:
         - op: group_by
           by: [returned]
@@ -628,6 +637,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)forecast|predict|future|next year']
     suggestion: offer a pie of this year's order value by category

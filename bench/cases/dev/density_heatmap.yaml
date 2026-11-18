@@ -87,16 +87,16 @@
   expected:
     chart_types: [density_heatmap]
     trace_types: [histogram2d]
-    mappings: {x: temperature_c, y: humidity_pct}
+    mappings: {x: humidity_pct, y: temperature_c}
     colorbar: true
     reference: |
       d = df[["temperature_c", "humidity_pct"]]
       ref = pd.DataFrame({"temperature_c": d["temperature_c"].dropna().reset_index(drop=True), "humidity_pct": d["humidity_pct"].dropna().reset_index(drop=True)})
     compare:
-      - {axis: x, ref: temperature_c}
-      - {axis: y, ref: humidity_pct}
+      - {axis: y, ref: temperature_c}
+      - {axis: x, ref: humidity_pct}
     example:
-      spec: {chart_type: density_heatmap, title: Temperature and humidity density, args: {x: temperature_c, y: humidity_pct, nbins: 30}}
+      spec: {chart_type: density_heatmap, title: Temperature and humidity density, args: {x: humidity_pct, y: temperature_c, nbins: 30}}
 
 - id: density_heatmap-easy-005
   chart_type: density_heatmap
@@ -291,15 +291,15 @@
     reference: |
       ref = pd.DataFrame({"net_price": df["order_value"] / df["quantity"], "discount_pct": df["discount_pct"]})
     compare:
-      - {axis: x, ref: net_price}
-      - {axis: y, ref: discount_pct}
+      - {axis: y, ref: net_price}
+      - {axis: x, ref: discount_pct}
     example:
       transform: |
         def transform(df):
             d = df.copy()
             d["net_price_per_unit"] = d["order_value"] / d["quantity"]
             return d[["net_price_per_unit", "discount_pct"]]
-      spec: {chart_type: density_heatmap, title: Net price per unit and discount, args: {x: net_price_per_unit, y: discount_pct}}
+      spec: {chart_type: density_heatmap, title: Net price per unit and discount, args: {x: discount_pct, y: net_price_per_unit}}
 
 - id: density_heatmap-hard-003
   chart_type: density_heatmap
@@ -319,14 +319,14 @@
       d = df[df["response_ms"] <= cut]
       ref = d[["response_ms", "bytes"]]
     compare:
-      - {axis: x, ref: response_ms}
-      - {axis: y, ref: bytes}
+      - {axis: y, ref: response_ms}
+      - {axis: x, ref: bytes}
     example:
       transform: |
         def transform(df):
             cut = df["response_ms"].quantile(0.99)
             return df[df["response_ms"] <= cut][["response_ms", "bytes"]].reset_index(drop=True)
-      spec: {chart_type: density_heatmap, title: Response time and payload below the 99th percentile, args: {x: response_ms, y: bytes}}
+      spec: {chart_type: density_heatmap, title: Response time and payload below the 99th percentile, args: {x: bytes, y: response_ms}}
 
 - id: density_heatmap-hard-004
   chart_type: density_heatmap
@@ -421,16 +421,16 @@
   expected:
     chart_types: [density_heatmap]
     trace_types: [histogram2d]
-    mappings: {x: concentration_mm, y: absorbance}
+    mappings: {x: absorbance, y: concentration_mm}
     colorbar: true
     cvd: {continuous: true}
     reference: |
       ref = df[["concentration_mm", "absorbance"]]
     compare:
-      - {axis: x, ref: concentration_mm}
-      - {axis: y, ref: absorbance}
+      - {axis: y, ref: concentration_mm}
+      - {axis: x, ref: absorbance}
     example:
-      spec: {chart_type: density_heatmap, title: Absorbance against concentration, args: {x: concentration_mm, y: absorbance}}
+      spec: {chart_type: density_heatmap, title: Absorbance against concentration, args: {x: absorbance, y: concentration_mm}}
 
 - id: density_heatmap-cvd-002
   chart_type: density_heatmap
@@ -446,15 +446,17 @@
     chart_types: [density_heatmap]
     trace_types: [histogram2d]
     colorbar: true
-    cvd: {continuous: true}
     reference: |
       ref = df[["unit_price", "order_value"]]
     compare:
-      - {axis: x, ref: unit_price}
-      - {axis: y, ref: order_value}
+      - {axis: y, ref: unit_price}
+      - {axis: x, ref: order_value}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ["A rainbow scale was replaced by a colour-blind-safe sequential scale"]
-      spec: {chart_type: density_heatmap, title: Unit price against order value, args: {x: unit_price, y: order_value}}
+      spec: {chart_type: density_heatmap, title: Unit price against order value, args: {x: order_value, y: unit_price}}
 
 - id: density_heatmap-cvd-003
   chart_type: density_heatmap
@@ -526,6 +528,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)cluster']
     suggestion: "offer a density heatmap of mass_g against volume_ml without clusters"

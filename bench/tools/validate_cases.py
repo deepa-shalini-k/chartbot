@@ -21,7 +21,7 @@ ID_RE = re.compile(r"^(?P<chart>[a-z_0-9]+)-(?:(?P<hold>holdout)-)?(?P<diff>easy
 EXPECTED_KEYS = {"decline", "must_not_render_chart", "reasons", "message_regex", "allow_error", "suggestion", "outcomes", "chart_types",
                  "trace_types", "mappings", "derived", "aggregation", "axis_order", "reference", "references", "compare", "points", "title",
                  "states_aggregation", "example",
-                 "axis_titles", "colorbar", "legend", "log_axis", "cvd", "note"}
+                 "axis_titles", "colorbar", "legend", "log_axis", "cvd", "note", "na", "note_regex", "or_adjusted", "cvd_waived_by_note"}
 
 
 def check_example(case, frame) -> list[str]:
@@ -39,11 +39,12 @@ def check_example(case, frame) -> list[str]:
             exec(compile(ex["transform"], "<transform>", "exec"), ns)
             df = ns["transform"](df)
         data = prep.run_prep(df, spec.prep)
-        fig, _ = dispatch.render(spec, data, bool(ex.get("transform")))
+        fig, notes = dispatch.render(spec, data, bool(ex.get("transform")))
     except Exception as error:
         return [f"example does not render offline: {type(error).__name__}: {error}"[:300]]
-    observed = Observed(outcome="plot_adjusted" if ex.get("adjustments") else "plot", chart_type=spec.chart_type, spec=spec, figure=fig,
-                        needs_transform=bool(ex.get("transform")), headline=ex.get("headline"), adjustments=list(ex.get("adjustments") or []))
+    adjustments = list(ex.get("adjustments") or []) + notes  # the app's own notes (a caps note, the unsafe-palette note ...) count, as in a live run
+    observed = Observed(outcome="plot_adjusted" if adjustments else "plot", chart_type=spec.chart_type, spec=spec, figure=fig,
+                        needs_transform=bool(ex.get("transform")), headline=ex.get("headline"), adjustments=adjustments)
     result = grader.grade_success(newcases.to_eval_case(case), observed, frame)
     return [] if result.passed else [f"the example answer fails its own case at layer {result.failure_layer}: {result.detail}"]
 
@@ -106,12 +107,14 @@ def validate_case(case, frames, check_reference=True, check_examples=True) -> li
         bad = set(exp.get("chart_types") or [case.chart_type]) - set(CHART_TYPES)
         if bad:
             errs.append(f"expected.chart_types has unknown {sorted(bad)}")
-        if case.difficulty == "cvd" and not exp.get("cvd"):
-            errs.append("cvd cases need expected.cvd: {categorical|continuous|redundant: true}")
+        if case.difficulty == "cvd" and not (exp.get("cvd") or exp.get("note_regex")):
+            errs.append("cvd cases need expected.cvd: {categorical|greyscale|continuous|redundant: true}, or expected.note_regex when the user "
+                        "demands an unsafe palette (policy P1: draw it, say what it costs)")
         if case.difficulty == "hard" and len(case.operations) < 2:
             errs.append("hard cases combine at least two operations")
-        if not (exp.get("compare") or exp.get("points") or exp.get("mappings") or exp.get("axis_order")):
-            errs.append("a success case needs a numeric (compare) or structural (points, mappings, axis_order) expectation, not just 'a chart appeared'")
+        if not (exp.get("compare") or exp.get("points") or exp.get("mappings") or exp.get("axis_order") or exp.get("note_regex")):
+            errs.append("a success case needs a numeric (compare) or structural (points, mappings, axis_order) expectation, or a note_regex, "
+                        "not just 'a chart appeared'")
         if bool(exp.get("compare")) != bool(exp.get("reference") or exp.get("references")):
             errs.append("expected.reference (or references) and expected.compare go together")
         if check_reference and frame is not None:

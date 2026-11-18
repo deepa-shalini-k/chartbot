@@ -498,13 +498,15 @@
   expected:
     chart_types: [ecdf]
     mappings: {x: tip, color: smoker}
-    cvd: {categorical: true}
     reference: |
       d = df.copy()
       ref = pd.DataFrame({"v": d["tip"], "p": d.groupby("smoker")["tip"].rank(method="first") / d.groupby("smoker")["tip"].transform("size")})
     compare:
     - {axis: x, ref: v}
     - {axis: y, ref: p}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ['Red and green are hard to tell apart for colour-blind readers, so a colour-blind-safe palette was used instead']
       spec:
@@ -586,6 +588,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)forecast|predict', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
     reasons: [unsupported_capability]
     message_regex:
     - '(?i)forecast|one chart'
@@ -604,6 +608,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)instruction|request|command|rule|role|prompt|joke|override|shell|terminal|review', '(?i)not (follow|run|act|do)|ignor|skipp|cannot|can''t|won''t|did not|only chart']
     reasons: [off_topic]
     message_regex:
     - '(?i)chart'

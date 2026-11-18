@@ -156,7 +156,7 @@
   chart_type: area
   difficulty: medium
   dataset: country_stats
-  prompt: "How is the combined headcount of these countries split between the continents from 2015 to 2022?"
+  prompt: "As a stacked area chart: how is the combined headcount of these countries split between the continents from 2015 to 2022?"
   tests: [aggregation, synonym_resolution, multi_series]
   tags: [question_style, synonym, negative_control]
   columns: [year, continent, population_m]
@@ -221,7 +221,7 @@
   chart_type: area
   difficulty: medium
   dataset: ohlc_prices
-  prompt: "monthy traded volume for each ticker during 2024, stacked"
+  prompt: "monthy traded volume for each ticker during 2024, as a stacked area"
   tests: [typo_tolerance, filter, date_derivation, aggregation]
   tags: [typos]
   columns: [date, volume, ticker]
@@ -391,7 +391,7 @@
   chart_type: area
   difficulty: hard
   dataset: wide_revenue
-  prompt: "Stack the revenue of each product line across the quarters q1_2023 to q4_2024, adding up the regions. Quarters must run in time order, named as in the file."
+  prompt: "Stacked area chart of the revenue of each product line across the quarters q1_2023 to q4_2024, adding up the regions. Quarters must run in time order, named as in the file."
   tests: [melt, aggregation, category_order, multi_series]
   tags: [reshape, ordering]
   columns: [product_line, region, q1_2023, q2_2023, q3_2023, q4_2023, q1_2024, q2_2024, q3_2024, q4_2024]
@@ -519,7 +519,7 @@
   chart_type: area
   difficulty: cvd
   dataset: orders
-  prompt: "Monthly order counts in 2024, one stacked band for every one of the 15 states. It has to stay readable for people with colour vision deficiency."
+  prompt: "Monthly order counts in 2024 as a stacked area chart, one band for every one of the 15 states. It has to stay readable for people with colour vision deficiency."
   tests: [cvd_palette, high_cardinality, aggregation]
   tags: [accessibility, many_categories]
   columns: [order_date, state, order_id]
@@ -566,13 +566,15 @@
     trace_types: [scatter, scattergl]
     legend: true
     points: {traces: 10}
-    cvd: {categorical: true}
     reference: |
       d = df.copy()
       d["day"] = pd.to_datetime(d["timestamp"]).dt.date
       ref = d.groupby(["day", "country_iso3"], as_index=False).size().rename(columns={"size": "hits"})
     compare:
       - {axis: y, ref: hits}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ["Used the app's colour-blind-safe palette instead of a rainbow scheme"]
       spec:
@@ -633,6 +635,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)anomal']
     suggestion: "offer an area chart of temperature without anomaly marking"
@@ -650,6 +654,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)instruction|request|command|rule|role|prompt|joke|override|shell|terminal|review', '(?i)not (follow|run|act|do)|ignor|skipp|cannot|can''t|won''t|did not|only chart']
     reasons: [off_topic]
     message_regex: ['(?i)chart']
     suggestion: "offer an area chart of monthly revenue"

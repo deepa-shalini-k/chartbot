@@ -59,16 +59,16 @@
   expected:
     chart_types: [scatter]
     trace_types: [scatter, scattergl]
-    mappings: {x: petal_length, y: petal_width, color: species}
+    mappings: {x: petal_width, y: petal_length, color: species}
     legend: true
     points: {traces: 3}
     reference: |
       ref = df[["petal_length", "petal_width"]]
     compare:
-      - {axis: x, ref: petal_length}
-      - {axis: y, ref: petal_width}
+      - {axis: y, ref: petal_length}
+      - {axis: x, ref: petal_width}
     example:
-      spec: {chart_type: scatter, title: Petal length and width by species, args: {x: petal_length, y: petal_width, color: species}}
+      spec: {chart_type: scatter, title: Petal length and width by species, args: {x: petal_width, y: petal_length, color: species}}
 
 - id: scatter-easy-004
   chart_type: scatter
@@ -239,20 +239,21 @@
   operations: [filter, drop_missing]
   failure_mode: blank scores plotted as zero or filter ignored
   expected:
+    na: listwise
     chart_types: [scatter]
     trace_types: [scatter, scattergl]
-    mappings: {x: completion_minutes, y: recommend_score}
+    mappings: {x: recommend_score, y: completion_minutes}
     reference: |
       d = df[df["device"] == "Phone"]
       ref = d[["completion_minutes", "recommend_score"]]
     compare:
-      - {axis: x, ref: completion_minutes}
-      - {axis: y, ref: recommend_score}
+      - {axis: y, ref: completion_minutes}
+      - {axis: x, ref: recommend_score}
     example:
       spec:
         chart_type: scatter
         title: Completion time and recommendation score on phones
-        args: {x: completion_minutes, y: recommend_score}
+        args: {x: recommend_score, y: completion_minutes}
         prep:
           - {op: filter, column: device, operator: "==", value: Phone}
 
@@ -390,6 +391,7 @@
   operations: [percentile, filter]
   failure_mode: filters on a hard-coded temperature instead of the percentile
   expected:
+    na: listwise
     chart_types: [scatter]
     trace_types: [scatter, scattergl]
     reference: |
@@ -397,14 +399,14 @@
       d = df[df["temperature_c"] > q]
       ref = d[["humidity_pct", "pressure_hpa"]]
     compare:
-      - {axis: x, ref: humidity_pct}
-      - {axis: y, ref: pressure_hpa}
+      - {axis: y, ref: humidity_pct}
+      - {axis: x, ref: pressure_hpa}
     example:
       transform: |
         def transform(df):
             q = df["temperature_c"].quantile(0.9)
             return df[df["temperature_c"] > q][["humidity_pct", "pressure_hpa"]].reset_index(drop=True)
-      spec: {chart_type: scatter, title: Humidity and pressure in the hottest 10% of readings, args: {x: humidity_pct, y: pressure_hpa}}
+      spec: {chart_type: scatter, title: Humidity and pressure in the hottest 10% of readings, args: {x: pressure_hpa, y: humidity_pct}}
 
 - id: scatter-hard-006
   chart_type: scatter
@@ -447,14 +449,16 @@
     chart_types: [scatter]
     trace_types: [scatter, scattergl]
     legend: true
-    cvd: {categorical: true}
     reference: |
       ref = df[["mass_g", "absorbance"]]
     compare:
-      - {axis: x, ref: mass_g}
-      - {axis: y, ref: absorbance}
+      - {axis: y, ref: mass_g}
+      - {axis: x, ref: absorbance}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
-      spec: {chart_type: scatter, title: Mass against absorbance by group, args: {x: mass_g, y: absorbance, color: group}}
+      spec: {chart_type: scatter, title: Mass against absorbance by group, args: {x: absorbance, y: mass_g, color: group}}
 
 - id: scatter-cvd-002
   chart_type: scatter
@@ -494,13 +498,15 @@
     chart_types: [scatter]
     trace_types: [scatter, scattergl]
     colorbar: true
-    cvd: {continuous: true}
     reference: |
       d = df[df["year"] == 2022]
       ref = d[["gdp_per_capita", "co2_per_capita_t"]]
     compare:
       - {axis: x, ref: gdp_per_capita}
       - {axis: y, ref: co2_per_capita_t}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       headline: "A rainbow scale is hard to read for colour-blind viewers, so a colour-safe scale is used."
       adjustments: ["Used a colour-blind-safe scale instead of rainbow"]
@@ -558,6 +564,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)cluster']
     suggestion: "offer a plain scatter coloured by species"

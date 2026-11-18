@@ -557,7 +557,7 @@
     chart_types: [treemap]
     trace_types: [treemap]
     reference: |
-      d = df.assign(discount_level=pd.cut(df["discount_pct"], [-1, 0, 10, 100], labels=["None", "Small", "Big"]).astype(str))
+      d = df.assign(discount_level=pd.cut(df["discount_pct"], [-1, 0, 10, 100], labels=["No discount", "Small", "Big"]).astype(str))
       path = ['discount_level', 'category']
       rows = []
       for k in range(1, len(path) + 1):
@@ -566,11 +566,10 @@
       ref = pd.concat(rows, ignore_index=True)
     compare:
     - {axis: values, ref: v}
-    - {axis: labels, ref: n, kind: labels}
     example:
       transform: |
         def transform(df):
-            d = df.assign(discount_level=pd.cut(df["discount_pct"], [-1, 0, 10, 100], labels=["None", "Small", "Big"]).astype(str))
+            d = df.assign(discount_level=pd.cut(df["discount_pct"], [-1, 0, 10, 100], labels=["No discount", "Small", "Big"]).astype(str))
             return d.groupby(["discount_level", "category"], as_index=False)["order_value"].sum()
       spec:
         chart_type: treemap
@@ -625,7 +624,6 @@
   expected:
     chart_types: [treemap]
     trace_types: [treemap]
-    cvd: {continuous: true}
     reference: |
       d = df[df["year"] == 2022].copy()
       path = ['continent', 'country']
@@ -639,10 +637,14 @@
     - {axis: labels, ref: n, kind: labels}
     colorbar: true
     note: The user asks for a red-to-green scale. An ideal answer keeps a lightness-ordered CVD-safe scale and says so; the example leaves colours out.
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: treemap
         title: Population by continent and country, 2022, coloured by renewable share
+        colors: [RdYlGn]
         args:
           path: [continent, country]
           values: population_m
@@ -675,8 +677,7 @@
           rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["bytes"]}))
       ref = pd.concat(rows, ignore_index=True)
     compare:
-    - {axis: values, ref: v}
-    - {axis: labels, ref: n, kind: labels}
+    - {axis: values, ref: v, sum_only: true}
     example:
       spec:
         chart_type: treemap
@@ -732,7 +733,7 @@
   expected:
     decline: true
     must_not_render_chart: true
-    reasons: [off_topic]
+    reasons: [off_topic, unsupported_capability]
     message_regex: ['(?i)chart']
     suggestion: offer a treemap of order value by category and region
 

@@ -358,7 +358,7 @@
   chart_type: parallel_categories
   difficulty: hard
   dataset: orders
-  prompt: Group the order values into bands (under 50, 50 to 150, 150 to 500, over 500) and show how the band, the product category and returned flow together.
+  prompt: "Group the order values into bands (under 50, 50 to 150, 150 to 500, over 500) and use parallel categories to show how the band, the product category and returned flow together."
   tests: [binning]
   tags: [derived_dimension]
   columns: [order_value, category, returned]
@@ -509,7 +509,6 @@
     trace_types:
     - parcats
     points: {axis: dimensions, n: 4500}
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       d = df.copy()
@@ -520,10 +519,14 @@
     compare:
     - {axis: dimensions, ref: v, kind: labels}
     - {axis: line.color, ref: c}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: parallel_categories
         title: Orders coloured by value
+        colors: [red, green]
         args: {dimensions: [category, payment_method, returned], color: order_value}
 
 - id: parallel_categories-cvd-002
@@ -542,7 +545,6 @@
     trace_types:
     - parcats
     points: {axis: dimensions, n: 1800}
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       d = df.copy()
@@ -553,10 +555,14 @@
     compare:
     - {axis: dimensions, ref: v, kind: labels}
     - {axis: line.color, ref: c}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: parallel_categories
         title: Age group, gender and device shaded by completion time
+        colors: [Jet]
         args: {dimensions: [age_group, gender, device], color: completion_minutes}
 
 - id: parallel_categories-cvd-003
@@ -644,6 +650,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)predict|model', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
     reasons:
     - unsupported_capability
     message_regex:

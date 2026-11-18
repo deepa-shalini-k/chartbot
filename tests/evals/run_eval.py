@@ -114,7 +114,7 @@ def grade_case(case, observed, frames, mode):
 
 def run(limit: int | None = None, *, chart_types=None, difficulties=None, splits=None, ids=None, source="all",
         include_holdout=False, rerun_failed=None, spread=False, repeat=1, llm_judge=False, runs_dir=None, make_llm=None,
-        dry_run=False, mode=None) -> dict:
+        dry_run=False, mode=None, per_type=None, seed=None) -> dict:
     """Run the selected cases strictly one after another (parallel calls would distort per-case latency and cache behaviour).
 
     `make_llm` replaces the live model client (tests pass a stub, so no API is needed and the env gate is skipped).
@@ -124,7 +124,8 @@ def run(limit: int | None = None, *, chart_types=None, difficulties=None, splits
     if not dry_run and live and os.getenv("CHARTBOT_EVAL") != "1":
         raise SystemExit("Set CHARTBOT_EVAL=1 to run the live eval (it calls the Anthropic API).")
     chosen = selection.select(build_cases(), chart_types=chart_types, difficulties=difficulties, splits=splits, ids=ids, source=source,
-                              include_holdout=include_holdout, rerun_failed=rerun_failed, limit=limit, spread_types=spread)
+                              include_holdout=include_holdout, rerun_failed=rerun_failed, limit=limit, spread_types=spread,
+                              per_type=per_type, seed=seed)
     if dry_run:
         for case in chosen:
             print(f"{case.case_id:28} {case.split:9} {selection.difficulty_of(case):8} {case.dataset:16} {case.prompt[:70]}")
@@ -199,6 +200,9 @@ def build_parser():
     p.add_argument("limit_positional", nargs="?", type=int, help="same as --limit (kept for the old command line)")
     p.add_argument("--limit", type=int, help="run only the first N selected cases (try 10 first)")
     p.add_argument("--spread", action="store_true", help="order the selection round-robin over chart types, so --limit N touches N types")
+    p.add_argument("--per-type", nargs="?", type=int, const=selection.PER_TYPE_DEFAULT, metavar="N",
+                   help=f"cheap run: N cases per chart type, one each of easy/medium/hard in turn (bare flag = {selection.PER_TYPE_DEFAULT}); suite cases only")
+    p.add_argument("--seed", type=int, help="with --per-type: draw a random case per tier (repeatable for that seed) instead of the first")
     p.add_argument("--chart-type", action="append", dest="chart_types", help="repeatable; a chart type name")
     p.add_argument("--difficulty", action="append", dest="difficulties", help="easy | medium | hard | cvd | decline | legacy (repeatable)")
     p.add_argument("--split", action="append", dest="splits", help="original | tuning | dev | holdout (repeatable)")
@@ -216,7 +220,7 @@ def main(argv=None) -> dict:
     a = build_parser().parse_args(argv)
     return run(a.limit if a.limit is not None else a.limit_positional, chart_types=a.chart_types, difficulties=a.difficulties,
                splits=a.splits, ids=[i.strip() for i in a.ids.split(",")] if a.ids else None, source=a.source,
-               include_holdout=a.include_holdout, rerun_failed=a.rerun_failed, spread=a.spread, repeat=a.repeat,
+               include_holdout=a.include_holdout, rerun_failed=a.rerun_failed, spread=a.spread, per_type=a.per_type, seed=a.seed, repeat=a.repeat,
                llm_judge=a.llm_judge, dry_run=a.dry_run)
 
 

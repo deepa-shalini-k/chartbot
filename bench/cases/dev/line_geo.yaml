@@ -6,7 +6,7 @@
   chart_type: line_geo
   difficulty: easy
   dataset: flight_routes
-  prompt: "Draw each flight route as its own line on a map, using lat and lon and a different colour for every route_id."
+  prompt: "Draw each flight route as its own line on a map, using lat and lon and a different colour for every route_id. Use a Robinson projection."
   tests: [column_resolution, geography, multi_series]
   tags: [plain]
   columns: [lat, lon, route_id]
@@ -58,7 +58,7 @@
   chart_type: line_geo
   difficulty: easy
   dataset: sales
-  prompt: "Connect the sales points on a map with a line, following the date column from the earliest to the latest."
+  prompt: "Connect the sales points on an outline map (no basemap) with a line, following the date column from the earliest to the latest."
   tests: [sorting, date_parsing, geography]
   tags: [ordering]
   columns: [date, lat, lon]
@@ -130,7 +130,7 @@
   chart_type: line_geo
   difficulty: medium
   dataset: flight_routes
-  prompt: "just routes R2 and R5 please, label the stops with the airport code"
+  prompt: "just routes R2 and R5 please, label the stops with the airport code Outline map only, no basemap tiles."
   tests: [filter, geography, multi_series]
   tags: [filter]
   columns: [route_id, airport_code, lat, lon]
@@ -157,7 +157,7 @@
   chart_type: line_geo
   difficulty: medium
   dataset: trip
-  prompt: "Show me only what we drove on days 2 and 3 of the trip, as a line on the map, in the order we drove it."
+  prompt: "Show me only what we drove on days 2 and 3 of the trip, as a line on a globe, in the order we drove it."
   tests: [filter, sorting, geography]
   tags: [filter, ordering]
   columns: [day, stop, lat, lon]
@@ -185,7 +185,7 @@
   chart_type: line_geo
   difficulty: medium
   dataset: geo_cities
-  prompt: "Draw a line through the European cities going from west to east, with each city named on the map."
+  prompt: "Draw a line through the European cities going from west to east, with each city named on the map. Draw it on a globe."
   tests: [filter, sorting, geography]
   tags: [filter, ordering]
   columns: [continent, city, lon, lat]
@@ -215,7 +215,7 @@
   chart_type: line_geo
   difficulty: medium
   dataset: city_incidents
-  prompt: "Follow the most severe incidents in London (severity 5) as they were reported, oldest first - draw it as a path."
+  prompt: "Follow the most severe incidents in London (severity 5) as they were reported, oldest first - draw it as a path on an outline map with no basemap."
   tests: [filter, sorting, date_parsing]
   tags: [filter, ordering]
   columns: [city, severity, reported_at, lat, lon]
@@ -245,7 +245,7 @@
   chart_type: line_geo
   difficulty: medium
   dataset: flight_routes
-  prompt: "Only keep the airports that handled 400 passengers or more and plot the legs between them as lines, by route"
+  prompt: "Only keep the airports that handled 400 passengers or more and plot the legs between them as lines, by route Use an outline map with no basemap."
   tests: [filter, geography, multi_series]
   tags: [filter]
   columns: [passengers, route_id, lat, lon]
@@ -271,7 +271,7 @@
   chart_type: line_geo
   difficulty: hard
   dataset: trip
-  prompt: "Draw the trip route and label every stop with the total kilometres driven so far since Seattle (the leg_km column is the distance of each leg)."
+  prompt: "Draw the trip route on an orthographic globe and label every stop with the total kilometres driven so far since Seattle (the leg_km column is the distance of each leg)."
   tests: [cumulative, sorting, geography]
   tags: [cumulative]
   columns: [stop, leg_km, lat, lon]
@@ -300,7 +300,7 @@
   chart_type: line_geo
   difficulty: hard
   dataset: city_incidents
-  prompt: "Trace the path of the Berlin incidents in time order, with the weekend ones (Saturday and Sunday) in a different colour from the weekday ones. The sheet only has the report time."
+  prompt: "Trace the path of the Berlin incidents in time order on an outline map with no basemap, with the weekend ones (Saturday and Sunday) in a different colour from the weekday ones. The sheet only has the report time."
   tests: [date_derivation, sorting, multi_series]
   tags: [derived_dimension]
   columns: [city, reported_at, lat, lon]
@@ -329,7 +329,7 @@
   chart_type: line_geo
   difficulty: hard
   dataset: flight_routes
-  prompt: "Add up the passengers on each route. Routes with more than 2,000 in total are 'Busy', the rest 'Quiet'. Draw all routes as lines coloured by that label."
+  prompt: "Add up the passengers on each route. Routes with more than 2,000 in total are 'Busy', the rest 'Quiet'. Draw all routes as lines coloured by that label. Orthographic projection, please."
   tests: [aggregation, binning, multi_series]
   tags: [derived_dimension, aggregation]
   columns: [route_id, passengers, lat, lon]
@@ -357,7 +357,7 @@
   chart_type: line_geo
   difficulty: hard
   dataset: geo_cities
-  prompt: "For each continent, draw a line from the city closest to the equator out to the one furthest from it (ignore north or south), one colour per continent."
+  prompt: "For each continent, draw a line from the city closest to the equator out to the one furthest from it (ignore north or south), one colour per continent. Use a Robinson projection."
   tests: [sorting, ratio, multi_series]
   tags: [derived_dimension, ranking_within_group]
   columns: [continent, lat, lon]
@@ -368,7 +368,9 @@
     trace_types: [scattergeo]
     points: {traces: 6}
     reference: |
-      ref = df[["lat", "lon"]]
+      d = df.assign(a=df["lat"].abs())
+      rows = pd.concat([d.loc[d.groupby("continent")["a"].idxmin()], d.loc[d.groupby("continent")["a"].idxmax()]])
+      ref = rows[["lat", "lon"]]
     compare:
       - {axis: lat, ref: lat}
       - {axis: lon, ref: lon}
@@ -377,14 +379,15 @@
         def transform(df):
             d = df.copy()
             d["abs_lat"] = d["lat"].abs()
-            return d.sort_values(["continent", "abs_lat"])
+            ends = pd.concat([d.loc[d.groupby("continent")["abs_lat"].idxmin()], d.loc[d.groupby("continent")["abs_lat"].idxmax()]])
+            return ends.sort_values(["continent", "abs_lat"])
       spec: {chart_type: line_geo, title: "Cities from the equator outwards, by continent", args: {lat: lat, lon: lon, color: continent}}
 
 - id: line_geo-hard-005
   chart_type: line_geo
   difficulty: hard
   dataset: flight_routes
-  prompt: "Keep only the routes with at least four stops and draw them as lines coloured by route."
+  prompt: "Keep only the routes with at least four stops and draw them as lines coloured by route. Outline map only, no basemap tiles."
   tests: [filter, aggregation, multi_series]
   tags: [group_size_filter]
   columns: [route_id, stop_order, lat, lon]
@@ -411,7 +414,7 @@
   chart_type: line_geo
   difficulty: hard
   dataset: city_incidents
-  prompt: "Per city, draw the path of its 15 most recently reported incidents, oldest to newest, colour by city."
+  prompt: "Per city, draw the path of its 15 most recently reported incidents on a Mercator projection, oldest to newest, colour by city."
   tests: [sorting, date_parsing, top_n]
   tags: [ranking_within_group]
   columns: [city, reported_at, lat, lon]
@@ -438,7 +441,7 @@
   chart_type: line_geo
   difficulty: cvd
   dataset: flight_routes
-  prompt: "Map of the flight routes with every route in a colour that a colour-blind reader can distinguish."
+  prompt: "Map of the flight routes with every route in a colour that a colour-blind reader can distinguish. Draw it on a globe."
   tests: [cvd_palette, multi_series, legend]
   tags: [accessibility]
   columns: [route_id, lat, lon]
@@ -461,7 +464,7 @@
   chart_type: line_geo
   difficulty: cvd
   dataset: trip
-  prompt: "Draw the trip route with day 1 in red and the last day in green, so the audience sees the start and the end."
+  prompt: "Draw the trip route on a globe with day 1 in red and the last day in green, so the audience sees the start and the end."
   tests: [colour_choice, cvd_palette]
   tags: [accessibility, red_green]
   columns: [day, stop, lat, lon]
@@ -470,12 +473,14 @@
   expected:
     chart_types: [line_geo]
     trace_types: [scattergeo]
-    cvd: {categorical: true}
     reference: |
       ref = df.sort_values("stop")[["lat", "lon"]]
     compare:
       - {axis: lat, ref: lat}
       - {axis: lon, ref: lon}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ["Red and green were replaced by a colour-blind-safe palette"]
       spec:
@@ -489,7 +494,7 @@
   chart_type: line_geo
   difficulty: cvd
   dataset: geo_cities
-  prompt: "Print-friendly map for a grayscale handout: a line through the cities of each country, and every country must stay identifiable without colour."
+  prompt: "Print-friendly map for a grayscale handout: a line through the cities of each country, and every country must stay identifiable without colour. Use an outline map with no basemap."
   tests: [cvd_palette, redundant_encoding, high_cardinality]
   tags: [accessibility, greyscale]
   columns: [country, lat, lon]
@@ -498,14 +503,14 @@
   expected:
     chart_types: [line_geo]
     trace_types: [scattergeo]
-    cvd: {categorical: true, redundant: true}
+    cvd: {greyscale: true, redundant: true}
     reference: |
       ref = df[["lat", "lon"]]
     compare:
       - {axis: lat, ref: lat}
       - {axis: lon, ref: lon}
     example:
-      spec: {chart_type: line_geo, title: Cities joined by country, args: {lat: lat, lon: lon, color: country}}
+      spec: {chart_type: line_geo, title: Cities joined by country, args: {lat: lat, lon: lon, color: country}, colors: ['#111111', '#3A3A3A', '#626262', '#8C8C8C', '#B3B3B3', '#D4D4D4', '#F2F2F2']}
 
 - id: line_geo-decline-001
   chart_type: line_geo
@@ -554,6 +559,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)one chart|separate|each|two|more than one|single']
     suggestion: "offer the route map and the bar chart as two separate prompts"

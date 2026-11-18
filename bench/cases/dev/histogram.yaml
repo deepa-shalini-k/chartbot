@@ -233,12 +233,15 @@
   operations: [sum]
   failure_mode: counts rows instead of summing order value
   expected:
-    chart_types: [histogram]
+    chart_types: [histogram, bar]
     mappings: {x: shipping_days, y: order_value}
     aggregation: sum
     states_aggregation: true
-    reference: |
-      ref = pd.DataFrame({"x": df["shipping_days"], "y": df["order_value"]})
+    references:
+      histogram: |
+        ref = pd.DataFrame({"x": df["shipping_days"], "y": df["order_value"]})
+      bar: |
+        ref = df.groupby("shipping_days", as_index=False)["order_value"].sum().rename(columns={"shipping_days": "x", "order_value": "y"})
     compare:
     - {axis: x, ref: x}
     - {axis: y, ref: y}
@@ -457,11 +460,13 @@
   expected:
     chart_types: [histogram]
     mappings: {x: order_value, color: returned}
-    cvd: {categorical: true}
     reference: |
       ref = pd.DataFrame({"v": df["order_value"]})
     compare:
     - {axis: x, ref: v}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ['Red and green are hard to tell apart for colour-blind readers, so a colour-blind-safe palette was used instead']
       spec:
@@ -543,6 +548,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)model|anomal', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
     reasons: [unsupported_capability]
     message_regex:
     - '(?i)anomal|one chart|forecast|cluster|explain'

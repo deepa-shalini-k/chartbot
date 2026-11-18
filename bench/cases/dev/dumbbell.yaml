@@ -108,7 +108,7 @@
     chart_types: [dumbbell]
     points: {axis: y, unique: 4}
     reference: |
-      d = df[["region", "q2_2023", "q2_2024"]].dropna().groupby("region", as_index=False)[["q2_2023", "q2_2024"]].agg("mean")
+      d = df[["region", "q2_2023", "q2_2024"]].dropna().groupby("region", as_index=False)[["q2_2023", "q2_2024"]].agg("sum")
       ref = pd.DataFrame({"x": pd.concat([d["q2_2023"], d["q2_2024"], d["q2_2023"], d["q2_2024"]], ignore_index=True), "y": d["region"].astype(str)})
     compare: *id001
     example:
@@ -116,6 +116,8 @@
         chart_type: dumbbell
         title: Q2 revenue 2023 versus 2024 by region
         args: {category: region, start: q2_2023, end: q2_2024}
+        prep:
+        - {op: group_by, by: [region], agg: [{column: q2_2023, func: sum}, {column: q2_2024, func: sum}]}
 - id: dumbbell-medium-001
   chart_type: dumbbell
   difficulty: medium
@@ -281,7 +283,7 @@
   chart_type: dumbbell
   difficulty: hard
   dataset: ohlc_prices
-  prompt: For each month of the year show the average opening price against the average closing price of ACME.
+  prompt: "Dumbbell chart: for each month of the year show the average opening price against the average closing price of ACME."
   tests: [date_derivation, filter, aggregation]
   tags: [derived_dimension, negative_control]
   columns: [ticker, date, open, close]
@@ -443,7 +445,7 @@
   chart_type: dumbbell
   difficulty: cvd
   dataset: wide_revenue
-  prompt: Q1 2023 versus Q1 2024 revenue by product line, with 2023 in red and 2024 in green please.
+  prompt: "Dumbbell chart of Q1 2023 versus Q1 2024 revenue by product line, with 2023 in red and 2024 in green please."
   tests: [cvd_palette, colour_choice]
   tags: [accessibility, red_green]
   columns: [product_line, q1_2023, q1_2024]
@@ -451,16 +453,21 @@
   failure_mode: red and green dots used as asked
   expected:
     chart_types: [dumbbell]
-    cvd: {redundant: true}
     reference: |
-      d = df[["product_line", "q1_2023", "q1_2024"]].dropna().groupby("product_line", as_index=False)[["q1_2023", "q1_2024"]].agg("mean")
+      d = df[["product_line", "q1_2023", "q1_2024"]].dropna().groupby("product_line", as_index=False)[["q1_2023", "q1_2024"]].agg("sum")
       ref = pd.DataFrame({"x": pd.concat([d["q1_2023"], d["q1_2024"], d["q1_2023"], d["q1_2024"]], ignore_index=True), "y": d["product_line"].astype(str)})
     compare: *id001
+    cvd: {redundant: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: dumbbell
         title: Q1 revenue 2023 versus 2024 by product line
         args: {category: product_line, start: q1_2023, end: q1_2024}
+        prep:
+        - {op: group_by, by: [product_line], agg: [{column: q1_2023, func: sum}, {column: q1_2024, func: sum}]}
+        colors: [red, green]
 - id: dumbbell-cvd-003
   chart_type: dumbbell
   difficulty: cvd
@@ -529,6 +536,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)edit|change|modify|data|set']
     suggestion: offer the dumbbell of budget_k against spend_k from the file as it is

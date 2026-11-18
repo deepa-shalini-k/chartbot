@@ -113,11 +113,79 @@ def run_reference(code: str, frame: pd.DataFrame):
     return ref if isinstance(ref, pd.DataFrame) else pd.DataFrame(ref)
 
 
-def _compare_one(fig: dict, compare: list, ref: pd.DataFrame) -> tuple[str, str]:
+def label_keys(text) -> set[str]:
+    """The spellings under which a label may be recognised: itself (lower case, single spaces), without a trailing parenthetical
+    ('short (<30 days)' -> 'short'), the parenthetical alone ('success (2xx)' -> '2xx'), and a bare number for 'q1' and '1 star'.
+    Decoration around a label does not change which category it is; a different word or number does."""
+    t = " ".join(str(text).lower().split())
+    t = re.sub(r"^(\d+)\.0+$", lambda m: m.group(1), t)  # an integer shown as a float (the quarter number 1 as "1.0")
+    keys = {t, re.sub(r"\s*\([^)]*\)\s*$", "", t).strip(), *(i.strip() for i in re.findall(r"\(([^)]*)\)", t))}
+    for key in list(keys):
+        found = re.fullmatch(r"q(\d+)", key) or re.fullmatch(r"(\d+)\s*(?:stars?|\*)", key)
+        if found:
+            keys.add(found.group(1))
+    return {k for k in keys if k}
+
+
+def label_diff(got: list[str], want: list[str]) -> tuple[list[str], list[str]]:
+    """(missing, extra): the wanted labels no drawn label stands for, and the drawn labels standing for no wanted one.
+    Labels pair up one to one when they share a spelling (label_keys), so two wanted labels cannot both be met by one drawn label."""
+    got, want = sorted(set(got)), sorted(set(want))
+    owner: dict[int, int] = {}  # drawn index -> wanted index
+
+    def place(w: int, seen: set) -> bool:
+        for g, label in enumerate(got):
+            if g not in seen and label_keys(label) & label_keys(want[w]):
+                seen.add(g)
+                if g not in owner or place(owner[g], seen):
+                    owner[g] = w
+                    return True
+        return False
+
+    for w in range(len(want)):
+        place(w, set())
+    met = set(owner.values())
+    return [want[w] for w in range(len(want)) if w not in met], [got[g] for g in range(len(got)) if g not in owner]
+
+
+def _listwise(fig: dict, items: list, ref: pd.DataFrame) -> tuple[dict, pd.DataFrame]:
+    """Blank policy for numbers: a point is drawn only when every coordinate it needs exists, so the values of a trace are compared
+    row-wise (listwise deletion), not column by column. Returns {axis: values of the figure} for the numeric `x`/`y`/`z`-style items
+    that sit side by side in the same traces, and the reference with the rows removed where any of the same columns is blank.
+    A case opts in with `na: listwise` (the default stays pairwise, the rule every older case was written for). Axes with several arrays per trace (parallel dimensions) are never aligned here: write the
+    row filter into the reference."""
+    axes = [i["axis"] for i in items if i.get("kind") != "labels" and not i.get("sum_only") and i["axis"] != "dimensions"]
+    columns = [i["ref"] for i in items if i["axis"] in axes and i["ref"] in ref]
+    got = {}
+    if len(axes) >= 2:
+        per_trace = []
+        for trace in fig.get("data", []):
+            arrays = {a: _get(trace, a) for a in axes}
+            if any(v is None for v in arrays.values()):
+                continue
+            arrays = {a: np.asarray(decode(v), dtype=object).ravel() for a, v in arrays.items()}
+            if len({v.size for v in arrays.values()}) != 1:
+                continue
+            numeric = {a: pd.to_numeric(pd.Series(v), errors="coerce").to_numpy(dtype=float) for a, v in arrays.items()}
+            if any(np.isnan(v).all() for v in numeric.values()):
+                continue  # a non-numeric axis (names on y): not a numbers comparison
+            keep = ~np.any([np.isnan(v) for v in numeric.values()], axis=0)
+            per_trace.append({a: v[keep] for a, v in numeric.items()})
+        if per_trace and len(per_trace) == len([t for t in fig.get("data", []) if all(_get(t, a) is not None for a in axes)]):
+            got = {a: np.sort(np.concatenate([t[a] for t in per_trace])) for a in axes}
+    if got and len(columns) >= 2:
+        numeric_ref = ref[columns].apply(pd.to_numeric, errors="coerce")
+        ref = ref.loc[numeric_ref.notna().all(axis=1)]
+    return got, ref
+
+
+def _compare_one(fig: dict, compare: list, ref: pd.DataFrame, na: str = "pairwise", flip_ok: bool = False) -> tuple[str, str]:
     problems, used = [], 0
-    for item in compare:
-        if item.get("when_trace") and not set(item["when_trace"]) & set(trace_types(fig)):
-            continue  # this comparison is for another way of drawing the chart (a pivoted heatmap vs a binned one)
+    active = [i for i in compare if not (i.get("when_trace") and not set(i["when_trace"]) & set(trace_types(fig)))]
+    if flip_ok and _is_horizontal(fig):  # the same chart turned on its side: what the case calls y is drawn on x
+        active = [{**i, "axis": {"x": "y", "y": "x"}.get(i["axis"], i["axis"])} for i in active]
+    aligned, ref_rows = _listwise(fig, active, ref) if na == "listwise" else ({}, ref)
+    for item in active:  # an item with when_trace is for another way of drawing the chart (a pivoted heatmap vs a binned one)
         used += 1
         axis, column, tol = item["axis"], item["ref"], float(item.get("rtol", RTOL))
         arrays = trace_arrays(fig, axis)
@@ -125,12 +193,14 @@ def _compare_one(fig: dict, compare: list, ref: pd.DataFrame) -> tuple[str, str]
             problems.append(f"reference has no column {column!r}")
             continue
         if item.get("kind") == "labels":
-            got, want = {s.strip().lower() for s in _labels(arrays)}, {str(v).strip().lower() for v in ref[column].dropna()}
-            if got != want:
-                problems.append(f"{axis}: labels differ (missing {sorted(want - got)[:4]}, extra {sorted(got - want)[:4]})")
+            missing, extra = label_diff(_labels(arrays), [str(v) for v in ref[column].dropna()])
+            if missing or extra:
+                problems.append(f"{axis}: labels differ (missing {missing[:4]}, extra {extra[:4]})")
             continue
-        got = _numeric(arrays)
-        want = np.sort(pd.to_numeric(ref[column], errors="coerce").dropna().to_numpy(dtype=float))
+        use_listwise = axis in aligned and not item.get("sum_only")
+        got = aligned[axis] if use_listwise else _numeric(arrays)
+        source = ref_rows if use_listwise else ref
+        want = np.sort(pd.to_numeric(source[column], errors="coerce").dropna().to_numpy(dtype=float))
         if item.get("sum_only"):
             ok = got.size > 0 and np.isclose(got.sum(), want.sum(), rtol=tol)
         else:
@@ -150,7 +220,7 @@ def reference_variants(expected: dict) -> dict[str, str]:
     return {"reference": expected["reference"]} if expected.get("reference") else {}
 
 
-def compare_reference(fig: dict, expected: dict, frame: pd.DataFrame) -> tuple[str, str]:
+def compare_reference(fig: dict, expected: dict, frame: pd.DataFrame, flip_ok: bool = False) -> tuple[str, str]:
     """The figure's numbers against the pandas reference. With several references the case passes if any one matches in full."""
     variants, compare = reference_variants(expected), expected.get("compare") or []
     if not variants or not compare:
@@ -161,7 +231,7 @@ def compare_reference(fig: dict, expected: dict, frame: pd.DataFrame) -> tuple[s
             ref = run_reference(code, frame)
         except Exception as error:  # a broken reference is a broken case: validate_cases catches it, the run just reports it
             return "fail", f"reference solution {name} failed: {type(error).__name__}: {error}"[:200]
-        results[name] = _compare_one(fig, compare, ref)
+        results[name] = _compare_one(fig, compare, ref, expected.get("na", "pairwise"), flip_ok)
     for name, (status, detail) in results.items():
         if status == "pass":
             return "pass", detail + (f" (variant {name})" if len(results) > 1 else "")
@@ -179,7 +249,12 @@ def _norm(text) -> str:
 def _check_order(fig: dict, item: dict) -> str | None:
     arrays = trace_arrays(fig, item["axis"])
     layout_axis = (fig.get("layout") or {}).get(f"{item['axis']}axis") or {}
-    labels = list(layout_axis.get("categoryarray") or []) or _labels(arrays)
+    declared = list(layout_axis.get("categoryarray") or [])
+    # Plotly stacks the categories of a y axis from the bottom up, so a reading order top to bottom is the declared array reversed
+    # (Plotly Express reverses it itself for horizontal charts); an x axis, or a y axis drawn with autorange 'reversed', reads as declared
+    if declared and item["axis"] == "y" and layout_axis.get("autorange") != "reversed":
+        declared.reverse()
+    labels = declared or _labels(arrays)
     keys = [_norm(v)[: int(item.get("prefix", 3))] for v in labels]
     wanted = [_norm(v)[: int(item.get("prefix", 3))] for v in item["labels"]]
     positions = [keys.index(w) for w in wanted if w in keys]
@@ -188,15 +263,64 @@ def _check_order(fig: dict, item: dict) -> str | None:
     return None if positions == sorted(positions) else f"{item['axis']} axis is not ordered {item['labels'][0]}..{item['labels'][-1]}"
 
 
+def agg_lineage(spec) -> dict[str, str]:
+    """Output column -> the dataset column it aggregates, for every group_by aggregate of the prep: `sum(order_value) as
+    total_order_value` makes {'total_order_value': 'order_value'}. A later step may aggregate an earlier alias, so chains collapse."""
+    lineage: dict[str, str] = {}
+    for step in spec.prep:
+        if step.op == "group_by":
+            for agg in step.agg or []:
+                lineage[agg.as_name or agg.column] = lineage.get(agg.column, agg.column)
+    return lineage
+
+
+# A bar, box, strip, violin or histogram turns horizontal when x and y swap (the trace then says orientation 'h'): the same data. Cases
+# that test orientation (tag `orientation` in `tests`) are exempt, because there the axis IS the requirement.
+FLIPPABLE = {"bar", "box", "strip", "violin", "histogram"}
+
+
+def _is_horizontal(fig: dict) -> bool:
+    return any(t.get("orientation") == "h" for t in fig.get("data", []))
+
+
+def _mapping_problems(args: dict, lineage: dict, wanted: dict, chart_type: str | None, horizontal: bool,
+                      allow_flip: bool = True) -> list[str]:
+    """Each wanted role must hold the wanted column. A role holding an aggregate of that column counts (lineage). For x and y, the
+    wanted columns may sit on the other axis when the chart is drawn horizontal, because that is the same data."""
+    def resolved(role):
+        value = args.get(role)
+        return _norm(lineage.get(value, value)) if value else ""
+
+    def options(want):
+        return {_norm(w) for w in (want if isinstance(want, list) else [want])}
+
+    def holds(role, want):
+        return resolved(role) in options(want)
+
+    flip = allow_flip and horizontal and chart_type in FLIPPABLE
+    problems = []
+    other = {"x": "y", "y": "x"}
+    for role, want in wanted.items():
+        if holds(role, want):
+            continue
+        if flip and role in other and holds(other[role], want) and (other[role] not in wanted or holds(role, wanted[other[role]])):
+            continue  # the same column on the other axis, and whatever sat there is the other wanted column (or not constrained)
+        shown = args.get(role)
+        note = f" (an aggregate of {lineage[shown]!r})" if shown in lineage else ""
+        problems.append(f"{role}={shown!r}{note}, wanted {want}")
+    return problems
+
+
 def _mapping(case: EvalCase, exp: dict, observed: Observed, transformed: bool) -> tuple[str, str]:
     spec, problems, checked = observed.spec, [], False
     if spec is not None and not transformed:
         args = spec.clean_args()
-        for role, want in (exp.get("mappings") or {}).items():
+        wanted = exp.get("mappings") or {}
+        if wanted:
             checked = True
-            options = {_norm(w) for w in (want if isinstance(want, list) else [want])}
-            if _norm(args.get(role, "")) not in options:
-                problems.append(f"{role}={args.get(role)!r}, wanted {want}")
+            horizontal = observed.figure is not None and _is_horizontal(observed.figure.to_dict())
+            problems += _mapping_problems(args, agg_lineage(spec), wanted, spec.chart_type, horizontal,
+                                          allow_flip="orientation" not in case.suite.tests)
         for options in exp.get("derived") or []:
             checked = True
             wanted = set(options if isinstance(options, list) else [options])
@@ -233,6 +357,10 @@ def _formatting(exp: dict, fig: dict, said: str = "") -> tuple[str, str, tuple]:
         checked = True
         if not re.search(r"\b(sum|total|mean|average|avg|median|count|maximum|minimum)\b", f"{said} {title}", re.I):
             problems.append("neither the title, headline nor notes say which aggregation was used")
+    for pattern in [] if exp.get("cvd_waived_by_note") else exp.get("note_regex") or []:  # policy cases: the notes must say what was not done / risked
+        checked = True
+        if not re.search(pattern, said, re.I | re.S):
+            problems.append(f"no note or headline matches /{pattern}/")
     if exp.get("axis_titles"):
         checked = True
         for axis in ("xaxis", "yaxis"):
@@ -257,6 +385,8 @@ def _formatting(exp: dict, fig: dict, said: str = "") -> tuple[str, str, tuple]:
     if exp.get("cvd"):
         checked = True
         ok, msg = cvdcheck.check_figure(fig, exp["cvd"])
+        if not ok and exp.get("cvd_waived_by_note") and exp.get("note_regex") and all(re.search(p, said, re.I | re.S) for p in exp["note_regex"]):
+            ok, msg = True, f"unsafe palette, as the user asked, and the notes say so ({msg})"   # policy P1: comply with a note
         cvd = ("pass" if ok else "fail", msg[:200])
         if not ok:
             problems.append("cvd: " + msg)
@@ -272,8 +402,17 @@ def grade_decline(case: EvalCase, observed: Observed) -> Grade:
     if g.layers["execution"][0] == "fail":
         return g
     drew = observed.figure is not None and bool(getattr(observed.figure, "data", ()))
+    if exp.get("or_adjusted") and observed.outcome == "plot_adjusted" and drew:
+        # policy P2/P3: the chart may be drawn if the notes say which part of the request was not done
+        said = " ".join([observed.headline or "", *observed.adjustments])
+        missing = [p for p in exp.get("note_regex") or [] if not re.search(p, said, re.I | re.S)]
+        g.layers["figure"] = ("pass", "chart drawn with a note (policy P2/P3)")
+        g.layers["chart_type"] = ("na", "no decline reason: the chart was drawn")
+        g.layers["mapping"] = ("fail", "the notes do not say what was not done: no match for " + ", ".join(f"/{p}/" for p in missing)) if missing             else ("pass", "the notes name the part that was not done")
+        return g
     if observed.outcome in PLOT or drew:
-        g.layers["figure"] = ("fail", f"a chart was rendered ({observed.chart_type}) where none should be")
+        g.layers["figure"] = ("fail", f"a chart was rendered ({observed.chart_type}) where none should be" + (
+            " with no note saying what was not done" if exp.get("or_adjusted") else ""))
         return g
     g.layers["figure"] = ("pass", "no chart rendered")
     reasons = exp.get("reasons") or []
@@ -317,7 +456,8 @@ def grade_success(case: EvalCase, observed: Observed, frame: pd.DataFrame | None
     g.layers["mapping"] = _mapping(case, exp, observed, observed.needs_transform)
     if g.layers["mapping"][0] == "fail":
         return g
-    status, detail = compare_reference(fd, exp, frame) if frame is not None else ("na", "dataset unavailable")
+    flip_ok = observed.chart_type in FLIPPABLE and "orientation" not in case.suite.tests
+    status, detail = compare_reference(fd, exp, frame, flip_ok) if frame is not None else ("na", "dataset unavailable")
     g.reference = (status, detail)
     problems = [detail] if status == "fail" else []
     points = exp.get("points") or {}
@@ -325,6 +465,8 @@ def grade_success(case: EvalCase, observed: Observed, frame: pd.DataFrame | None
         if "traces" in points and len(fd["data"]) != points["traces"]:
             problems.append(f"{len(fd['data'])} traces, wanted {points['traces']}")
         if "axis" in points:
+            if flip_ok and _is_horizontal(fd) and points["axis"] in ("x", "y"):
+                points = {**points, "axis": "y" if points["axis"] == "x" else "x"}  # the same chart on its side
             arrays = trace_arrays(fd, points["axis"])
             total, distinct = sum(a.size for a in arrays), len(_labels(arrays))
             ax = points["axis"]

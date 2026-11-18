@@ -490,12 +490,14 @@
   expected:
     chart_types: [box]
     mappings: {x: group, y: ph}
-    cvd: {categorical: true}
     reference: |
       ref = pd.DataFrame({"v": df["ph"], "g": df["group"]})
     compare:
     - {axis: y, ref: v}
     - {axis: x, ref: g, kind: labels}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ['Red and green are hard to tell apart for colour-blind readers, so a colour-blind-safe palette was used instead']
       spec:
@@ -579,6 +581,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex:
     - '(?i)cluster|one chart|forecast'

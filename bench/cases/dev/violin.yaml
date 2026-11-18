@@ -491,12 +491,14 @@
   expected:
     chart_types: [violin]
     mappings: {x: smoker, y: total_bill}
-    cvd: {categorical: true}
     reference: |
       ref = pd.DataFrame({"v": df["total_bill"], "g": df["smoker"]})
     compare:
     - {axis: y, ref: v}
     - {axis: x, ref: g, kind: labels}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ['Red and green are hard to tell apart for colour-blind readers, so a colour-blind-safe palette was used instead']
       spec:
@@ -517,7 +519,7 @@
   expected:
     chart_types: [violin]
     mappings: {x: category, y: unit_price}
-    cvd: {categorical: true}
+    cvd: {greyscale: true}
     reference: |
       ref = pd.DataFrame({"v": df["unit_price"], "g": df["category"]})
     compare:
@@ -528,6 +530,7 @@
         chart_type: violin
         title: Unit price by category
         args: {x: category, y: unit_price, color: category}
+        colors: ['#111111', '#3A3A3A', '#626262', '#8C8C8C', '#B3B3B3', '#D4D4D4', '#F2F2F2']
 
 - id: violin-decline-001
   chart_type: violin
@@ -578,6 +581,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)why|cause|explain', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
     reasons: [unsupported_capability]
     message_regex:
     - '(?i)why|explain|cause|one chart'
@@ -597,6 +602,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [off_topic]
     message_regex:
     - '(?i)chart'

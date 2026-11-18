@@ -5,6 +5,7 @@ from chartbot.errors import EmptyResult, SpecInvalid
 from chartbot.schema import COLUMN_ARGS, COLUMN_LIST_ARGS, ChartSpec
 from chartbot.tracing import traced
 
+DISTRIBUTION_CHARTS = {"box", "violin", "histogram", "ecdf", "density_heatmap", "density_contour"}  # meaningless for a single observation
 MAX_FACETS = 20
 MAX_ANIMATION_FRAMES = 200
 MAX_DIMENSIONS = 12
@@ -58,6 +59,8 @@ def validate(spec: ChartSpec, df: pd.DataFrame) -> list[str]:
     if df.empty:
         raise EmptyResult("No rows are left to plot after filtering and aggregating.")
 
+    if chart == "imshow":
+        args = {}  # the recipe draws the table itself (chartbot/recipes/dispatch.py): x, y and z name nothing in it, so they cannot be wrong
     for role in COLUMN_ARGS:
         if role in args and args[role] not in columns:
             errors.append(f"Column '{args[role]}' (used for {role}) does not exist.")
@@ -67,6 +70,10 @@ def validate(spec: ChartSpec, df: pd.DataFrame) -> list[str]:
                 errors.append(f"Column '{column}' (used in {role}) does not exist.")
     if errors:
         return errors
+
+    if chart in DISTRIBUTION_CHARTS and len(df) < 2:
+        raise SpecInvalid([f"A {chart.replace('_', ' ')} chart needs at least two rows to show a distribution, but this data has only {len(df)}."],
+                          repairable=False)
 
     for group in REQUIRED_ANY.get(chart, []):
         if not any(role in args for role in group):

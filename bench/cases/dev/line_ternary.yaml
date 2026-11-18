@@ -206,7 +206,7 @@
   chart_type: line_ternary
   difficulty: medium
   dataset: soil_composition
-  prompt: How does the average texture of each soil type change with depth? One line per soil type, from the shallowest layer to the deepest.
+  prompt: "On a ternary line chart, how does the average texture (sand, silt and clay) of each soil type change with depth? One line per soil type, from the shallowest layer to the deepest."
   tests: [aggregation, sorting, multi_series]
   tags: [ternary]
   columns: [sand_pct, silt_pct, clay_pct, soil_type, depth_cm]
@@ -319,6 +319,10 @@
         d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
         p = d.pivot_table(index="year", columns="continent", values="pop", aggfunc="sum")
         p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["Asia", "Europe", "Africa"]].rename(columns={"Asia": "a", "Europe": "b", "Africa": "c"})
+      counts: |
+        d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
+        p = d.pivot_table(index="year", columns="continent", values="pop", aggfunc="sum")
         ref = p[["Asia", "Europe", "Africa"]].rename(columns={"Asia": "a", "Europe": "b", "Africa": "c"})
       fraction: |
         d = df[df["continent"].isin(["Asia", "Europe", "Africa"])]
@@ -451,6 +455,10 @@
         d = df[df["stage"] == "Visit"]
         p = d.pivot_table(index="month", columns="channel", values="users", aggfunc="sum")
         p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["Search", "Email", "Social"]].rename(columns={"Search": "a", "Email": "b", "Social": "c"})
+      counts: |
+        d = df[df["stage"] == "Visit"]
+        p = d.pivot_table(index="month", columns="channel", values="users", aggfunc="sum")
         ref = p[["Search", "Email", "Social"]].rename(columns={"Search": "a", "Email": "b", "Social": "c"})
       fraction: |
         d = df[df["stage"] == "Visit"]
@@ -600,7 +608,6 @@
   expected:
     chart_types: [line_ternary]
     trace_types: [scatterternary]
-    cvd: {categorical: true}
     points: {axis: a, n: 72, traces: 2}
     reference: |
       d = df[df["soil_type"].isin(["Clay", "Sandy"])]
@@ -609,11 +616,15 @@
     - {axis: a, ref: a}
     - {axis: b, ref: b}
     - {axis: c, ref: c}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: line_ternary
         title: Clay and sandy soils
         args: {a: sand_pct, b: silt_pct, c: clay_pct, color: soil_type}
+        colors: [red, green]
         prep:
         - op: filter
           column: soil_type
@@ -635,7 +646,7 @@
     chart_types: [line_ternary]
     mappings: {a: sand_pct, b: silt_pct, c: clay_pct}
     trace_types: [scatterternary]
-    cvd: {categorical: true}
+    cvd: {greyscale: true}
     legend: true
     points: {axis: a, n: 150, traces: 4}
     reference: |
@@ -650,6 +661,7 @@
         chart_type: line_ternary
         title: Soil texture by sampling depth
         args: {a: sand_pct, b: silt_pct, c: clay_pct, color: depth_cm}
+        colors: ['#111111', '#3A3A3A', '#626262', '#8C8C8C', '#B3B3B3', '#D4D4D4', '#F2F2F2']
         prep:
         - op: cast_categorical
           columns: [depth_cm]
@@ -701,6 +713,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)one chart|single chart|several|multiple|three charts|separate|each']
     suggestion: offer one ternary line chart coloured by soil_type, or three separate prompts with a soil_type filter

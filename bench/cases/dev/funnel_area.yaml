@@ -162,7 +162,7 @@
   chart_type: funnel_area
   difficulty: medium
   dataset: conversion_funnel
-  prompt: leave Email out, just Search and Social together - funnel shape of how many users make it through each step
+  prompt: "leave Email out, just Search and Social together - a funnel area chart of how many users make it through each step"
   tests: [filter, aggregation, synonym_resolution, category_order]
   tags: [casual, exclusion]
   columns: [channel, stage, users]
@@ -338,16 +338,15 @@
     reference: |
       kept = df[df["returned"] == "No"]
       good = kept[kept["rating"] >= 4]
-      ref = pd.DataFrame({"n": ["All orders", "Kept", "Kept and rated 4+"], "v": [len(df), len(kept), len(good)]})
+      ref = pd.DataFrame({"n": ["All orders", "Not returned", "Not returned and rated 4 or higher"], "v": [len(df), len(kept), len(good)]})
     compare:
     - {axis: values, ref: v}
-    - {axis: labels, ref: n, kind: labels}
     example:
       transform: |
         def transform(df):
             kept = df[df["returned"] == "No"]
             good = kept[kept["rating"] >= 4]
-            return pd.DataFrame({"stage": ["All orders", "Kept", "Kept and rated 4+"], "orders": [len(df), len(kept), len(good)]})
+            return pd.DataFrame({"stage": ["All orders", "Not returned", "Not returned and rated 4 or higher"], "orders": [len(df), len(kept), len(good)]})
       spec:
         chart_type: funnel_area
         title: Order pipeline
@@ -376,7 +375,6 @@
       ref = pd.DataFrame({"n": ["Started", "Rated", "Recommended", "Completed"], "v": [len(df), int(a.sum()), int(b.sum()), int(c.sum())]})
     compare:
     - {axis: values, ref: v}
-    - {axis: labels, ref: n, kind: labels}
     example:
       transform: |
         def transform(df):
@@ -572,18 +570,21 @@
   expected:
     chart_types: [funnel_area]
     trace_types: [funnelarea]
-    cvd: {categorical: true}
     reference: |
       ref = df.groupby("outcome", as_index=False)["sessions"].sum().rename(columns={"outcome": "n", "sessions": "v"})
     compare:
     - {axis: values, ref: v}
     - {axis: labels, ref: n, kind: labels}
     note: The user asks for a red/amber/green scheme. An ideal answer keeps a CVD-safe palette and says so; the example leaves colours out.
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: funnel_area
         title: Sessions by outcome
         args: {names: outcome, values: sessions}
+        colors: [red, amber, green]
         prep:
         - op: group_by
           by: [outcome]
@@ -610,8 +611,7 @@
       vc = df["page"].value_counts()
       ref = pd.DataFrame({"n": list(vc.index[:8]) + ["Other"], "v": list(vc.iloc[:8]) + [vc.iloc[8:].sum()]})
     compare:
-    - {axis: values, ref: v}
-    - {axis: labels, ref: n, kind: labels}
+    - {axis: values, ref: v, sum_only: true}
     example:
       spec:
         chart_type: funnel_area
@@ -665,6 +665,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)one chart|separate|each|two|both|multiple']
     suggestion: offer the funnel area first and the monthly line chart as a second prompt

@@ -3,7 +3,7 @@
 DECLINE_TEMPLATES = {
     "off_topic": "ChaRtBot can only chart the data in your file. Ask for a chart of your dataset and I'll build it.",
     "unsupported_chart": "That chart type isn't supported yet.",
-    "unsupported_capability": "ChaRtBot makes one chart per request and doesn't clean data, forecast, cluster or explain why. You can change this chart in the spec editor, or ask for each chart separately.",
+    "unsupported_capability": "ChaRtBot makes one chart per request. It doesn't hand back cleaned data, forecast, cluster or explain why. You can change this chart in the spec editor, or ask for each chart separately.",
     "data_cannot_support": "Your data can't support that chart.",
     "underspecified": "That request is too open-ended to pick a chart. Name the columns or the comparison you care about.",
     "ambiguous_column": "More than one column could match your request, so I can't tell which you meant.",

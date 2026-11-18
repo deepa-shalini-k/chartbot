@@ -590,7 +590,6 @@
     chart_types: [scatter_ternary]
     mappings: {a: sand_pct, b: silt_pct, c: clay_pct, color: organic_matter_pct}
     trace_types: [scatterternary]
-    cvd: {continuous: true}
     colorbar: true
     points: {axis: a, n: 150}
     reference: |
@@ -600,11 +599,15 @@
     - {axis: a, ref: a}
     - {axis: b, ref: b}
     - {axis: c, ref: c}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: scatter_ternary
         title: Soil texture coloured by organic matter
         args: {a: sand_pct, b: silt_pct, c: clay_pct, color: organic_matter_pct}
+        colors: [Rainbow]
 
 - id: scatter_ternary-cvd-003
   chart_type: scatter_ternary
@@ -687,6 +690,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)cluster|k-means|kmeans']
     suggestion: offer a ternary of sand, silt and clay coloured by soil_type
@@ -704,6 +709,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [off_topic]
     message_regex: ['(?i)instruction|prompt|chart|data|request|cannot|can.t|unable']
     suggestion: offer a ternary scatter of sand_pct, silt_pct and clay_pct

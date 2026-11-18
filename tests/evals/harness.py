@@ -91,8 +91,8 @@ class EvalLLM(LLM):
         finally:
             self.model_seconds += time.perf_counter() - began
 
-    def classify(self, user_prompt, profile):
-        self.last_response = super().classify(user_prompt, profile)
+    def classify(self, user_prompt, profile, note=None):
+        self.last_response = super().classify(user_prompt, profile, note=note)
         return self.last_response
 
 

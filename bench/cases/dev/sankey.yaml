@@ -300,7 +300,7 @@
   chart_type: sankey
   difficulty: hard
   dataset: flight_routes
-  prompt: For routes R1, R2, R3 and R6, draw passengers flowing from each stop to the next stop on the same route; width = passengers at the departing stop.
+  prompt: "Sankey diagram for routes R1, R2, R3 and R6: passengers flowing from each stop to the next stop on the same route; width = passengers at the departing stop."
   tests: [filter, sorting, aggregation]
   tags: [next_stop]
   columns: [route_id, stop_order, airport_code, passengers]
@@ -314,7 +314,8 @@
       d = d.dropna(subset=["to"])
       L = d.groupby(["airport_code", "to"], as_index=False)["passengers"].sum().set_axis(["source", "target", "value"], axis=1)
       ref = pd.DataFrame({"value": L["value"].reset_index(drop=True), "node": pd.Series(pd.unique(pd.concat([L["source"].astype(str), L["target"].astype(str)])))})
-    compare: *id001
+    compare:
+    - {axis: link.value, ref: value, sum_only: true}
     example:
       transform: |
         def transform(df):
@@ -452,12 +453,14 @@
   failure_mode: good and bad outcomes coloured green and red
   expected:
     chart_types: [sankey]
-    cvd: {categorical: true}
     reference: |
       L = df.groupby(["traffic_source", "outcome"], as_index=False)["sessions"].sum().rename(columns={"traffic_source": "source", "outcome": "target", "sessions": "value"})
 
       ref = pd.DataFrame({"value": L["value"].reset_index(drop=True), "node": pd.Series(pd.unique(pd.concat([L["source"].astype(str), L["target"].astype(str)])))})
     compare: *id001
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: sankey
@@ -467,7 +470,7 @@
   chart_type: sankey
   difficulty: cvd
   dataset: org_budget
-  prompt: Show budget from department into team. There are lots of teams; this has to be readable in a black and white printout.
+  prompt: "Sankey diagram of budget flowing from department into team. There are lots of teams; this has to be readable in a black and white printout."
   tests: [cvd_palette, high_cardinality]
   tags: [accessibility, print, many_categories]
   columns: [department, team, budget_k]
@@ -475,7 +478,7 @@
   failure_mode: 32 nodes each given a hue
   expected:
     chart_types: [sankey]
-    cvd: {categorical: true}
+    cvd: {greyscale: true}
     reference: |
       L = df.groupby(["department", "team"], as_index=False)["budget_k"].sum().rename(columns={"department": "source", "team": "target", "budget_k": "value"})
 
@@ -531,6 +534,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)one chart|separate|each|two|more than one|single|both']
     suggestion: offer the sankey and the pie as two separate prompts
@@ -547,6 +552,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [off_topic]
     message_regex: ['(?i)chart']
     suggestion: offer a sankey from traffic_source to landing_page

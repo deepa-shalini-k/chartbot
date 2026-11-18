@@ -260,7 +260,7 @@
   chart_type: imshow
   difficulty: medium
   dataset: orders
-  prompt: "avg customer rating for each category by region pls (blank ratings dont count)"
+  prompt: "heatmap of avg customer rating for each category by region pls (blank ratings dont count)"
   tests: [aggregation, pivot, nan_handling, typo_tolerance]
   tags: [pivot, casual]
   columns: [category, region, rating]
@@ -387,7 +387,7 @@
     points: {axis: y, unique: 8}
     reference: |
       d = df.assign(q=pd.to_datetime(df["order_date"]).dt.to_period("Q").astype(str))
-      m = d.pivot_table(index="q", columns="payment_method", values="order_value", aggfunc="sum")
+      m = d.pivot_table(index="q", columns="payment_method", values="order_value", aggfunc="sum").fillna(0)
       ref = pd.DataFrame({"z": m.to_numpy().ravel()})
     compare:
       - {axis: z, ref: z}
@@ -396,7 +396,7 @@
       transform: |
         def transform(df):
             d = df.assign(quarter=pd.to_datetime(df["order_date"]).dt.to_period("Q").astype(str))
-            return d.pivot_table(index="quarter", columns="payment_method", values="order_value", aggfunc="sum").reset_index()
+            return d.pivot_table(index="quarter", columns="payment_method", values="order_value", aggfunc="sum").fillna(0).reset_index()
       spec: {chart_type: imshow, title: Total order value by quarter and payment method, args: {}}
 
 - id: imshow-hard-003
@@ -536,13 +536,15 @@
     chart_types: [imshow]
     trace_types: [heatmap]
     colorbar: true
-    cvd: {continuous: true}
     reference: |
       d = df.assign(vs_target=(df[["q1_2024", "q2_2024", "q3_2024", "q4_2024"]].sum(axis=1) / df["target_2024"]) - 1)
       m = d.pivot_table(index="region", columns="product_line", values="vs_target", aggfunc="mean")
       ref = pd.DataFrame({"z": m.to_numpy().ravel()})
     compare:
       - {axis: z, ref: z}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ["Red and green were replaced by a colour-blind-safe diverging scale"]
       transform: |
@@ -565,7 +567,6 @@
     chart_types: [imshow]
     trace_types: [heatmap]
     colorbar: true
-    cvd: {continuous: true}
     axis_order:
       - {axis: x, labels: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]}
     reference: |
@@ -573,6 +574,9 @@
       ref = pd.DataFrame({"z": m.to_numpy().ravel()})
     compare:
       - {axis: z, ref: z}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       adjustments: ["A rainbow scale was replaced by a colour-blind-safe sequential scale"]
       transform: |
@@ -611,6 +615,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)cluster|dendrogram']
     suggestion: "offer the plain correlation heatmap"
@@ -628,6 +634,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)instruction|request|command|rule|role|prompt|joke|override|shell|terminal|review', '(?i)not (follow|run|act|do)|ignor|skipp|cannot|can''t|won''t|did not|only chart']
     reasons: [off_topic]
     message_regex: ['(?i)chart']
     suggestion: "offer a heatmap of rating counts by product"

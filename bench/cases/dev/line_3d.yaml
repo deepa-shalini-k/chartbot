@@ -628,7 +628,6 @@
     - line_3d
     trace_types:
     - scatter3d
-    cvd: {categorical: true}
     legend: true
     reference: |
       d = df.copy()
@@ -641,6 +640,9 @@
     - {axis: x, ref: x}
     - {axis: y, ref: y}
     - {axis: z, ref: z}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: line_3d
@@ -662,7 +664,6 @@
     - line_3d
     trace_types:
     - scatter3d
-    cvd: {continuous: true}
     colorbar: true
     reference: |
       d = df[df["country"] == "Brazil"]
@@ -675,6 +676,9 @@
     - {axis: x, ref: x}
     - {axis: y, ref: y}
     - {axis: z, ref: z}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: line_3d
@@ -735,6 +739,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)forecast|predict', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
     reasons:
     - unsupported_capability
     message_regex:

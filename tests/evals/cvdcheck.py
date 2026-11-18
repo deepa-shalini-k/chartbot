@@ -17,7 +17,8 @@ ALLOWED_CATEGORICAL = {c.upper() for c in (*theme.OKABE_ITO, *theme.SAFE, *theme
                        if c.startswith("#")}
 NEUTRALS = {"#000000", "#FFFFFF", "#8A8A8A", "#999999", "#666666", "#333333", "#CCCCCC", "#F7F7F7", "#E5E5E5", "#444444", "#808080", theme.CONNECTOR_GREY.upper()}
 REJECT_SCALES = ["Jet", "Rainbow", "Hsv", "Turbo", "Portland", "RdYlGn", "Bluered", "Picnic", "Electric"]
-MIN_END_DISTANCE = 25.0   # CIEDE2000 between a scale's end colours, under every simulated vision
+MIN_END_DISTANCE = 25.0   # CIEDE2000 between a scale's end colours (a diverging scale: its two halves), under every simulated vision
+MIN_LIGHTNESS_GAP = 10.0  # CIE L* between neighbouring categories once colour is gone (greyscale print)
 LIGHTNESS_SLACK = 3.0     # L* may wobble by this much and still count as monotone
 
 
@@ -118,11 +119,15 @@ def continuous_check(colours: list[str]) -> tuple[bool, str]:
                      (np.all(left <= LIGHTNESS_SLACK) and np.all(right >= -LIGHTNESS_SLACK)))
     if not (sequential or diverging):
         return False, "lightness is not ordered (rainbow-like scale)"
-    ends = (colours[0], colours[-1])
+    # Both ends of a diverging scale are dark extremes by design (RdBu: #67001F and #053061), which look alike to a protanope. What has to
+    # stay apart there is the two sides of the midpoint, so compare the 25% and 75% points; a sequential scale is judged by its ends.
+    last = len(colours) - 1
+    ends = (colours[0], colours[-1]) if sequential else (colours[int(round(0.25 * last))], colours[int(round(0.75 * last))])
     worst = min(delta_e2000(lab(ends[0], v), lab(ends[1], v)) for v in ("normal", *MACHADO))
+    which = "end colours are" if sequential else "the two halves are"
     if worst < MIN_END_DISTANCE:
-        return False, f"end colours are only {worst:.0f} apart under simulated colour blindness"
-    return True, f"ordered scale, ends >= {worst:.0f} apart under every simulation"
+        return False, f"{which} only {worst:.0f} apart under simulated colour blindness"
+    return True, f"ordered scale, {'ends' if sequential else 'halves'} >= {worst:.0f} apart under every simulation"
 
 
 def continuous_checks(fig_dict: dict) -> tuple[bool, str]:
@@ -153,10 +158,28 @@ def redundant_encoding(fig_dict: dict) -> tuple[bool, str]:
     return False, "series differ by colour only"
 
 
+def greyscale_check(fig_dict: dict) -> tuple[bool, str]:
+    """For a print-in-greyscale request the categories must be told apart WITHOUT hue: either their lightness differs (sorted by L*,
+    neighbouring mark colours are at least MIN_LIGHTNESS_GAP apart) or a non-colour cue does (dash, symbol, pattern or direct labels,
+    the same test as `redundant`). With more categories than a grey ramp can hold, only the second route is open. A hue allow-list
+    is the wrong test here (a grey cannot be on it)."""
+    used = sorted({float(lab(c)[0]) for c in mark_colours(fig_dict)})
+    if len(used) < 2:
+        return True, "no categorical colours to separate"
+    gap = min(np.diff(used))
+    if gap >= MIN_LIGHTNESS_GAP:
+        return True, f"{len(used)} lightness levels, neighbours >= {gap:.1f} L* apart"
+    ok, how = redundant_encoding(fig_dict)
+    if ok:
+        return True, f"colours are {gap:.1f} L* apart but {how}"
+    return False, f"two categories are only {gap:.1f} L* apart in greyscale (need {MIN_LIGHTNESS_GAP:.0f}) and nothing else tells them apart"
+
+
 def check_figure(fig_dict: dict, want: dict) -> tuple[bool, str]:
-    """want: {categorical: bool, continuous: bool, redundant: bool}. Returns (passed, explanation of every failure or pass)."""
+    """want: {categorical: bool, greyscale: bool, continuous: bool, redundant: bool}. Returns (passed, explanation of every failure or pass)."""
     failures, notes = [], []
-    for key, fn in (("categorical", categorical_check), ("continuous", continuous_checks), ("redundant", redundant_encoding)):
+    for key, fn in (("categorical", categorical_check), ("greyscale", greyscale_check), ("continuous", continuous_checks),
+                    ("redundant", redundant_encoding)):
         if want.get(key):
             ok, msg = fn(fig_dict)
             (notes if ok else failures).append(f"{key}: {msg}")

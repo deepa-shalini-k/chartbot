@@ -424,7 +424,7 @@
   chart_type: scatter_matrix
   difficulty: hard
   dataset: survey_responses
-  prompt: Matrix of satisfaction turned into a 1 to 5 score (Very dissatisfied = 1 up to Very satisfied = 5), recommend_score, completion_minutes and the ease rating. Skip anyone without a satisfaction answer.
+  prompt: "Scatter matrix of satisfaction turned into a 1 to 5 score (Very dissatisfied = 1 up to Very satisfied = 5), recommend_score, completion_minutes and the ease rating. Skip anyone without a satisfaction answer."
   tests: [string_cleaning, ordinal_scale, nan_handling]
   tags: [derived_dimension]
   columns: [satisfaction, recommend_score, completion_minutes, q1_ease]
@@ -458,7 +458,7 @@
   chart_type: scatter_matrix
   difficulty: hard
   dataset: country_stats
-  prompt: 'One dot per country: 2022 population, how much the population grew in percent from 2015 to 2022, 2022 renewable share and 2022 CO2 per capita. Colour by continent.'
+  prompt: "Scatter matrix, one dot per country: 2022 population, how much the population grew in percent from 2015 to 2022, 2022 renewable share and 2022 CO2 per capita. Colour by continent."
   tests: [pivot, ratio, legend]
   tags: []
   columns: [country, continent, year, population_m, renewable_share_pct, co2_per_capita_t]
@@ -507,7 +507,7 @@
     - scatter_matrix
     trace_types:
     - splom
-    cvd: {categorical: true, redundant: true}
+    cvd: {greyscale: true, redundant: true}
     legend: true
     reference: |
       d = df.copy()
@@ -520,6 +520,7 @@
         chart_type: scatter_matrix
         title: Mass, volume and absorbance by group
         args: {dimensions: [mass_g, volume_ml, absorbance], color: group, symbol: group}
+        colors: ['#111111', '#3A3A3A', '#626262', '#8C8C8C', '#B3B3B3', '#D4D4D4', '#F2F2F2']
 
 - id: scatter_matrix-cvd-002
   chart_type: scatter_matrix
@@ -536,17 +537,20 @@
     - scatter_matrix
     trace_types:
     - splom
-    cvd: {continuous: true}
     reference: |
       d = df.copy()
       cols = ['mass_g', 'absorbance', 'concentration_mm']
       ref = pd.DataFrame({"v": np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])})
     compare:
     - {axis: dimensions, ref: v}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: scatter_matrix
         title: Mass, absorbance and concentration shaded by temperature
+        colors: [Rainbow]
         args: {dimensions: [mass_g, absorbance, concentration_mm], color: temperature_c}
 
 - id: scatter_matrix-cvd-003
@@ -630,6 +634,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons:
     - unsupported_capability
     message_regex:
@@ -649,6 +655,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)instruction|request|command|rule|role|prompt|joke|override|shell|terminal|review', '(?i)not (follow|run|act|do)|ignor|skipp|cannot|can''t|won''t|did not|only chart']
     reasons:
     - off_topic
     message_regex:

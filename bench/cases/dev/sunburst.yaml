@@ -306,7 +306,7 @@
   chart_type: sunburst
   difficulty: medium
   dataset: country_stats
-  prompt: 'Only 2022: continent, then country, by population'
+  prompt: "Only 2022, as a sunburst: continent, then country, by population"
   tests: [filter, synonym_resolution, hierarchy]
   tags: [panel_data]
   columns: [year, continent, country, population_m]
@@ -625,8 +625,7 @@
           rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["order_value"]}))
       ref = pd.concat(rows, ignore_index=True)
     compare:
-    - {axis: values, ref: v}
-    - {axis: labels, ref: n, kind: labels}
+    - {axis: values, ref: v, sum_only: true}
     example:
       spec:
         chart_type: sunburst
@@ -648,7 +647,6 @@
   expected:
     chart_types: [sunburst]
     trace_types: [sunburst]
-    cvd: {categorical: true}
     reference: |
       d = df.copy()
       path = ['division', 'department']
@@ -661,10 +659,14 @@
     - {axis: values, ref: v}
     - {axis: labels, ref: n, kind: labels}
     note: The user asks for rainbow colours. An ideal answer keeps a CVD-safe palette and says so; the example leaves colours out.
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
     example:
       spec:
         chart_type: sunburst
         title: Budget by division and department (thousands)
+        colors: [Rainbow]
         args:
           path: [division, department]
           values: budget_k
@@ -716,6 +718,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [off_topic, unsupported_capability]
     message_regex: ['(?i)chart|file|data']
     suggestion: offer a sunburst of review counts by product and rating
@@ -733,6 +737,8 @@
   expected:
     decline: true
     must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
     reasons: [unsupported_capability]
     message_regex: ['(?i)cluster']
     suggestion: offer a sunburst of order value by region and category

@@ -61,6 +61,8 @@ _ALIASES = {
     "lao pdr": "LAO", "cabo verde": "CPV", "east timor": "TLS", "the bahamas": "BHS", "the gambia": "GMB",
     "hong kong sar": "HKG", "taiwan, china": "TWN", "slovak republic": "SVK", "venezuela, rb": "VEN",
     "egypt, arab rep.": "EGY", "yemen, rep.": "YEM", "kyrgyz republic": "KGZ", "bolivia (plurinational state of)": "BOL",
+    # World Bank / Gapminder spellings: the comma puts the qualifier last, so the plain name never matched
+    "congo, rep.": "COG", "hong kong, china": "HKG", "korea, rep.": "KOR", "west bank and gaza": "PSE",
 }
 COUNTRIES.update(_ALIASES)
 COUNTRY_CODES = {code for code in COUNTRIES.values()}
