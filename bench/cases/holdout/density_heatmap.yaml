@@ -1,0 +1,174 @@
+# density_heatmap holdout cases: different datasets (carshare, wide_revenue, gapminder, survey_responses q-columns, all_nan_metric) and
+# columns than dev, and a deliberately different voice. Never used to tune prompts (bench/HOLDOUT_POLICY.md).
+
+- id: density_heatmap-holdout-easy-001
+  chart_type: density_heatmap
+  difficulty: easy
+  dataset: carshare
+  prompt: "car_hours vs peak_hour - 2d density, peak_hour on x. thx"
+  tests: [column_resolution]
+  tags: [plain, terse]
+  columns: [peak_hour, car_hours]
+  operations: [bin2d]
+  failure_mode: scatter or histogram drawn instead of the 2D density
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: peak_hour, y: car_hours}
+    reference: |
+      ref = df[["peak_hour", "car_hours"]]
+    compare:
+      - {axis: x, ref: peak_hour}
+      - {axis: y, ref: car_hours}
+    example:
+      spec: {chart_type: density_heatmap, title: Car hours by peak hour, args: {x: peak_hour, y: car_hours}}
+
+- id: density_heatmap-holdout-easy-002
+  chart_type: density_heatmap
+  difficulty: easy
+  dataset: wide_revenue
+  prompt: "I want see where the combinations of revenue in q1_2024 and in q4_2024 are concentrated. Please a density heat map, q1_2024 horizontal."
+  tests: [column_resolution]
+  tags: [plain, non_native_english]
+  columns: [q1_2024, q4_2024]
+  operations: [bin2d]
+  failure_mode: wide columns melted into a bar chart
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: q1_2024, y: q4_2024}
+    reference: |
+      ref = df[["q1_2024", "q4_2024"]]
+    compare:
+      - {axis: x, ref: q1_2024}
+      - {axis: y, ref: q4_2024}
+    example:
+      spec: {chart_type: density_heatmap, title: Q1 2024 against Q4 2024 revenue, args: {x: q1_2024, y: q4_2024}}
+
+- id: density_heatmap-holdout-medium-001
+  chart_type: density_heatmap
+  difficulty: medium
+  dataset: gapminder
+  prompt: "Would it be possible to see a density heatmap of GDP per capita against life expectancy, using just the European countries (every year)? Thank you very much."
+  tests: [filter, column_resolution]
+  tags: [filter, polite]
+  columns: [continent, gdpPercap, lifeExp]
+  operations: [filter, bin2d]
+  failure_mode: all continents drawn
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      d = df[df["continent"] == "Europe"]
+      ref = d[["gdpPercap", "lifeExp"]]
+    compare:
+      - {axis: x, ref: gdpPercap}
+      - {axis: y, ref: lifeExp}
+    example:
+      spec:
+        chart_type: density_heatmap
+        title: GDP per capita and life expectancy in Europe
+        args: {x: gdpPercap, y: lifeExp}
+        prep:
+          - {op: filter, column: continent, operator: "==", value: Europe}
+
+- id: density_heatmap-holdout-medium-002
+  chart_type: density_heatmap
+  difficulty: medium
+  dataset: survey_responses
+  prompt: "phone users only. ease score (q1) by speed score (q2), density heatmap, ease along the bottom"
+  tests: [filter, synonym_resolution, nan_handling]
+  tags: [filter, synonyms, terse]
+  columns: [device, q1_ease, q2_speed]
+  operations: [filter, bin2d]
+  failure_mode: tablet and laptop respondents left in
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      d = df[df["device"] == "Phone"]
+      ref = pd.DataFrame({"q1_ease": d["q1_ease"].dropna().reset_index(drop=True), "q2_speed": d["q2_speed"].dropna().reset_index(drop=True)})
+    compare:
+      - {axis: x, ref: q1_ease}
+      - {axis: y, ref: q2_speed}
+    example:
+      spec:
+        chart_type: density_heatmap
+        title: Ease and speed ratings from phone users
+        args: {x: q1_ease, y: q2_speed}
+        prep:
+          - {op: filter, column: device, operator: "==", value: Phone}
+
+- id: density_heatmap-holdout-hard-001
+  chart_type: density_heatmap
+  difficulty: hard
+  dataset: gapminder
+  prompt: "Did countries that grew richer also live longer? For each country take 1952 to 2007: x = how many times GDP per capita multiplied, y = years of life expectancy gained. Density heatmap of that."
+  tests: [pivot, ratio, aggregation]
+  tags: [derived_dimension, reshape]
+  columns: [country, year, gdpPercap, lifeExp]
+  operations: [pivot, ratio, difference, bin2d]
+  failure_mode: change per country not computed, raw rows plotted
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    points: {axis: x, n: 142}
+    reference: |
+      g = df.pivot(index="country", columns="year", values="gdpPercap")
+      l = df.pivot(index="country", columns="year", values="lifeExp")
+      ref = pd.DataFrame({"gdp_multiple": (g[2007] / g[1952]).to_numpy(), "life_gain": (l[2007] - l[1952]).to_numpy()})
+    compare:
+      - {axis: x, ref: gdp_multiple}
+      - {axis: y, ref: life_gain}
+    example:
+      transform: |
+        def transform(df):
+            g = df.pivot(index="country", columns="year", values="gdpPercap")
+            l = df.pivot(index="country", columns="year", values="lifeExp")
+            return pd.DataFrame({"gdp_multiple": (g[2007] / g[1952]).to_numpy(), "life_gain_years": (l[2007] - l[1952]).to_numpy()})
+      spec: {chart_type: density_heatmap, title: GDP growth multiple against life expectancy gain 1952-2007, args: {x: gdp_multiple, y: life_gain_years}}
+
+- id: density_heatmap-holdout-hard-002
+  chart_type: density_heatmap
+  difficulty: hard
+  dataset: survey_responses
+  prompt: "Convert satisfaction to a 1-5 score (Very dissatisfied = 1 up to Very satisfied = 5), skip respondents who did not answer, and show satisfaction score against completion_minutes as a density heatmap."
+  tests: [ordinal_scale, nan_handling, string_cleaning]
+  tags: [derived_dimension, ordinal]
+  columns: [satisfaction, completion_minutes]
+  operations: [map_ordinal, drop_missing, bin2d]
+  failure_mode: text satisfaction used as an axis of a numeric-only chart
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      m = {"Very dissatisfied": 1, "Dissatisfied": 2, "Neutral": 3, "Satisfied": 4, "Very satisfied": 5}
+      d = df.assign(score=df["satisfaction"].map(m)).dropna(subset=["score"])
+      ref = d[["score", "completion_minutes"]]
+    compare:
+      - {axis: x, ref: score}
+      - {axis: y, ref: completion_minutes}
+    example:
+      transform: |
+        def transform(df):
+            m = {"Very dissatisfied": 1, "Dissatisfied": 2, "Neutral": 3, "Satisfied": 4, "Very satisfied": 5}
+            d = df.assign(satisfaction_score=df["satisfaction"].map(m)).dropna(subset=["satisfaction_score"])
+            return d[["satisfaction_score", "completion_minutes"]].reset_index(drop=True)
+      spec: {chart_type: density_heatmap, title: Satisfaction score and completion time, args: {x: satisfaction_score, y: completion_minutes}}
+
+- id: density_heatmap-holdout-decline-001
+  chart_type: density_heatmap
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: "Density heatmap of quantity against value."
+  tests: [decline_degenerate, nan_handling]
+  tags: [degenerate]
+  columns: [quantity, value]
+  operations: [all_nan_axis]
+  failure_mode: empty chart drawn or axis silently replaced
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, empty_result]
+    message_regex: ['(?i)value|nothing|empty|missing']
+    suggestion: "offer a histogram or bar chart of quantity"

@@ -1,0 +1,202 @@
+# bar_polar (polar bar chart, r + theta, bars are drawn as barpolar traces). Like the other polar types it needs a categorical or angular theta
+# column; hour of day and weekday are derived. bar_polar stacks bars that share an angle, so aggregation must happen in prep or transform.
+# Holdout. Counts per bucket: dev easy 5, medium 5, hard 6, cvd 3, decline 4; holdout easy 2, medium 2, hard 2, decline 1.
+
+- id: bar_polar-holdout-easy-001
+  chart_type: bar_polar
+  difficulty: easy
+  dataset: funnel
+  prompt: users per stage as polar bars, one colour per channel
+  tests: [column_resolution, multi_series]
+  tags: [terse]
+  columns: [stage, users, channel]
+  operations: [render_polar_bars]
+  failure_mode: channel colour dropped
+  expected:
+    chart_types: [bar_polar]
+    mappings: {r: users, theta: stage, color: channel}
+    trace_types: [barpolar]
+    points: {axis: theta, unique: 5}
+    reference: |
+      ref = df[["users", "stage"]]
+    compare:
+    - {axis: r, ref: users}
+    - {axis: theta, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: bar_polar
+        title: Users per stage by channel
+        args: {r: users, theta: stage, color: channel}
+
+- id: bar_polar-holdout-easy-002
+  chart_type: bar_polar
+  difficulty: easy
+  dataset: medals_wide
+  prompt: Please draw the gold medal counts of the nations as a polar bar chart.
+  tests: [small_data, column_resolution]
+  tags: [polite]
+  columns: [nation, gold]
+  operations: [render_polar_bars]
+  failure_mode: wrong medal column plotted
+  expected:
+    chart_types: [bar_polar]
+    mappings: {r: gold, theta: nation}
+    trace_types: [barpolar]
+    points: {axis: theta, unique: 3}
+    reference: |
+      ref = df[["gold", "nation"]]
+    compare:
+    - {axis: r, ref: gold}
+    - {axis: theta, ref: nation, kind: labels}
+    example:
+      spec:
+        chart_type: bar_polar
+        title: Gold medals by nation
+        args: {r: gold, theta: nation}
+
+- id: bar_polar-holdout-medium-001
+  chart_type: bar_polar
+  difficulty: medium
+  dataset: conversion_funnel
+  prompt: Users at each funnel stage, all channels and months added together; I want it round, with bars.
+  tests: [aggregation, category_order]
+  tags: [casual_phrasing]
+  columns: [stage, users]
+  operations: [group_by, sum]
+  failure_mode: stage totals left per channel and month
+  expected:
+    chart_types: [bar_polar]
+    aggregation: sum
+    trace_types: [barpolar]
+    points: {axis: theta, unique: 5}
+    reference: |
+      ref = df.groupby("stage", as_index=False)["users"].sum()
+    compare:
+    - {axis: r, ref: users}
+    - {axis: theta, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: bar_polar
+        title: Total users per funnel stage
+        args: {r: users, theta: stage}
+        prep:
+        - op: group_by
+          by: [stage]
+          agg:
+          - {column: users, func: sum}
+
+- id: bar_polar-holdout-medium-002
+  chart_type: bar_polar
+  difficulty: medium
+  dataset: city_incidents
+  prompt: 'london only: number of incidents by type, bar polar'
+  tests: [filter, aggregation]
+  tags: [terse]
+  columns: [city, type, incident_id]
+  operations: [filter, group_by, count]
+  failure_mode: city filter missed because of lower case
+  expected:
+    chart_types: [bar_polar]
+    aggregation: count
+    trace_types: [barpolar]
+    points: {axis: theta, unique: 5}
+    reference: |
+      ref = df[df["city"] == "London"].groupby("type", as_index=False).size().rename(columns={"size": "n"})
+    compare:
+    - {axis: r, ref: n}
+    - {axis: theta, ref: type, kind: labels}
+    example:
+      spec:
+        chart_type: bar_polar
+        title: Incidents in London by type
+        args: {r: n, theta: type}
+        prep:
+        - {op: filter, column: city, operator: ==, value: London}
+        - op: group_by
+          by: [type]
+          agg:
+          - {column: incident_id, func: count, as_name: n}
+
+- id: bar_polar-holdout-hard-001
+  chart_type: bar_polar
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: For ACME, which weekday has the biggest typical trading range? Average of high minus low for each day of the week, radial bars.
+  tests: [date_derivation, ratio, filter, aggregation]
+  tags: [derived_dimension]
+  columns: [date, ticker, high, low]
+  operations: [filter, derive_weekday, difference, group_by, mean]
+  failure_mode: weekday and range assumed to be columns
+  expected:
+    chart_types: [bar_polar]
+    aggregation: mean
+    trace_types: [barpolar]
+    points: {axis: theta, unique: 5}
+    reference: |
+      d = df[df["ticker"] == "ACME"]
+      t = pd.to_datetime(d["date"])
+      ref = d.assign(wd=t.dt.dayofweek, rng=d["high"] - d["low"]).groupby("wd", as_index=False)["rng"].mean()
+    compare:
+    - {axis: r, ref: rng}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["ticker"] == "ACME"]
+            t = pd.to_datetime(d["date"])
+            out = d.assign(wd=t.dt.dayofweek, weekday=t.dt.day_name(), rng=d["high"] - d["low"])
+            return out.groupby(["wd", "weekday"], as_index=False)["rng"].mean().sort_values("wd")[["weekday", "rng"]]
+      spec:
+        chart_type: bar_polar
+        title: Average ACME trading range by weekday
+        args: {r: rng, theta: weekday}
+
+- id: bar_polar-holdout-hard-002
+  chart_type: bar_polar
+  difficulty: hard
+  dataset: country_stats
+  prompt: In 2022, what was the renewable share of each continent, weighting every country by its population? One round bar per continent.
+  tests: [ratio, filter, aggregation]
+  tags: [jargon]
+  columns: [year, continent, population_m, renewable_share_pct]
+  operations: [filter, weighted_mean, group_by]
+  failure_mode: plain mean used instead of a population-weighted mean
+  expected:
+    chart_types: [bar_polar]
+    trace_types: [barpolar]
+    points: {axis: theta, unique: 6}
+    reference: |
+      d = df[df["year"] == 2022].copy()
+      d["w"] = d["renewable_share_pct"] * d["population_m"]
+      g = d.groupby("continent")[["w", "population_m"]].sum()
+      ref = pd.DataFrame({"continent": g.index, "share": (g["w"] / g["population_m"]).to_numpy()})
+    compare:
+    - {axis: r, ref: share}
+    - {axis: theta, ref: continent, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["year"] == 2022].copy()
+            d["w"] = d["renewable_share_pct"] * d["population_m"]
+            g = d.groupby("continent")[["w", "population_m"]].sum()
+            return pd.DataFrame({"continent": g.index, "weighted_share_pct": (g["w"] / g["population_m"]).to_numpy()})
+      spec:
+        chart_type: bar_polar
+        title: Population-weighted renewable share by continent, 2022
+        args: {r: weighted_share_pct, theta: continent}
+
+- id: bar_polar-holdout-decline-001
+  chart_type: bar_polar
+  difficulty: decline
+  dataset: single_row
+  prompt: polar bar chart of sales by region
+  tests: [decline_degenerate, small_data]
+  tags: [degenerate]
+  columns: [region, sales]
+  operations: [single_row]
+  failure_mode: draws one meaningless bar for a single row
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)one row|single|only (one|1)|row|region|sales']
+    suggestion: explain that one row cannot be compared and offer to try again with more data

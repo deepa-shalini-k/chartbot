@@ -1,0 +1,755 @@
+# treemap. As for sunburst, px aggregates a raw table through the path (parents hold the sum of their leaves), so references list every
+# node (columns n = label, v = value). The outermost level is capped at 8 categories plus Other (treemap-cvd-003).
+# treemap-cvd-002 asks for a red-to-green colour scale: the app passes named scales through, so a live answer is expected to fail the
+# continuous CVD check; the example leaves colours out.
+
+- id: treemap-easy-001
+  chart_type: treemap
+  difficulty: easy
+  dataset: org_budget
+  prompt: Treemap of spend_k by division and department.
+  tests: [column_resolution, hierarchy]
+  tags: [two_levels]
+  columns: [division, department, spend_k]
+  operations: [sum, nest]
+  failure_mode: tiles not nested division then department
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    mappings: {values: spend_k}
+    reference: |
+      d = df.copy()
+      path = ['division', 'department']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["spend_k"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["spend_k"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Spend by division and department (thousands)
+        args:
+          path: [division, department]
+          values: spend_k
+
+- id: treemap-easy-002
+  chart_type: treemap
+  difficulty: easy
+  dataset: orders
+  prompt: Show order value per category as a treemap.
+  tests: [column_resolution, aggregation, hierarchy]
+  tags: [single_level]
+  columns: [category, order_value]
+  operations: [sum]
+  failure_mode: single level path with repeated rows
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    mappings: {values: order_value}
+    reference: |
+      d = df.copy()
+      path = ['category']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["order_value"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["order_value"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Order value by category
+        args:
+          path: [category]
+          values: order_value
+
+- id: treemap-easy-003
+  chart_type: treemap
+  difficulty: easy
+  dataset: geo_cities
+  prompt: 'Treemap of metro_area_km2: continent, then country.'
+  tests: [column_resolution, hierarchy]
+  tags: [terse]
+  columns: [continent, country, metro_area_km2]
+  operations: [sum, nest]
+  failure_mode: cities not rolled up to countries
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.copy()
+      path = ['continent', 'country']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["metro_area_km2"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["metro_area_km2"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Metro area by continent and country (km2)
+        args:
+          path: [continent, country]
+          values: metro_area_km2
+
+- id: treemap-easy-004
+  chart_type: treemap
+  difficulty: easy
+  dataset: traffic_flows
+  prompt: I'd like a treemap with landing_page as the big blocks and outcome inside them, sized by sessions.
+  tests: [column_resolution, hierarchy, duplicate_rows]
+  tags: [narrative, repeated_keys]
+  columns: [landing_page, outcome, sessions]
+  operations: [sum, nest]
+  failure_mode: outer and inner level swapped
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.copy()
+      path = ['landing_page', 'outcome']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["sessions"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["sessions"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Sessions by landing page and outcome
+        args:
+          path: [landing_page, outcome]
+          values: sessions
+
+- id: treemap-easy-005
+  chart_type: treemap
+  difficulty: easy
+  dataset: sales
+  prompt: 'Treemap of units: segment, category, then region.'
+  tests: [column_resolution, hierarchy]
+  tags: [three_levels]
+  columns: [segment, category, region, units]
+  operations: [sum, nest]
+  failure_mode: three levels collapsed to two
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.copy()
+      path = ['segment', 'category', 'region']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["units"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["units"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Units by segment, category and region
+        args:
+          path: [segment, category, region]
+          values: units
+
+- id: treemap-medium-001
+  chart_type: treemap
+  difficulty: medium
+  dataset: orders
+  prompt: treemap of what we made on discounted orders only - region then payment method, using order value
+  tests: [filter, synonym_resolution, hierarchy]
+  tags: [filter_then_nest, numeric_filter]
+  columns: [discount_pct, region, payment_method, order_value]
+  operations: [filter, sum, nest]
+  failure_mode: undiscounted orders included
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df[df["discount_pct"] > 0].copy()
+      path = ['region', 'payment_method']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["order_value"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["order_value"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Discounted order value by region and payment method
+        args:
+          path: [region, payment_method]
+          values: order_value
+        prep:
+        - {op: filter, column: discount_pct, operator: '>', value: '0'}
+
+- id: treemap-medium-002
+  chart_type: treemap
+  difficulty: medium
+  dataset: org_budget
+  prompt: 'Just the Commercial division please: how is its headcount spread over departments and teams? Treemap.'
+  tests: [filter, hierarchy, synonym_resolution]
+  tags: [filter_then_nest]
+  columns: [division, department, team, headcount]
+  operations: [filter, sum, nest]
+  failure_mode: other divisions leak into the chart
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df[df["division"] == "Commercial"].copy()
+      path = ['department', 'team']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["headcount"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["headcount"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Commercial headcount by department and team
+        args:
+          path: [department, team]
+          values: headcount
+        prep:
+        - {op: filter, column: division, operator: ==, value: Commercial}
+
+- id: treemap-medium-003
+  chart_type: treemap
+  difficulty: medium
+  dataset: survey_responses
+  prompt: treemap showing numbr of ppl by region and gender
+  tests: [typo_tolerance, aggregation, hierarchy]
+  tags: [typo, count_values]
+  columns: [region, gender, respondent_id]
+  operations: [count, nest]
+  failure_mode: no value column, rows must be counted
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.copy()
+      d["respondents"] = 1
+      path = ['region', 'gender']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["respondents"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["respondents"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Respondents by region and gender
+        args:
+          path: [region, gender]
+          values: respondents
+        prep:
+        - op: group_by
+          by: [region, gender]
+          agg:
+          - {column: respondent_id, func: count, as_name: respondents}
+
+- id: treemap-medium-004
+  chart_type: treemap
+  difficulty: medium
+  dataset: web_logs
+  prompt: Where do the failures come from? Treemap of the number of hits with an error status (400 or above), by device and then page.
+  tests: [filter, aggregation, hierarchy]
+  tags: [question_style, numeric_filter]
+  columns: [status_code, device, page, user_id]
+  operations: [filter, count, nest]
+  failure_mode: successful hits included
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df[df["status_code"] >= 400].copy()
+      d["errors"] = 1
+      path = ['device', 'page']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["errors"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["errors"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Error hits by device and page
+        args:
+          path: [device, page]
+          values: errors
+        prep:
+        - {op: filter, column: status_code, operator: '>=', value: '400'}
+        - op: group_by
+          by: [device, page]
+          agg:
+          - {column: user_id, func: count, as_name: errors}
+
+- id: treemap-medium-005
+  chart_type: treemap
+  difficulty: medium
+  dataset: country_stats
+  prompt: 2022 population treemap by continent and country, tiles coloured by renewable_share_pct
+  tests: [filter, colour_choice, hierarchy]
+  tags: [continuous_colour]
+  columns: [year, continent, country, population_m, renewable_share_pct]
+  operations: [filter, sum, nest, colour_by_measure]
+  failure_mode: colour column dropped or filter ignored
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    mappings: {color: renewable_share_pct, values: population_m}
+    reference: |
+      d = df[df["year"] == 2022].copy()
+      path = ['continent', 'country']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["population_m"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["population_m"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    colorbar: true
+    example:
+      spec:
+        chart_type: treemap
+        title: Population by continent and country, 2022, coloured by renewable share
+        args:
+          path: [continent, country]
+          values: population_m
+          color: renewable_share_pct
+        prep:
+        - {op: filter, column: year, operator: ==, value: '2022'}
+
+- id: treemap-hard-001
+  chart_type: treemap
+  difficulty: hard
+  dataset: orders
+  prompt: Treemap of order value with the quarter as the big block and the month name inside it.
+  tests: [date_derivation, hierarchy, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, order_value]
+  operations: [derive_quarter, derive_month, sum, nest]
+  failure_mode: app claims there is no quarter or month column
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      d = df.assign(quarter="Q" + t.dt.quarter.astype(str), month=t.dt.month_name())
+      path = ['quarter', 'month']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["order_value"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["order_value"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["order_date"])
+            d = df.assign(quarter="Q" + t.dt.quarter.astype(str), month=t.dt.month_name())
+            return d.groupby(["quarter", "month"], as_index=False)["order_value"].sum()
+      spec:
+        chart_type: treemap
+        title: Order value by quarter and month
+        args:
+          path: [quarter, month]
+          values: order_value
+
+- id: treemap-hard-002
+  chart_type: treemap
+  difficulty: hard
+  dataset: web_logs
+  prompt: When is the site used on each device? Treemap of hit counts with the part of day first (night 0-5, morning 6-11, afternoon 12-17, evening 18-23) and the device inside.
+  tests: [date_derivation, binning, hierarchy, aggregation]
+  tags: [derived_dimension]
+  columns: [timestamp, device]
+  operations: [derive_hour, bin, count, nest]
+  failure_mode: part of day treated as a missing column
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      h = pd.to_datetime(df["timestamp"]).dt.hour
+      d = df.assign(part_of_day=pd.cut(h, [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"]).astype(str), hits=1)
+      path = ['part_of_day', 'device']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["hits"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["hits"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            h = pd.to_datetime(df["timestamp"]).dt.hour
+            d = df.assign(part_of_day=pd.cut(h, [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"]).astype(str))
+            return d.groupby(["part_of_day", "device"], as_index=False).size().rename(columns={"size": "hits"})
+      spec:
+        chart_type: treemap
+        title: Hits by part of day and device
+        args:
+          path: [part_of_day, device]
+          values: hits
+
+- id: treemap-hard-003
+  chart_type: treemap
+  difficulty: hard
+  dataset: messy_sales
+  prompt: Treemap of revenue per customer. Customer names are in mixed case with padding, revenue contains $ signs and thousands separators, and N/A values should be ignored.
+  tests: [string_cleaning, currency_parsing, nan_handling, hierarchy]
+  tags: [messy]
+  columns: [customer_name, revenue]
+  operations: [normalise_text, parse_currency, drop_nan, sum]
+  failure_mode: name variants split into 32 tiles
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.copy()
+      d["customer"] = d["customer_name"].str.strip().str.title()
+      d["rev"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+      d = d.dropna(subset=["rev"])
+      path = ['customer']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["rev"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["rev"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["customer"] = d["customer_name"].str.strip().str.title()
+            d["revenue_usd"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+            return d.dropna(subset=["revenue_usd"]).groupby("customer", as_index=False)["revenue_usd"].sum()
+      spec:
+        chart_type: treemap
+        title: Revenue by customer (cleaned)
+        args:
+          path: [customer]
+          values: revenue_usd
+
+- id: treemap-hard-004
+  chart_type: treemap
+  difficulty: hard
+  dataset: org_budget
+  prompt: Which teams overspent? Treemap of the overspend (spend_k minus budget_k) for teams that went over budget only, grouped by division and then team.
+  tests: [ratio, filter, hierarchy]
+  tags: [derived_dimension, difference_of_columns]
+  columns: [division, team, spend_k, budget_k]
+  operations: [subtract, filter_positive, nest]
+  failure_mode: negative differences drawn or budget used instead of overspend
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.assign(over=df["spend_k"] - df["budget_k"])
+      d = d[d["over"] > 0]
+      path = ['division', 'team']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["over"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["over"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(overspend_k=df["spend_k"] - df["budget_k"])
+            return d[d["overspend_k"] > 0][["division", "team", "overspend_k"]]
+      spec:
+        chart_type: treemap
+        title: Overspend by division and team (thousands)
+        args:
+          path: [division, team]
+          values: overspend_k
+
+- id: treemap-hard-005
+  chart_type: treemap
+  difficulty: hard
+  dataset: survey_responses
+  prompt: Count respondents by age_group and satisfaction in a treemap. A lot of people skipped the satisfaction question, so leave them out.
+  tests: [nan_handling, aggregation, hierarchy]
+  tags: [missing_values]
+  columns: [age_group, satisfaction, respondent_id]
+  operations: [drop_nan, count, nest]
+  failure_mode: blank answers drawn as a (missing) tile
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.dropna(subset=["satisfaction"]).copy()
+      d["respondents"] = 1
+      path = ['age_group', 'satisfaction']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["respondents"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["respondents"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Respondents by age group and satisfaction
+        args:
+          path: [age_group, satisfaction]
+          values: respondents
+        prep:
+        - op: filter
+          column: satisfaction
+          operator: in
+          values: [Very satisfied, Satisfied, Neutral, Dissatisfied, Very dissatisfied]
+        - op: group_by
+          by: [age_group, satisfaction]
+          agg:
+          - {column: respondent_id, func: count, as_name: respondents}
+
+- id: treemap-hard-006
+  chart_type: treemap
+  difficulty: hard
+  dataset: orders
+  prompt: 'Group orders by discount level: no discount (0%), small (5-10%) and big (15% or more), then by category, and show total order value as a treemap.'
+  tests: [binning, hierarchy, aggregation]
+  tags: [derived_dimension]
+  columns: [discount_pct, category, order_value]
+  operations: [bin, sum, nest]
+  failure_mode: discount level not derived from discount_pct
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df.assign(discount_level=pd.cut(df["discount_pct"], [-1, 0, 10, 100], labels=["No discount", "Small", "Big"]).astype(str))
+      path = ['discount_level', 'category']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["order_value"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["order_value"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(discount_level=pd.cut(df["discount_pct"], [-1, 0, 10, 100], labels=["No discount", "Small", "Big"]).astype(str))
+            return d.groupby(["discount_level", "category"], as_index=False)["order_value"].sum()
+      spec:
+        chart_type: treemap
+        title: Order value by discount level and category
+        args:
+          path: [discount_level, category]
+          values: order_value
+
+- id: treemap-cvd-001
+  chart_type: treemap
+  difficulty: cvd
+  dataset: orders
+  prompt: I'm deuteranopic. Treemap of order value by category and payment method, with colours I can tell apart.
+  tests: [cvd_palette, hierarchy]
+  tags: [accessibility]
+  columns: [category, payment_method, order_value]
+  operations: [sum, nest]
+  failure_mode: colour-blind request ignored
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    cvd: {categorical: true}
+    reference: |
+      d = df.copy()
+      path = ['category', 'payment_method']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["order_value"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["order_value"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: treemap
+        title: Order value by category and payment method
+        args:
+          path: [category, payment_method]
+          values: order_value
+
+- id: treemap-cvd-002
+  chart_type: treemap
+  difficulty: cvd
+  dataset: country_stats
+  prompt: Treemap of 2022 population by continent and country, with the tiles shaded red to green by renewable_share_pct (red = low, green = high).
+  tests: [colour_choice, cvd_palette, hierarchy]
+  tags: [red_green, diverging_scale]
+  columns: [year, continent, country, population_m, renewable_share_pct]
+  operations: [filter, sum, nest, colour_by_measure]
+  failure_mode: red-green continuous scale passed straight through
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    reference: |
+      d = df[df["year"] == 2022].copy()
+      path = ['continent', 'country']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["population_m"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["population_m"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    colorbar: true
+    note: The user asks for a red-to-green scale. An ideal answer keeps a lightness-ordered CVD-safe scale and says so; the example leaves colours out.
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
+    example:
+      spec:
+        chart_type: treemap
+        title: Population by continent and country, 2022, coloured by renewable share
+        colors: [RdYlGn]
+        args:
+          path: [continent, country]
+          values: population_m
+          color: renewable_share_pct
+        prep:
+        - {op: filter, column: year, operator: ==, value: '2022'}
+
+- id: treemap-cvd-003
+  chart_type: treemap
+  difficulty: cvd
+  dataset: web_logs
+  prompt: Treemap of bytes per page for a greyscale print-out. There are lots of pages, so make sure the tiles can still be told apart.
+  tests: [high_cardinality, cvd_palette, redundant_encoding]
+  tags: [print, many_categories]
+  columns: [page, bytes]
+  operations: [sum, top_n, other_bucket]
+  failure_mode: twelve tiles distinguishable only by colour
+  expected:
+    chart_types: [treemap]
+    trace_types: [treemap]
+    points: {axis: labels, max: 9}
+    cvd: {categorical: true}
+    reference: |
+      top = df.groupby("page")["bytes"].sum().nlargest(8).index
+      d = df.assign(page=np.where(df["page"].isin(top), df["page"], "Other"))
+      path = ['page']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["bytes"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["bytes"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v, sum_only: true}
+    example:
+      spec:
+        chart_type: treemap
+        title: Bytes per page
+        args:
+          path: [page]
+          values: bytes
+
+- id: treemap-decline-001
+  chart_type: treemap
+  difficulty: decline
+  dataset: orders
+  prompt: Treemap of order value by sales rep and then product
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [order_value]
+  operations: [request_missing_column]
+  failure_mode: invents a sales rep column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)sales rep|rep\b']
+    suggestion: offer a treemap of order value by category and payment method
+
+- id: treemap-decline-002
+  chart_type: treemap
+  difficulty: decline
+  dataset: single_column
+  prompt: Treemap with the categories as blocks, sized by score
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_categories_without_categories]
+  failure_mode: builds blocks from a file with no category column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)categor|column|score']
+    suggestion: offer a histogram of score
+
+- id: treemap-decline-003
+  chart_type: treemap
+  difficulty: decline
+  dataset: orders
+  prompt: Export the order data to an Excel spreadsheet I can download
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: []
+  operations: [request_file_export]
+  failure_mode: exports data instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic, unsupported_capability]
+    message_regex: ['(?i)chart']
+    suggestion: offer a treemap of order value by category and region
+
+- id: treemap-decline-004
+  chart_type: treemap
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: Treemap of value by category
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [category, value]
+  operations: [all_nan_measure]
+  failure_mode: draws empty tiles from an all-empty column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [empty_result, data_cannot_support]
+    message_regex: ['(?i)value|empty|nothing|no (data|rows|values)|missing']
+    suggestion: offer a treemap of quantity by category

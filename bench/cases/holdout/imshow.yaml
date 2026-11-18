@@ -1,0 +1,186 @@
+# imshow holdout cases: datasets and column sets that no dev case uses (traffic_flows, city_incidents, lab_measurements batch/group,
+# flight_routes, ohlc_prices, single_column), written in a different voice. Never used to tune prompts (bench/HOLDOUT_POLICY.md).
+# imshow takes a pivoted table: first column text (row labels), the rest numeric; every example below follows that.
+
+- id: imshow-holdout-easy-001
+  chart_type: imshow
+  difficulty: easy
+  dataset: traffic_flows
+  prompt: "sessions: traffic_source down, landing_page across, one heatmap"
+  tests: [aggregation, pivot, column_resolution]
+  tags: [pivot, terse]
+  columns: [traffic_source, landing_page, sessions]
+  operations: [sum, pivot]
+  failure_mode: repeated source and page pairs not aggregated
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    colorbar: true
+    states_aggregation: true
+    reference: |
+      m = df.pivot_table(index="traffic_source", columns="landing_page", values="sessions", aggfunc="sum")
+      ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+    example:
+      headline: "Sessions are summed over repeated source and page rows"
+      transform: |
+        def transform(df):
+            return df.pivot_table(index="traffic_source", columns="landing_page", values="sessions", aggfunc="sum").reset_index()
+      spec: {chart_type: imshow, title: Total sessions by traffic source and landing page, args: {}}
+
+- id: imshow-holdout-easy-002
+  chart_type: imshow
+  difficulty: easy
+  dataset: city_incidents
+  prompt: "For the city safety dashboard I need a grid that shows how many incidents of each type were reported in each city."
+  tests: [aggregation, pivot]
+  tags: [pivot, count]
+  columns: [city, type]
+  operations: [count, pivot]
+  failure_mode: lat/lon plotted instead of counting incidents
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    points: {axis: x, unique: 5}
+    reference: |
+      m = pd.crosstab(df["city"], df["type"])
+      ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            return pd.crosstab(df["city"], df["type"]).reset_index()
+      spec: {chart_type: imshow, title: Incidents by city and type, args: {}}
+
+- id: imshow-holdout-medium-001
+  chart_type: imshow
+  difficulty: medium
+  dataset: lab_measurements
+  prompt: "mean absorbance for every group and batch, groups on the rows, batches 1 to 8 on the columns in numeric order"
+  tests: [aggregation, pivot, category_order]
+  tags: [pivot, terse]
+  columns: [group, batch, absorbance]
+  operations: [mean, pivot, order_numeric]
+  failure_mode: batches sorted as text or numeric batch used as the row labels
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    points: {axis: x, unique: 8}
+    reference: |
+      m = df.pivot_table(index="group", columns="batch", values="absorbance", aggfunc="mean")
+      ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            m = df.pivot_table(index="group", columns="batch", values="absorbance", aggfunc="mean").sort_index(axis=1)
+            m.columns = [f"batch {c}" for c in m.columns]
+            return m.reset_index()
+      spec: {chart_type: imshow, title: Mean absorbance by group and batch, args: {}}
+
+- id: imshow-holdout-medium-002
+  chart_type: imshow
+  difficulty: medium
+  dataset: flight_routes
+  prompt: "Which airports does each route touch, and how many passengers? Route ids as rows, airport codes as columns, leave a cell blank if the route does not stop there."
+  tests: [pivot, nan_handling, column_resolution]
+  tags: [pivot, sparse]
+  columns: [route_id, airport_code, passengers]
+  operations: [pivot, keep_blanks]
+  failure_mode: blanks filled with zero or route legs aggregated away
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    reference: |
+      m = df.pivot_table(index="route_id", columns="airport_code", values="passengers", aggfunc="sum")
+      ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            return df.pivot_table(index="route_id", columns="airport_code", values="passengers", aggfunc="sum").reset_index()
+      spec: {chart_type: imshow, title: Passengers by route and airport, args: {}}
+
+- id: imshow-holdout-hard-001
+  chart_type: imshow
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: "Is there a weekday effect in trading? Show the average daily volume for Monday to Friday (rows) for each ticker (columns). The file only has dates, so work the weekday out."
+  tests: [date_derivation, aggregation, pivot, category_order]
+  tags: [derived_dimension, negative_control]
+  columns: [date, ticker, volume]
+  operations: [derive_weekday, mean, pivot, order_weekdays]
+  failure_mode: app claims there is no weekday column
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    axis_order:
+      - {axis: y, labels: [Monday, Tuesday, Wednesday, Thursday, Friday]}
+    reference: |
+      d = df.assign(w=pd.to_datetime(df["date"]).dt.day_name())
+      m = d.pivot_table(index="w", columns="ticker", values="volume", aggfunc="mean")
+      ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+    example:
+      headline: "Average daily volume per weekday and ticker"
+      transform: |
+        def transform(df):
+            d = df.assign(weekday=pd.to_datetime(df["date"]).dt.day_name())
+            m = d.pivot_table(index="weekday", columns="ticker", values="volume", aggfunc="mean")
+            return m.reindex(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]).reset_index()
+      spec: {chart_type: imshow, title: Average volume by weekday and ticker, args: {}}
+
+- id: imshow-holdout-hard-002
+  chart_type: imshow
+  difficulty: hard
+  dataset: city_incidents
+  prompt: "For serious incidents only (severity 4 or 5), when in the day do the different types happen? Split the day into night 0-5, morning 6-11, afternoon 12-17 and evening 18-23 as rows, incident types as columns, counts in the cells, 0 where none."
+  tests: [binning, date_derivation, filter, aggregation, pivot]
+  tags: [derived_dimension, binning]
+  columns: [reported_at, type, severity]
+  operations: [derive_hour, bin_hours, filter, count, pivot]
+  failure_mode: time-of-day bands never created or severity filter skipped
+  expected:
+    chart_types: [imshow]
+    trace_types: [heatmap]
+    axis_order:
+      - {axis: y, labels: [Night, Morning, Afternoon, Evening], prefix: 4}
+    reference: |
+      d = df[df["severity"] >= 4].copy()
+      h = pd.to_datetime(d["reported_at"]).dt.hour
+      d["band"] = pd.cut(h, [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"])
+      m = pd.crosstab(d["band"], d["type"])
+      ref = pd.DataFrame({"z": m.to_numpy().ravel()})
+    compare:
+      - {axis: z, ref: z}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["severity"] >= 4].copy()
+            h = pd.to_datetime(d["reported_at"]).dt.hour
+            d["band"] = pd.cut(h, [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"]).astype(str)
+            m = pd.crosstab(d["band"], d["type"]).reindex(["Night", "Morning", "Afternoon", "Evening"])
+            return m.reset_index()
+      spec: {chart_type: imshow, title: Serious incidents by time of day and type, args: {}}
+
+- id: imshow-holdout-decline-001
+  chart_type: imshow
+  difficulty: decline
+  dataset: single_column
+  prompt: "Make a heatmap of the average score for each department and each shift."
+  tests: [decline_structural, decline_absent]
+  tags: [structural]
+  columns: [score]
+  operations: [two_categories_needed]
+  failure_mode: invents department and shift categories
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)department|shift|categor|column']
+    suggestion: "offer a histogram of score"

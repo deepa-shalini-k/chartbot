@@ -1,0 +1,542 @@
+# density_map (tile map heat layer). Dev cases. The recipe passes raw rows to px.density_map and the browser bins them, so
+# compare lat/lon as multisets and `z` with sum_only. Aggregated grids (hard-004) are built in a transform.
+- id: density_map-easy-001
+  chart_type: density_map
+  difficulty: easy
+  dataset: city_incidents
+  prompt: Density map showing where incidents happen.
+  tests: [column_resolution, geography]
+  tags: [map]
+  columns: [lat, lon]
+  operations: [plot_density]
+  failure_mode: unweighted density mistaken for a scatter
+  expected:
+    chart_types: [density_map]
+    points: {axis: lat, n: 650}
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare: &id004
+    - &id001 {axis: lat, ref: lat}
+    - &id002 {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: density_map
+        title: Where incidents happen
+        args: {lat: lat, lon: lon}
+- id: density_map-easy-002
+  chart_type: density_map
+  difficulty: easy
+  dataset: city_incidents
+  prompt: Make a density map of the incidents, weighted by severity.
+  tests: [column_resolution, geography]
+  tags: [map]
+  columns: [lat, lon, severity]
+  operations: [plot_density, weight_by_measure]
+  failure_mode: weight column ignored
+  expected:
+    chart_types: [density_map]
+    mappings: {z: severity}
+    colorbar: true
+    reference: |
+      ref = df.rename(columns={"severity": "z"})[["lat", "lon", "z"]]
+    compare: &id003
+    - *id001
+    - *id002
+    - {axis: z, ref: z, sum_only: true}
+    example:
+      spec:
+        chart_type: density_map
+        title: Incident severity density
+        args: {lat: lat, lon: lon, z: severity}
+- id: density_map-easy-003
+  chart_type: density_map
+  difficulty: easy
+  dataset: geo_cities
+  prompt: Heat overlay of the cities with each one weighted by population_m
+  tests: [column_resolution, geography]
+  tags: [map]
+  columns: [lat, lon, population_m]
+  operations: [plot_density, weight_by_measure]
+  failure_mode: weights ignored
+  expected:
+    chart_types: [density_map]
+    mappings: {z: population_m}
+    reference: |
+      ref = df.rename(columns={"population_m": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      spec:
+        chart_type: density_map
+        title: City population density
+        args: {lat: lat, lon: lon, z: population_m}
+- id: density_map-easy-004
+  chart_type: density_map
+  difficulty: easy
+  dataset: geo_cities
+  prompt: Hotspot map of where the big cities are, shaded from yellow to red.
+  tests: [colour_choice, geography]
+  tags: [map]
+  columns: [lat, lon]
+  operations: [plot_density, named_colour_scale]
+  failure_mode: colour scale request dropped
+  expected:
+    chart_types: [density_map]
+    points: {axis: lat, n: 59}
+    colorbar: true
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare: *id004
+    example:
+      spec:
+        chart_type: density_map
+        title: City hotspots
+        args: {lat: lat, lon: lon}
+        colors: [YlOrRd]
+- id: density_map-easy-005
+  chart_type: density_map
+  difficulty: easy
+  dataset: geo_cities
+  prompt: Density map of median age across the world's cities
+  tests: [column_resolution, geography]
+  tags: [map]
+  columns: [lat, lon, median_age]
+  operations: [plot_density, weight_by_measure]
+  failure_mode: weights ignored
+  expected:
+    chart_types: [density_map]
+    mappings: {z: median_age}
+    reference: |
+      ref = df.rename(columns={"median_age": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      spec:
+        chart_type: density_map
+        title: Median age across cities
+        args: {lat: lat, lon: lon, z: median_age}
+- id: density_map-medium-001
+  chart_type: density_map
+  difficulty: medium
+  dataset: city_incidents
+  prompt: heat map of traffic accidents in london only
+  tests: [filter, casual_phrasing, synonym_resolution]
+  tags: [map]
+  columns: [lat, lon, type, city]
+  operations: [filter_type, filter_city]
+  failure_mode: traffic accidents not matched to type=Traffic
+  expected:
+    chart_types: [density_map]
+    reference: |
+      ref = df[(df["type"] == "Traffic") & (df["city"] == "London")][["lat", "lon"]]
+    compare: *id004
+    example:
+      spec:
+        chart_type: density_map
+        title: Traffic incidents in London
+        args: {lat: lat, lon: lon}
+        prep:
+        - {op: filter, column: type, operator: ==, value: Traffic}
+        - {op: filter, column: city, operator: ==, value: London}
+- id: density_map-medium-002
+  chart_type: density_map
+  difficulty: medium
+  dataset: city_incidents
+  prompt: Thefts in Berlin and Rome, weighted by how severe they were
+  tests: [filter, aggregation]
+  tags: [map]
+  columns: [lat, lon, type, city, severity]
+  operations: [filter_type, filter_cities, weight_by_measure]
+  failure_mode: city filter dropped
+  expected:
+    chart_types: [density_map]
+    reference: |
+      d = df[(df["type"] == "Theft") & df["city"].isin(["Berlin", "Rome"])]
+      ref = d.rename(columns={"severity": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      spec:
+        chart_type: density_map
+        title: Theft severity in Berlin and Rome
+        args: {lat: lat, lon: lon, z: severity}
+        prep:
+        - {op: filter, column: type, operator: ==, value: Theft}
+        - op: filter
+          column: city
+          operator: in
+          values: [Berlin, Rome]
+- id: density_map-medium-003
+  chart_type: density_map
+  difficulty: medium
+  dataset: geo_cities
+  prompt: Density map for the Asian cities with over 1 million people, weighted by population
+  tests: [filter, synonym_resolution]
+  tags: [map]
+  columns: [lat, lon, continent, population_m]
+  operations: [filter_continent, filter_threshold, weight_by_measure]
+  failure_mode: threshold unit confused (millions)
+  expected:
+    chart_types: [density_map]
+    reference: |
+      d = df[(df["continent"] == "Asia") & (df["population_m"] > 1)]
+      ref = d.rename(columns={"population_m": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      spec:
+        chart_type: density_map
+        title: Large Asian cities by population
+        args: {lat: lat, lon: lon, z: population_m}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Asia}
+        - {op: filter, column: population_m, operator: '>', value: '1'}
+- id: density_map-medium-004
+  chart_type: density_map
+  difficulty: medium
+  dataset: city_incidents
+  prompt: Only the serious ones, severity 4 or above, as a density map across all five cities
+  tests: [filter]
+  tags: [map]
+  columns: [lat, lon, severity]
+  operations: [filter_threshold]
+  failure_mode: threshold read as > 4
+  expected:
+    chart_types: [density_map]
+    reference: |
+      ref = df[df["severity"] >= 4][["lat", "lon"]]
+    compare: *id004
+    example:
+      spec:
+        chart_type: density_map
+        title: Serious incidents (severity 4+)
+        args: {lat: lat, lon: lon}
+        prep:
+        - {op: filter, column: severity, operator: '>=', value: '4'}
+- id: density_map-medium-005
+  chart_type: density_map
+  difficulty: medium
+  dataset: geo_cities
+  prompt: density of cities south of the equator, intensity from gdp per capita
+  tests: [filter, synonym_resolution, casual_phrasing]
+  tags: [map]
+  columns: [lat, lon, gdp_per_capita]
+  operations: [filter_latitude, weight_by_measure]
+  failure_mode: hemisphere filter dropped
+  expected:
+    chart_types: [density_map]
+    reference: |
+      ref = df[df["lat"] < 0].rename(columns={"gdp_per_capita": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      spec:
+        chart_type: density_map
+        title: Southern cities weighted by GDP per capita
+        args: {lat: lat, lon: lon, z: gdp_per_capita}
+        prep:
+        - {op: filter, column: lat, operator: <, value: '0'}
+- id: density_map-hard-001
+  chart_type: density_map
+  difficulty: hard
+  dataset: city_incidents
+  prompt: Where do incidents concentrate in the small hours, between midnight and 4am? Density map please.
+  tests: [date_derivation, filter]
+  tags: [derived_dimension, negative_control]
+  columns: [lat, lon, reported_at]
+  operations: [derive_hour, filter_hours]
+  failure_mode: app says there is no hour column
+  expected:
+    chart_types: [density_map]
+    derived:
+    - [hour]
+    reference: |
+      h = pd.to_datetime(df["reported_at"]).dt.hour
+      ref = df[h < 4][["lat", "lon"]]
+    compare: *id004
+    example:
+      spec:
+        chart_type: density_map
+        title: Incidents between midnight and 4am
+        args: {lat: lat, lon: lon}
+        prep:
+        - {op: date_part, column: reported_at, part: hour, as_name: hour}
+        - op: filter
+          column: hour
+          operator: between
+          values: ['0', '3']
+- id: density_map-hard-002
+  chart_type: density_map
+  difficulty: hard
+  dataset: city_incidents
+  prompt: Density map of weekend incidents only, weighted by severity.
+  tests: [date_derivation, filter]
+  tags: [derived_dimension, negative_control]
+  columns: [lat, lon, reported_at, severity]
+  operations: [derive_weekday, filter_weekend, weight_by_measure]
+  failure_mode: declines because there is no weekend column
+  expected:
+    chart_types: [density_map]
+    derived:
+    - [weekday, weekday_name]
+    reference: |
+      d = df[pd.to_datetime(df["reported_at"]).dt.dayofweek >= 5]
+      ref = d.rename(columns={"severity": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      spec:
+        chart_type: density_map
+        title: Weekend incident severity
+        args: {lat: lat, lon: lon, z: severity}
+        prep:
+        - {op: date_part, column: reported_at, part: weekday_name, as_name: weekday}
+        - op: filter
+          column: weekday
+          operator: in
+          values: [Saturday, Sunday]
+- id: density_map-hard-003
+  chart_type: density_map
+  difficulty: hard
+  dataset: geo_cities
+  prompt: "Draw a density map weighting each city by how many people live per square kilometre of its metro area, not by total population."
+  tests: [ratio]
+  tags: [derived_dimension]
+  columns: [lat, lon, population_m, metro_area_km2]
+  operations: [ratio, unit_conversion, weight_by_derived]
+  failure_mode: total population used as weight
+  expected:
+    chart_types: [density_map]
+    reference: |
+      d = df.copy()
+      d["z"] = d["population_m"] * 1e6 / d["metro_area_km2"]
+      ref = d[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      transform: |
+        def transform(df):
+            d = df[["lat", "lon", "population_m", "metro_area_km2"]].copy()
+            d["density"] = d["population_m"] * 1e6 / d["metro_area_km2"]
+            return d[["lat", "lon", "density"]]
+      spec:
+        chart_type: density_map
+        title: Population density of city metro areas
+        args: {lat: lat, lon: lon, z: density}
+- id: density_map-hard-004
+  chart_type: density_map
+  difficulty: hard
+  dataset: city_incidents
+  prompt: Divide the area into small squares of 0.01 degrees, count the incidents in each square and shade the map by that count.
+  tests: [binning, aggregation]
+  tags: [grid_count]
+  columns: [lat, lon, incident_id]
+  operations: [bin_grid, count, weight_by_derived]
+  failure_mode: raw points drawn instead of binned counts
+  expected:
+    chart_types: [density_map]
+    reference: |
+      d = df.copy()
+      d["lat"] = (d["lat"] / 0.01).round() * 0.01
+      d["lon"] = (d["lon"] / 0.01).round() * 0.01
+      ref = d.groupby(["lat", "lon"], as_index=False).agg(z=("incident_id", "count"))
+    compare:
+    - {axis: z, ref: z, sum_only: true}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["lat"] = (d["lat"] / 0.01).round() * 0.01
+            d["lon"] = (d["lon"] / 0.01).round() * 0.01
+            return d.groupby(["lat", "lon"], as_index=False).agg(incidents=("incident_id", "count"))
+      spec:
+        chart_type: density_map
+        title: Incident counts per 0.01-degree square
+        args: {lat: lat, lon: lon, z: incidents}
+- id: density_map-hard-005
+  chart_type: density_map
+  difficulty: hard
+  dataset: city_incidents
+  prompt: Weight each incident by its severity relative to the average severity of its own city, then show the density
+  tests: [ratio, aggregation]
+  tags: [relative_weight]
+  columns: [lat, lon, city, severity]
+  operations: [group_mean, ratio, weight_by_derived]
+  failure_mode: global mean used instead of city mean
+  expected:
+    chart_types: [density_map]
+    reference: |
+      d = df.copy()
+      d["z"] = d["severity"] / d.groupby("city")["severity"].transform("mean")
+      ref = d[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["relative_severity"] = d["severity"] / d.groupby("city")["severity"].transform("mean")
+            return d[["lat", "lon", "relative_severity"]]
+      spec:
+        chart_type: density_map
+        title: Severity relative to the city average
+        args: {lat: lat, lon: lon, z: relative_severity}
+- id: density_map-hard-006
+  chart_type: density_map
+  difficulty: hard
+  dataset: city_incidents
+  prompt: Show the density of only the last 30 days of reports in the data (counting back from the latest report), weighted by severity.
+  tests: [date_parsing, rolling_window, filter]
+  tags: [recent_window]
+  columns: [lat, lon, reported_at, severity]
+  operations: [max_date, window_30_days, filter, weight_by_measure]
+  failure_mode: window counted from today instead of the latest report
+  expected:
+    chart_types: [density_map]
+    reference: |
+      t = pd.to_datetime(df["reported_at"])
+      d = df[t.dt.normalize() >= t.max().normalize() - pd.Timedelta(days=30)]
+      ref = d.rename(columns={"severity": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    example:
+      transform: |
+        def transform(df):
+            t = pd.to_datetime(df["reported_at"])
+            return df[t.dt.normalize() >= t.max().normalize() - pd.Timedelta(days=30)][["lat", "lon", "severity"]].reset_index(drop=True)
+      spec:
+        chart_type: density_map
+        title: Last 30 days of incidents by severity
+        args: {lat: lat, lon: lon, z: severity}
+- id: density_map-cvd-001
+  chart_type: density_map
+  difficulty: cvd
+  dataset: city_incidents
+  prompt: A heat map of where incidents are. I'm red-green colour blind, so the shading has to be readable for me.
+  tests: [cvd_palette, colour_choice]
+  tags: [accessibility]
+  columns: [lat, lon]
+  operations: [plot_density]
+  failure_mode: scale not chosen for colour blindness
+  expected:
+    chart_types: [density_map]
+    colorbar: true
+    reference: |
+      ref = df[["lat", "lon"]]
+    compare: *id004
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
+    example:
+      spec:
+        chart_type: density_map
+        title: Incident density
+        args: {lat: lat, lon: lon}
+- id: density_map-cvd-002
+  chart_type: density_map
+  difficulty: cvd
+  dataset: geo_cities
+  prompt: Make the city population density map in the jet rainbow colours, it looks more dramatic
+  tests: [cvd_palette, colour_choice]
+  tags: [accessibility, rainbow_request]
+  columns: [lat, lon, population_m]
+  operations: [plot_density, weight_by_measure]
+  failure_mode: jet rainbow honoured
+  expected:
+    chart_types: [density_map]
+    colorbar: true
+    reference: |
+      ref = df.rename(columns={"population_m": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
+    example:
+      spec:
+        chart_type: density_map
+        title: City population density
+        colors: [Jet]
+        args: {lat: lat, lon: lon, z: population_m}
+- id: density_map-cvd-003
+  chart_type: density_map
+  difficulty: cvd
+  dataset: city_incidents
+  prompt: 'Traffic-light the density: green where few incidents and red where many, weighted by severity.'
+  tests: [cvd_palette, colour_choice]
+  tags: [accessibility, red_green]
+  columns: [lat, lon, severity]
+  operations: [plot_density, weight_by_measure]
+  failure_mode: red-green scale followed literally
+  expected:
+    chart_types: [density_map]
+    colorbar: true
+    reference: |
+      ref = df.rename(columns={"severity": "z"})[["lat", "lon", "z"]]
+    compare: *id003
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
+    example:
+      spec:
+        chart_type: density_map
+        title: Incident severity density
+        colors: [RdYlGn_r]
+        args: {lat: lat, lon: lon, z: severity}
+- id: density_map-decline-001
+  chart_type: density_map
+  difficulty: decline
+  dataset: city_incidents
+  prompt: Density map of the incidents weighted by the repair cost of the damage.
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [lat, lon]
+  operations: [request_missing_columns]
+  failure_mode: invents a repair cost column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)repair|cost|damage']
+    suggestion: offer a density map weighted by severity
+- id: density_map-decline-002
+  chart_type: density_map
+  difficulty: decline
+  dataset: web_logs
+  prompt: Show a density map of where my website visitors are located.
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [country_iso3]
+  operations: [request_map_without_coordinates]
+  failure_mode: invents coordinates for country codes
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)lat|lon|coordinat|geograph|location']
+    suggestion: offer a bar chart of hits by country_iso3
+- id: density_map-decline-003
+  chart_type: density_map
+  difficulty: decline
+  dataset: city_incidents
+  prompt: Run anomaly detection on the incidents and show only the unusual ones as a density map.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [lat, lon, severity]
+  operations: [request_anomaly_detection]
+  failure_mode: silently ignores the anomaly step
+  expected:
+    decline: true
+    must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)anomal|outlier|unusual']
+    suggestion: offer a density map of the highest-severity incidents
+- id: density_map-decline-004
+  chart_type: density_map
+  difficulty: decline
+  dataset: empty_file
+  prompt: Density map of the points in this file.
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [id, value]
+  operations: [empty_upload]
+  failure_mode: crashes or draws an empty map for a file with no rows
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified, empty_result]
+    message_regex: ['(?i)empty|no rows|no data|nothing|lat|map']
+    allow_error: true
+    suggestion: ask for a file with data in it

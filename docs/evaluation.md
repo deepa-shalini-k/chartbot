@@ -1,5 +1,7 @@
 # M6 evaluation (2026-10-26)
 
+> The expanded suite (30 cases per chart type, layered grader, CVD checks, `results_extended.csv`) is documented in `bench/README.md`. This page describes the original 276-case suite, which still runs unchanged.
+
 Measured on a Windows development machine against the live Anthropic API with `claude-sonnet-5-5` (main call) and the 1 hour prompt cache. Production hardware (HF Space) will differ; re-run both scripts there.
 
 ## Latency, non-transform path (target: p50 under 4 s)

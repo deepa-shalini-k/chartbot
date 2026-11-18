@@ -124,7 +124,12 @@ def guard_trendline(args: dict, df: pd.DataFrame) -> tuple[dict, list[str]]:
         return args, []
     x, y = args.get("x"), args.get("y")
     if x in df.columns and y in df.columns and _is_numeric(df[x]) and _is_numeric(df[y]):
-        return args, []
+        pairs = df[[x, y]].dropna()
+        if len(pairs) >= 2 and pairs[x].nunique() >= 2:
+            return args, []
+        args = dict(args)
+        args.pop("trendline")  # a line cannot be fitted through one point (or points all at one x); say so rather than draw nothing silently
+        return args, [f"A trendline needs at least two points with different {x} values, so it was left out."]
     args = dict(args)
     args.pop("trendline")
     return args, ["A trendline needs numeric x and y values, so it was left out."]

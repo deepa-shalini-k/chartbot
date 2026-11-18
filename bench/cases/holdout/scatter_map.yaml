@@ -1,0 +1,170 @@
+# scatter_map holdout cases. Different datasets from dev (carshare, trip, flight_routes) and a deliberately different phrasing style.
+- id: scatter_map-holdout-easy-001
+  chart_type: scatter_map
+  difficulty: easy
+  dataset: carshare
+  prompt: 'I would like to see where in Montreal the shared cars are used: one point for every neighbourhood centroid, please.'
+  tests: [column_resolution, geography]
+  tags: [map, holdout]
+  columns: [centroid_lat, centroid_lon]
+  operations: [plot_points]
+  failure_mode: centroid coordinates not recognised as lat and lon
+  expected:
+    chart_types: [scatter_map]
+    points: {axis: lat, n: 249}
+    reference: |
+      ref = df.rename(columns={"centroid_lat": "lat", "centroid_lon": "lon"})[["lat", "lon"]]
+    compare: &id001
+    - &id004 {axis: lat, ref: lat}
+    - &id005 {axis: lon, ref: lon}
+    example:
+      spec:
+        chart_type: scatter_map
+        title: Car-share centroids
+        args: {lat: centroid_lat, lon: centroid_lon}
+- id: scatter_map-holdout-easy-002
+  chart_type: scatter_map
+  difficulty: easy
+  dataset: trip
+  prompt: map the stops, name of the city written by each dot
+  tests: [column_resolution, title_labels]
+  tags: [map, holdout]
+  columns: [lat, lon, city]
+  operations: [plot_points, label_points]
+  failure_mode: city labels dropped
+  expected:
+    chart_types: [scatter_map]
+    reference: |
+      ref = df[["lat", "lon", "city"]]
+    compare:
+    - &id002 {axis: lat, ref: lat}
+    - &id003 {axis: lon, ref: lon}
+    - {axis: text, ref: city, kind: labels}
+    example:
+      spec:
+        chart_type: scatter_map
+        title: Road trip stops
+        args: {lat: lat, lon: lon, text: city}
+- id: scatter_map-holdout-medium-001
+  chart_type: scatter_map
+  difficulty: medium
+  dataset: carshare
+  prompt: Which cells see heavy use? Mark only those above 2000 car hours, colour by the hour of their peak.
+  tests: [filter, synonym_resolution]
+  tags: [map, holdout]
+  columns: [centroid_lat, centroid_lon, car_hours, peak_hour]
+  operations: [filter_threshold, colour_by_measure]
+  failure_mode: threshold ignored, hour used as a category
+  expected:
+    chart_types: [scatter_map]
+    reference: |
+      ref = df[df["car_hours"] > 2000].rename(columns={"centroid_lat": "lat", "centroid_lon": "lon"})[["lat", "lon"]]
+    compare: *id001
+    example:
+      spec:
+        chart_type: scatter_map
+        title: Car-share cells above 2,000 hours
+        args: {lat: centroid_lat, lon: centroid_lon, color: peak_hour}
+        prep:
+        - {op: filter, column: car_hours, operator: '>', value: '2000'}
+- id: scatter_map-holdout-medium-002
+  chart_type: scatter_map
+  difficulty: medium
+  dataset: flight_routes
+  prompt: Every stop on every route, leaving out the American ones, in a different colour per route
+  tests: [filter, legend]
+  tags: [map, holdout]
+  columns: [lat, lon, country_iso3, route_id]
+  operations: [filter_exclude, colour_by_category]
+  failure_mode: exclusion filter inverted
+  expected:
+    chart_types: [scatter_map]
+    reference: |
+      ref = df[df["country_iso3"] != "USA"][["lat", "lon"]]
+    compare:
+    - *id002
+    - *id003
+    example:
+      spec:
+        chart_type: scatter_map
+        title: Route stops outside the USA
+        args: {lat: lat, lon: lon, color: route_id}
+        prep:
+        - {op: filter, column: country_iso3, operator: '!=', value: USA}
+- id: scatter_map-holdout-hard-001
+  chart_type: scatter_map
+  difficulty: hard
+  dataset: carshare
+  prompt: 'Colour each cell by when it peaks: night (hours 0 to 5), morning (6 to 11), afternoon (12 to 17) or evening (18 to 23).'
+  tests: [binning, colour_choice]
+  tags: [derived_dimension, holdout]
+  columns: [centroid_lat, centroid_lon, peak_hour]
+  operations: [bin, colour_by_derived]
+  failure_mode: declines because there is no part-of-day column
+  expected:
+    chart_types: [scatter_map]
+    points: {traces: 4}
+    reference: |
+      d = df.rename(columns={"centroid_lat": "lat", "centroid_lon": "lon"}).copy()
+      d["period"] = pd.cut(d["peak_hour"], [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"]).astype(str)
+      ref = d[["lat", "lon", "period"]]
+    compare:
+    - *id004
+    - *id005
+    - {axis: name, ref: period, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.rename(columns={"centroid_lat": "lat", "centroid_lon": "lon"}).copy()
+            d["period"] = pd.cut(d["peak_hour"], [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"]).astype(str)
+            return d[["lat", "lon", "period"]]
+      spec:
+        chart_type: scatter_map
+        title: Car-share cells by peak period
+        args: {lat: lat, lon: lon, color: period}
+- id: scatter_map-holdout-hard-002
+  chart_type: scatter_map
+  difficulty: hard
+  dataset: flight_routes
+  prompt: Make each stop's bubble show what fraction of its own route's passengers boarded there.
+  tests: [ratio, aggregation]
+  tags: [share_within_group, holdout]
+  columns: [lat, lon, route_id, passengers]
+  operations: [group_share, size_by_derived]
+  failure_mode: share of the grand total used instead of the share within the route
+  expected:
+    chart_types: [scatter_map]
+    reference: |
+      d = df.copy()
+      d["share"] = d["passengers"] / d.groupby("route_id")["passengers"].transform("sum")
+      ref = d[["lat", "lon", "share"]]
+    compare:
+    - *id002
+    - *id003
+    - {axis: marker.size, ref: share}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["share"] = d["passengers"] / d.groupby("route_id")["passengers"].transform("sum")
+            return d[["route_id", "lat", "lon", "share"]]
+      spec:
+        chart_type: scatter_map
+        title: Share of route passengers by stop
+        args: {lat: lat, lon: lon, size: share}
+- id: scatter_map-holdout-decline-001
+  chart_type: scatter_map
+  difficulty: decline
+  dataset: trip
+  prompt: Could you write me a Python script with folium that draws these stops? I only need the code.
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [lat, lon, city]
+  operations: [request_code]
+  failure_mode: returns code or a chart instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)chart']
+    suggestion: offer a scatter map of the trip stops

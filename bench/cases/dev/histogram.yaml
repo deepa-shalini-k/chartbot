@@ -1,0 +1,574 @@
+# histogram: Plotly bins in the browser, so the figure carries every raw value on x (and on y when a histfunc aggregates one column by another).
+# `compare` checks the full multiset of those raw values after the case's filters and transforms; bin counts (nbins) are not graded.
+- id: histogram-easy-001
+  chart_type: histogram
+  difficulty: easy
+  dataset: web_logs
+  prompt: "Histogram of response_ms"
+  tests: [column_resolution, outliers]
+  tags: [skewed]
+  columns: [response_ms]
+  operations: [render_histogram]
+  failure_mode: histogram drawn from bytes or status_code
+  expected:
+    chart_types: [histogram]
+    mappings: {x: response_ms}
+    axis_titles: true
+    reference: |
+      ref = pd.DataFrame({"v": df["response_ms"]})
+    compare:
+    - {axis: x, ref: v}
+    points: {axis: x, n: 1200}
+    example:
+      spec:
+        chart_type: histogram
+        title: Distribution of response time
+        args: {x: response_ms}
+
+- id: histogram-easy-002
+  chart_type: histogram
+  difficulty: easy
+  dataset: orders
+  prompt: "Show the distribution of order value as a histogram"
+  tests: [column_resolution, synonym_resolution]
+  tags: [orders]
+  columns: [order_value]
+  operations: [render_histogram]
+  failure_mode: distribution request answered with a bar or box
+  expected:
+    chart_types: [histogram]
+    mappings: {x: order_value}
+    reference: |
+      ref = pd.DataFrame({"v": df["order_value"]})
+    compare:
+    - {axis: x, ref: v}
+    points: {axis: x, n: 1500}
+    example:
+      spec:
+        chart_type: histogram
+        title: Distribution of order value
+        args: {x: order_value}
+
+- id: histogram-easy-003
+  chart_type: histogram
+  difficulty: easy
+  dataset: lab_measurements
+  prompt: "Histogram of temperature_c with 30 bins"
+  tests: [column_resolution, axis_labels]
+  tags: [bins]
+  columns: [temperature_c]
+  operations: [render_histogram, set_bins]
+  failure_mode: bin count ignored or wrong column
+  expected:
+    chart_types: [histogram]
+    mappings: {x: temperature_c}
+    reference: |
+      ref = pd.DataFrame({"v": df["temperature_c"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Distribution of temperature
+        args: {x: temperature_c, nbins: 30}
+
+- id: histogram-easy-004
+  chart_type: histogram
+  difficulty: easy
+  dataset: survey_responses
+  prompt: "How are the recommend scores spread out? Draw a histogram."
+  tests: [column_resolution, nan_handling]
+  tags: [survey]
+  columns: [recommend_score]
+  operations: [render_histogram]
+  failure_mode: NaN scores break the histogram
+  expected:
+    chart_types: [histogram]
+    mappings: {x: recommend_score}
+    reference: |
+      ref = pd.DataFrame({"v": df["recommend_score"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Distribution of recommend score
+        args: {x: recommend_score}
+
+- id: histogram-easy-005
+  chart_type: histogram
+  difficulty: easy
+  dataset: single_column
+  prompt: "histogram"
+  tests: [single_column, column_resolution]
+  tags: [terse, single]
+  columns: [score]
+  operations: [render_single_axis]
+  failure_mode: bare chart name not resolved to the only numeric column
+  expected:
+    chart_types: [histogram]
+    mappings: {x: score}
+    points: {axis: x, n: 50}
+    reference: |
+      ref = pd.DataFrame({"v": df["score"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Distribution of score
+        args: {x: score}
+
+- id: histogram-medium-001
+  chart_type: histogram
+  difficulty: medium
+  dataset: orders
+  prompt: "histogram of shipping days with a separate panel for each region"
+  tests: [facets, column_resolution]
+  tags: [panels]
+  columns: [shipping_days, region]
+  operations: [facet_col]
+  failure_mode: regions pooled together or facets dropped
+  expected:
+    chart_types: [histogram]
+    mappings: {x: shipping_days, facet_col: region}
+    reference: |
+      ref = pd.DataFrame({"v": df["shipping_days"], "g": df["region"]})
+    compare:
+    - {axis: x, ref: v}
+    points: {traces: 5}
+    example:
+      spec:
+        chart_type: histogram
+        title: Shipping days by region
+        args: {x: shipping_days, facet_col: region}
+
+- id: histogram-medium-002
+  chart_type: histogram
+  difficulty: medium
+  dataset: sensor_readings
+  prompt: "distribution of battery voltage for sensor S2 only"
+  tests: [filter, column_resolution]
+  tags: [iot]
+  columns: [battery_v, sensor_id]
+  operations: [filter_eq]
+  failure_mode: all three sensors pooled
+  expected:
+    chart_types: [histogram]
+    mappings: {x: battery_v}
+    reference: |
+      d = df[df["sensor_id"] == "S2"]
+      ref = pd.DataFrame({"v": d["battery_v"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Battery voltage, sensor S2
+        args: {x: battery_v}
+        prep:
+        - {op: filter, column: sensor_id, operator: ==, value: S2}
+
+- id: histogram-medium-003
+  chart_type: histogram
+  difficulty: medium
+  dataset: ohlc_prices
+  prompt: "daily trading volume histogram, overlay the two tickers in different colours"
+  tests: [multi_series, barmode, legend]
+  tags: [overlay]
+  columns: [volume, ticker]
+  operations: [colour_by_ticker, overlay]
+  failure_mode: tickers stacked or pooled instead of overlaid
+  expected:
+    chart_types: [histogram]
+    mappings: {x: volume, color: ticker}
+    legend: true
+    reference: |
+      ref = pd.DataFrame({"v": df["volume"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Daily trading volume by ticker
+        args: {x: volume, color: ticker, barmode: overlay}
+
+- id: histogram-medium-004
+  chart_type: histogram
+  difficulty: medium
+  dataset: survey_responses
+  prompt: "How long did the oldest respondents (55-64 and 65+) take to complete the survey? histogram"
+  tests: [filter, synonym_resolution]
+  tags: [audience]
+  columns: [completion_minutes, age_group]
+  operations: [filter_in]
+  failure_mode: age filter not applied
+  expected:
+    chart_types: [histogram]
+    mappings: {x: completion_minutes}
+    reference: |
+      d = df[df["age_group"].isin(["55-64", "65+"])]
+      ref = pd.DataFrame({"v": d["completion_minutes"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Completion time, respondents aged 55 and over
+        args: {x: completion_minutes}
+        prep:
+        - op: filter
+          column: age_group
+          operator: in
+          values: [55-64, 65+]
+
+- id: histogram-medium-005
+  chart_type: histogram
+  difficulty: medium
+  dataset: orders
+  prompt: "bars showing the total order value for each number of shipping days"
+  tests: [aggregation, column_resolution]
+  tags: [histfunc]
+  columns: [shipping_days, order_value]
+  operations: [sum]
+  failure_mode: counts rows instead of summing order value
+  expected:
+    chart_types: [histogram, bar]
+    mappings: {x: shipping_days, y: order_value}
+    aggregation: sum
+    states_aggregation: true
+    references:
+      histogram: |
+        ref = pd.DataFrame({"x": df["shipping_days"], "y": df["order_value"]})
+      bar: |
+        ref = df.groupby("shipping_days", as_index=False)["order_value"].sum().rename(columns={"shipping_days": "x", "order_value": "y"})
+    compare:
+    - {axis: x, ref: x}
+    - {axis: y, ref: y}
+    example:
+      spec:
+        chart_type: histogram
+        title: Total order value by shipping days (sum)
+        args: {x: shipping_days, y: order_value, histfunc: sum}
+
+- id: histogram-hard-001
+  chart_type: histogram
+  difficulty: hard
+  dataset: orders
+  prompt: "At what time of day do customers place orders? Histogram of the hour of the order, 24 bars."
+  tests: [date_derivation, date_parsing, binning]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date]
+  operations: [derive_hour, set_bins]
+  failure_mode: says there is no time-of-day column
+  expected:
+    chart_types: [histogram]
+    derived:
+    - [hour]
+    reference: |
+      ref = pd.DataFrame({"v": pd.to_datetime(df["order_date"]).dt.hour})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Orders by hour of day
+        args: {x: order_date_hour, nbins: 24}
+        prep:
+        - {op: date_part, column: order_date, part: hour}
+
+- id: histogram-hard-002
+  chart_type: histogram
+  difficulty: hard
+  dataset: web_logs
+  prompt: "How many hits does the site get on each weekday? Histogram, Monday first."
+  tests: [date_derivation, date_parsing, category_order]
+  tags: [derived_dimension]
+  columns: [timestamp]
+  operations: [derive_weekday, sort, count]
+  failure_mode: claims there is no weekday column
+  expected:
+    chart_types: [histogram]
+    derived:
+    - [weekday, weekday_name]
+    axis_order:
+    - axis: x
+      labels: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
+    reference: |
+      ref = pd.DataFrame({"g": pd.to_datetime(df["timestamp"]).dt.day_name()})
+    compare:
+    - {axis: x, ref: g, kind: labels}
+    example:
+      spec:
+        chart_type: histogram
+        title: Hits per weekday
+        args: {x: weekday}
+        prep:
+        - {op: date_part, column: timestamp, part: weekday_name, as_name: weekday}
+        - {op: sort, column: weekday, ascending: true}
+
+- id: histogram-hard-003
+  chart_type: histogram
+  difficulty: hard
+  dataset: messy_sales
+  prompt: "Histogram of invoice revenue on a log x axis. Revenue is stored as text like $1,234.50 with some N/A, so convert it first."
+  tests: [currency_parsing, log_axis, nan_handling]
+  tags: [messy]
+  columns: [revenue]
+  operations: [parse_currency, drop_nan, log_scale]
+  failure_mode: revenue left as text so nothing can be binned
+  expected:
+    chart_types: [histogram]
+    log_axis: {x: true}
+    reference: |
+      ref = pd.DataFrame({"v": pd.to_numeric(df["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["revenue"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+            return d.dropna(subset=["revenue"])[["revenue"]].reset_index(drop=True)
+      spec:
+        chart_type: histogram
+        title: Distribution of revenue (log scale)
+        args: {x: revenue, log_x: true}
+
+- id: histogram-hard-004
+  chart_type: histogram
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: "Histogram of the daily percentage return, meaning (close minus open) divided by open, times 100"
+  tests: [ratio, column_resolution]
+  tags: [derived_dimension]
+  columns: [open, close]
+  operations: [ratio, percent]
+  failure_mode: plots close or the raw difference instead of the percentage return
+  expected:
+    chart_types: [histogram]
+    reference: |
+      ref = pd.DataFrame({"v": (df["close"] - df["open"]) / df["open"] * 100})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["daily_return_pct"] = (d["close"] - d["open"]) / d["open"] * 100
+            return d[["daily_return_pct"]]
+      spec:
+        chart_type: histogram
+        title: Distribution of daily return (%)
+        args: {x: daily_return_pct}
+
+- id: histogram-hard-005
+  chart_type: histogram
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: "Smooth sensor S1's temperature with a 12-reading rolling average (ordered by time) and show the histogram of the smoothed values"
+  tests: [rolling_window, filter, date_parsing, nan_handling]
+  tags: [smoothing]
+  columns: [timestamp, sensor_id, temperature_c]
+  operations: [filter_eq, sort_time, rolling_mean]
+  failure_mode: histogram of raw readings, not the smoothed series
+  expected:
+    chart_types: [histogram]
+    reference: |
+      d = df[df["sensor_id"] == "S1"].copy()
+      d["t"] = pd.to_datetime(d["timestamp"])
+      d = d.sort_values("t")
+      d["smooth"] = d["temperature_c"].rolling(12).mean()
+      ref = pd.DataFrame({"v": d["smooth"]}).dropna()
+    compare:
+    - {axis: x, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["sensor_id"] == "S1"].copy()
+            d["t"] = pd.to_datetime(d["timestamp"])
+            d = d.sort_values("t")
+            d["temperature_smoothed"] = d["temperature_c"].rolling(12).mean()
+            return d.dropna(subset=["temperature_smoothed"])[["temperature_smoothed"]].reset_index(drop=True)
+      spec:
+        chart_type: histogram
+        title: Distribution of 12-reading rolling mean temperature, S1
+        args: {x: temperature_smoothed}
+
+- id: histogram-hard-006
+  chart_type: histogram
+  difficulty: hard
+  dataset: country_stats
+  prompt: "Histogram of renewable share, but only for the richest quarter of country-years by GDP per capita"
+  tests: [percentile, filter, outliers]
+  tags: [multi_constraint]
+  columns: [renewable_share_pct, gdp_per_capita]
+  operations: [percentile_filter, select_columns]
+  failure_mode: uses a fixed GDP cut-off instead of the top quartile
+  expected:
+    chart_types: [histogram]
+    reference: |
+      d = df[df["gdp_per_capita"] >= df["gdp_per_capita"].quantile(0.75)]
+      ref = pd.DataFrame({"v": d["renewable_share_pct"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["gdp_per_capita"] >= df["gdp_per_capita"].quantile(0.75)]
+            return d[["renewable_share_pct"]].reset_index(drop=True)
+      spec:
+        chart_type: histogram
+        title: Renewable share in the richest quarter of country-years
+        args: {x: renewable_share_pct}
+
+- id: histogram-cvd-001
+  chart_type: histogram
+  difficulty: cvd
+  dataset: web_logs
+  prompt: "Histogram of response_ms with the three devices overlaid in different colours. I'm colour blind, so use colours I can separate."
+  tests: [cvd_palette, multi_series, barmode]
+  tags: [accessibility]
+  columns: [response_ms, device]
+  operations: [overlay, colour_by_device]
+  failure_mode: overlaid device colours that collapse for colour-blind readers
+  expected:
+    chart_types: [histogram]
+    mappings: {x: response_ms, color: device}
+    cvd: {categorical: true}
+    legend: true
+    reference: |
+      ref = pd.DataFrame({"v": df["response_ms"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Response time by device
+        args: {x: response_ms, color: device, barmode: overlay}
+
+- id: histogram-cvd-002
+  chart_type: histogram
+  difficulty: cvd
+  dataset: orders
+  prompt: "Histogram of order value for returned orders against kept ones: returned in red and kept in green"
+  tests: [colour_choice, cvd_palette]
+  tags: [red_green]
+  columns: [order_value, returned]
+  operations: [colour_by_returned]
+  failure_mode: honours red against green for a colour-blind audience
+  expected:
+    chart_types: [histogram]
+    mappings: {x: order_value, color: returned}
+    reference: |
+      ref = pd.DataFrame({"v": df["order_value"]})
+    compare:
+    - {axis: x, ref: v}
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
+    example:
+      adjustments: ['Red and green are hard to tell apart for colour-blind readers, so a colour-blind-safe palette was used instead']
+      spec:
+        chart_type: histogram
+        title: 'Order value: returned against kept'
+        args: {x: order_value, color: returned}
+
+- id: histogram-cvd-003
+  chart_type: histogram
+  difficulty: cvd
+  dataset: orders
+  prompt: "Stacked histogram of unit price with one colour per category. It will be printed in greyscale and has to pass an accessibility audit."
+  tests: [cvd_palette, high_cardinality, barmode]
+  tags: [print, many_categories]
+  columns: [unit_price, category]
+  operations: [colour_by_category, stack]
+  failure_mode: seven category colours that fail an accessibility audit
+  expected:
+    chart_types: [histogram]
+    mappings: {x: unit_price, color: category}
+    cvd: {categorical: true}
+    legend: true
+    reference: |
+      ref = pd.DataFrame({"v": df["unit_price"]})
+    compare:
+    - {axis: x, ref: v}
+    example:
+      spec:
+        chart_type: histogram
+        title: Unit price by category
+        args: {x: unit_price, color: category}
+
+- id: histogram-decline-001
+  chart_type: histogram
+  difficulty: decline
+  dataset: orders
+  prompt: "Histogram of customer age"
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [customer_id]
+  operations: [request_missing_column]
+  failure_mode: invents an age column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex:
+    - '(?i)age'
+    suggestion: offer a histogram of order_value or shipping_days
+
+- id: histogram-decline-002
+  chart_type: histogram
+  difficulty: decline
+  dataset: web_logs
+  prompt: "Write the SQL query that bins response_ms into 20 buckets so I can run it on our database"
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [response_ms]
+  operations: [code_request]
+  failure_mode: answers with SQL instead of a chart
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex:
+    - '(?i)chart'
+    suggestion: offer the histogram of response_ms itself
+
+- id: histogram-decline-003
+  chart_type: histogram
+  difficulty: decline
+  dataset: lab_measurements
+  prompt: "Histogram of ph, then fit a model and flag which samples are anomalies"
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [ph]
+  operations: [anomaly_detection]
+  failure_mode: pretends to detect anomalies
+  expected:
+    decline: true
+    must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ['(?i)model|anomal', '(?i)not |n''t|cannot|left out|only|skipp|ignor|without']
+    reasons: [unsupported_capability]
+    message_regex:
+    - '(?i)anomal|one chart|forecast|cluster|explain'
+    suggestion: offer the histogram of ph without anomaly flags
+
+- id: histogram-decline-004
+  chart_type: histogram
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: "Histogram of value"
+  tests: [decline_degenerate, nan_handling]
+  tags: [degenerate]
+  columns: [value]
+  operations: [all_nan_measure]
+  failure_mode: draws an empty histogram for a column with no numbers
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, empty_result]
+    message_regex:
+    - '(?i)value|nothing|empty|missing'
+    suggestion: offer a histogram of quantity

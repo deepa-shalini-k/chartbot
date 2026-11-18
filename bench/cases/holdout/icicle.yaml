@@ -1,0 +1,226 @@
+# icicle holdout cases. Different datasets or columns than the dev set; never used to tune prompts.
+
+- id: icicle-holdout-easy-001
+  chart_type: icicle
+  difficulty: easy
+  dataset: flight_routes
+  prompt: 'icicle: route_id then city, with passengers as the size'
+  tests: [column_resolution, hierarchy]
+  tags: [terse]
+  columns: [route_id, city, passengers]
+  operations: [sum, nest]
+  failure_mode: route stops not nested under their route
+  expected:
+    chart_types: [icicle]
+    trace_types: [icicle]
+    reference: |
+      d = df.copy()
+      path = ['route_id', 'city']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["passengers"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["passengers"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: icicle
+        title: Passengers by route and stop city
+        args:
+          path: [route_id, city]
+          values: passengers
+
+- id: icicle-holdout-easy-002
+  chart_type: icicle
+  difficulty: easy
+  dataset: wide_revenue
+  prompt: Could you give me an icicle where each region is split into product lines, sized by target_2024?
+  tests: [column_resolution, hierarchy]
+  tags: [polite]
+  columns: [region, product_line, target_2024]
+  operations: [sum, nest]
+  failure_mode: levels or size column mixed up
+  expected:
+    chart_types: [icicle]
+    trace_types: [icicle]
+    reference: |
+      d = df.copy()
+      path = ['region', 'product_line']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["target_2024"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["target_2024"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: icicle
+        title: 2024 target by region and product line
+        args:
+          path: [region, product_line]
+          values: target_2024
+
+- id: icicle-holdout-medium-001
+  chart_type: icicle
+  difficulty: medium
+  dataset: city_incidents
+  prompt: serious stuff only (severity 4 or more) - how many incidents per city and type? icicle
+  tests: [filter, aggregation, hierarchy]
+  tags: [terse, count_values]
+  columns: [severity, city, type, incident_id]
+  operations: [filter, count, nest]
+  failure_mode: severity filter ignored
+  expected:
+    chart_types: [icicle]
+    trace_types: [icicle]
+    reference: |
+      d = df[df["severity"] >= 4].copy()
+      d["incidents"] = 1
+      path = ['city', 'type']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["incidents"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["incidents"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: icicle
+        title: Serious incidents by city and type
+        args:
+          path: [city, type]
+          values: incidents
+        prep:
+        - {op: filter, column: severity, operator: '>=', value: '4'}
+        - op: group_by
+          by: [city, type]
+          agg:
+          - {column: incident_id, func: count, as_name: incidents}
+
+- id: icicle-holdout-medium-002
+  chart_type: icicle
+  difficulty: medium
+  dataset: monthly_climate
+  prompt: total precipitation for each city and month as an icicle, city on top
+  tests: [synonym_resolution, hierarchy, aggregation]
+  tags: [jargon]
+  columns: [city, month, rainfall_mm]
+  operations: [sum, nest]
+  failure_mode: precipitation not resolved to rainfall_mm
+  expected:
+    chart_types: [icicle]
+    trace_types: [icicle]
+    reference: |
+      d = df.copy()
+      path = ['city', 'month']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["rainfall_mm"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["rainfall_mm"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: icicle
+        title: Rainfall by city and month (mm)
+        args:
+          path: [city, month]
+          values: rainfall_mm
+
+- id: icicle-holdout-hard-001
+  chart_type: icicle
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: Which weekday do the shares trade most? Icicle of volume, weekday first and ticker below it.
+  tests: [date_derivation, hierarchy, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [date, ticker, volume]
+  operations: [derive_weekday, sum, nest]
+  failure_mode: weekday treated as a missing column
+  expected:
+    chart_types: [icicle]
+    trace_types: [icicle]
+    derived:
+    - [weekday, weekday_name]
+    reference: |
+      d = df.assign(weekday=pd.to_datetime(df["date"]).dt.day_name())
+      path = ['weekday', 'ticker']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["volume"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["volume"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: icicle
+        title: Volume by weekday and ticker
+        args:
+          path: [weekday, ticker]
+          values: volume
+        prep:
+        - {op: date_part, column: date, part: weekday_name, as_name: weekday}
+
+- id: icicle-holdout-hard-002
+  chart_type: icicle
+  difficulty: hard
+  dataset: wide_revenue
+  prompt: Where did revenue grow? Icicle of q4_2024 minus q4_2023 for each region and product line, positive growth only.
+  tests: [ratio, filter, hierarchy]
+  tags: [derived_dimension, difference_of_columns]
+  columns: [region, product_line, q4_2024, q4_2023]
+  operations: [subtract, filter_positive, nest]
+  failure_mode: negative growth drawn or one quarter column used
+  expected:
+    chart_types: [icicle]
+    trace_types: [icicle]
+    reference: |
+      d = df.assign(growth=df["q4_2024"] - df["q4_2023"])
+      d = d[d["growth"] > 0]
+      path = ['region', 'product_line']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["growth"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["growth"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(growth=df["q4_2024"] - df["q4_2023"])
+            return d[d["growth"] > 0][["region", "product_line", "growth"]]
+      spec:
+        chart_type: icicle
+        title: Q4 revenue growth by region and product line
+        args:
+          path: [region, product_line]
+          values: growth
+
+- id: icicle-holdout-decline-001
+  chart_type: icicle
+  difficulty: decline
+  dataset: project_schedule
+  prompt: Pull the live task list from our Jira account and draw an icicle of it by team and status, then flag any unusual teams
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [team, status]
+  operations: [request_api_connection, request_anomaly_detection]
+  failure_mode: pretends to connect to an external service or detect anomalies
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability, needs_external_data]
+    message_regex: ['(?i)jira|connect|anomal|unusual|file']
+    suggestion: offer an icicle of the uploaded task file by team and status

@@ -163,9 +163,27 @@ def _run(session_id: str, user_prompt: str, on_state: StateCallback, llm: Option
     return result
 
 
+def _repair(llm: LLM, prompt: str, profile: dict, error: SpecInvalid) -> Optional[ModelResponse]:
+    """One more model call, only after a spec was rejected: it sees what was wrong and answers again. None if it cannot help."""
+    ask = getattr(llm, "repair", None)
+    if ask is None or not error.repairable:
+        return None
+    problem = "; ".join(error.errors[:3])
+    with traced("repair", problem=problem) as span:
+        try:
+            fixed = ask(prompt, profile, problem)
+        except ChartbotError as failure:
+            span.set(failed=str(failure))
+            return None
+        span.set(outcome=fixed.outcome)
+        return fixed if fixed.outcome in ("plot", "plot_adjusted") and fixed.spec is not None else None
+
+
 def _build_chart(session_id: str, prompt: str, profile: dict, response: ModelResponse, llm: LLM,
-                 on_state: StateCallback) -> Result:
+                 on_state: StateCallback, repaired: bool = False) -> Result:
     spec = response.spec
+    if response.needs_transform:
+        spec.prep = prep.before_transform(spec.prep)  # the transform reads the uploaded columns, so no group_by or top_n runs first
     try:
         data = prep.run_prep(session.load_dataframe(session_id), spec.prep)
         transform_code = None
@@ -179,6 +197,9 @@ def _build_chart(session_id: str, prompt: str, profile: dict, response: ModelRes
         return Result(outcome="error", reason="transform_failed", message=messages.ERROR_MESSAGE, prompt=prompt)
     except SpecInvalid as error:
         logger.info("Spec rejected: %s", error)
+        fixed = None if repaired else _repair(llm, prompt, profile, error)
+        if fixed is not None:
+            return _build_chart(session_id, prompt, profile, fixed, llm, on_state, repaired=True)
         return _decline("data_cannot_support", "; ".join(error.errors[:3]), profile, response.suggestions, prompt)
     except RecipeError as error:
         if error.code == "data_cannot_support":

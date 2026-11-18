@@ -11,7 +11,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.colors import sample_colorscale
 
-from chartbot import theme, tracing, validate
+from chartbot import ordering, theme, tracing, validate
 from chartbot.errors import EmptyResult, RecipeError
 from chartbot.recipes import caps, handwritten, hooks, pie_layout
 from chartbot.schema import CHART_TYPES, ChartSpec
@@ -217,6 +217,9 @@ def _render(spec: ChartSpec, df: pd.DataFrame, timings: dict, transformed: bool 
     user_colours, unrecognised = (None, []) if scale_name else theme.split_valid_colours(theme.user_colours(spec.colors))
     if unrecognised:
         notes.append(f"Colours that were not recognised were ignored and the default colours used: {', '.join(unrecognised)}.")
+    caution = theme.unsafe_palette_note(spec.colors)  # policy P1: draw what was asked for, and say what it costs
+    if caution:
+        notes.append(caution)
 
     args, df, n = hooks.cast_numeric_categories(chart_type, args, df)
     notes += n
@@ -283,6 +286,14 @@ def _render_px(chart_type, args, df, user_colours, labels, scale_name=None):
         fig = px.imshow(matrix, aspect="auto", **kwargs)
         return fig, notes, layout_hint
 
+    if chart_type == "parallel_categories" and args.get("color") in df.columns and not _is_numeric(df[args["color"]]):
+        column = args["color"]  # parcats can only shade its ribbons by a number: text that is really numbers is converted, anything else dropped
+        converted = pd.to_numeric(df[column], errors="coerce")
+        if converted.notna().mean() >= 0.9:
+            df = df.assign(**{column: converted})
+        else:
+            args = {k: v for k, v in args.items() if k != "color"}
+            notes.append(f"The ribbons are not coloured by '{column}': a parallel categories chart can only colour by a number.")
     colour_kwargs, args, df, colour_notes = _colour_kwargs(chart_type, args, df, user_colours, accepted, scale_name)
     notes += colour_notes
     kwargs = {k: v for k, v in args.items() if k in accepted}
@@ -295,6 +306,12 @@ def _render_px(chart_type, args, df, user_colours, labels, scale_name=None):
         if key in accepted:
             kwargs[key] = value
     kwargs.update({k: v for k, v in colour_kwargs.items() if k not in kwargs})
+    if "category_orders" in accepted:  # Monday..Sunday, January..December, q1_2023..q4_2024 in their own order, for every chart type
+        orders = ordering.category_orders(args, df)
+        if orders:
+            kwargs["category_orders"] = {**orders, **(kwargs.get("category_orders") or {})}
+    if ("line_dash" in kwargs or "line_dash_sequence" in kwargs) and "render_mode" in accepted:
+        kwargs["render_mode"] = "svg"  # WebGL (picked for >1000 points) only knows the named dashes; theme.DASHES also has dash lengths
     if chart_type in hooks.TILE_MAPS and "map_style" in accepted:
         kwargs["map_style"] = "carto-positron"
         kwargs.update(layout_hint.get("view", {}))

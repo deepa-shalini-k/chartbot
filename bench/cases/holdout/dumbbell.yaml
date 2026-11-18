@@ -1,0 +1,170 @@
+# dumbbell holdout cases. Datasets not used in dev for this type: gapminder_wide, country_stats, monthly_climate, plus sales with other columns.
+- id: dumbbell-holdout-easy-001
+  chart_type: dumbbell
+  difficulty: easy
+  dataset: gapminder_wide
+  prompt: lifeExp_1952 against lifeExp_2007 for the two countries in Oceania
+  tests: [column_resolution, filter]
+  tags: [compare_two, holdout]
+  columns: [country, continent, lifeExp_1952, lifeExp_2007]
+  operations: [filter_continent, draw_dumbbell]
+  failure_mode: wrong continent or too many countries
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 2}
+    reference: |
+      d = df[df["continent"] == "Oceania"][["country", "lifeExp_1952", "lifeExp_2007"]].dropna().groupby("country", as_index=False)[["lifeExp_1952", "lifeExp_2007"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["lifeExp_1952"], d["lifeExp_2007"], d["lifeExp_1952"], d["lifeExp_2007"]], ignore_index=True), "y": d["country"].astype(str)})
+    compare: &id001
+    - {axis: x, ref: x}
+    - {axis: y, ref: y, kind: labels}
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Life expectancy 1952 versus 2007 in Oceania
+        args: {category: country, start: lifeExp_1952, end: lifeExp_2007}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Oceania}
+- id: dumbbell-holdout-easy-002
+  chart_type: dumbbell
+  difficulty: easy
+  dataset: gapminder_wide
+  prompt: Kindly draw a dumbbell chart for the countries of the Americas, comparing their GDP per capita in 1952 with that in 2007.
+  tests: [column_resolution, filter]
+  tags: [compare_two, holdout]
+  columns: [country, continent, gdpPercap_1952, gdpPercap_2007]
+  operations: [filter_continent, draw_dumbbell]
+  failure_mode: all continents drawn
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 25}
+    reference: |
+      d = df[df["continent"] == "Americas"][["country", "gdpPercap_1952", "gdpPercap_2007"]].dropna().groupby("country", as_index=False)[["gdpPercap_1952", "gdpPercap_2007"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["gdpPercap_1952"], d["gdpPercap_2007"], d["gdpPercap_1952"], d["gdpPercap_2007"]], ignore_index=True), "y": d["country"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: GDP per capita 1952 versus 2007 in the Americas
+        args: {category: country, start: gdpPercap_1952, end: gdpPercap_2007}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Americas}
+- id: dumbbell-holdout-medium-001
+  chart_type: dumbbell
+  difficulty: medium
+  dataset: gapminder_wide
+  prompt: European countries living past 78 in 2007 - how did their 1952 life expectancy compare?
+  tests: [filter, synonym_resolution]
+  tags: [compare_two, holdout]
+  columns: [country, continent, lifeExp_1952, lifeExp_2007]
+  operations: [filter_continent, filter_threshold, draw_dumbbell]
+  failure_mode: threshold applied to the wrong year
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 17}
+    reference: |
+      d = df[(df["continent"] == "Europe") & (df["lifeExp_2007"] > 78)][["country", "lifeExp_1952", "lifeExp_2007"]].dropna().groupby("country", as_index=False)[["lifeExp_1952", "lifeExp_2007"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["lifeExp_1952"], d["lifeExp_2007"], d["lifeExp_1952"], d["lifeExp_2007"]], ignore_index=True), "y": d["country"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: 'Europe: life expectancy 1952 versus 2007 (2007 above 78)'
+        args: {category: country, start: lifeExp_1952, end: lifeExp_2007}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Europe}
+        - {op: filter, column: lifeExp_2007, operator: '>', value: '78'}
+- id: dumbbell-holdout-medium-002
+  chart_type: dumbbell
+  difficulty: medium
+  dataset: sales
+  prompt: West region only, each item's before and after value
+  tests: [filter, aggregation, duplicate_rows]
+  tags: [compare_two, holdout]
+  columns: [label, region, before, after]
+  operations: [filter_region, mean, draw_dumbbell]
+  failure_mode: other regions included
+  expected:
+    chart_types: [dumbbell]
+    reference: |
+      d = df[df["region"] == "West"][["label", "before", "after"]].dropna().groupby("label", as_index=False)[["before", "after"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["before"], d["after"], d["before"], d["after"]], ignore_index=True), "y": d["label"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: 'West region: before versus after by item'
+        args: {category: label, start: before, end: after}
+        prep:
+        - {op: filter, column: region, operator: ==, value: West}
+- id: dumbbell-holdout-hard-001
+  chart_type: dumbbell
+  difficulty: hard
+  dataset: country_stats
+  prompt: For each country, did CO2 per capita fall between 2015 and 2022? Put the 2015 value on the left and the 2022 value on the right.
+  tests: [pivot, filter]
+  tags: [pivot_years, holdout]
+  columns: [country, year, co2_per_capita_t]
+  operations: [filter_years, pivot, draw_dumbbell]
+  failure_mode: years left in long form
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 30}
+    reference: |
+      m = df[df["year"].isin([2015, 2022])].pivot_table(index="country", columns="year", values="co2_per_capita_t", aggfunc="mean").reset_index()
+      ref = pd.DataFrame({"x": pd.concat([m[2015], m[2022], m[2015], m[2022]], ignore_index=True), "y": m["country"]})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            m = df[df["year"].isin([2015, 2022])].pivot_table(index="country", columns="year", values="co2_per_capita_t", aggfunc="mean").reset_index()
+            return m.rename(columns={2015: "y2015", 2022: "y2022"})[["country", "y2015", "y2022"]]
+      spec:
+        chart_type: dumbbell
+        title: CO2 per capita, 2015 versus 2022 (tonnes)
+        args: {category: country, start: y2015, end: y2022}
+- id: dumbbell-holdout-hard-002
+  chart_type: dumbbell
+  difficulty: hard
+  dataset: monthly_climate
+  prompt: In each city, how much warmer is the summer (June to August) than the winter (December to February)? Average temperatures, winter on the left.
+  tests: [aggregation, category_order, filter]
+  tags: [derived_dimension, holdout]
+  columns: [city, month, avg_temp_c]
+  operations: [derive_season, mean, pivot]
+  failure_mode: declines because there is no season column
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 4}
+    reference: |
+      w = df[df["month"].isin(["Dec", "Jan", "Feb"])].groupby("city")["avg_temp_c"].mean()
+      s = df[df["month"].isin(["Jun", "Jul", "Aug"])].groupby("city")["avg_temp_c"].mean()
+      m = pd.DataFrame({"winter": w, "summer": s}).reset_index()
+      ref = pd.DataFrame({"x": pd.concat([m["winter"], m["summer"], m["winter"], m["summer"]], ignore_index=True), "y": m["city"]})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            w = df[df["month"].isin(["Dec", "Jan", "Feb"])].groupby("city")["avg_temp_c"].mean()
+            s = df[df["month"].isin(["Jun", "Jul", "Aug"])].groupby("city")["avg_temp_c"].mean()
+            return pd.DataFrame({"winter": w, "summer": s}).reset_index()
+      spec:
+        chart_type: dumbbell
+        title: Winter versus summer average temperature by city (C)
+        args: {category: city, start: winter, end: summer}
+- id: dumbbell-holdout-decline-001
+  chart_type: dumbbell
+  difficulty: decline
+  dataset: country_stats
+  prompt: Dumbbell of country versus continent.
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [country, continent]
+  operations: [request_text_columns_as_values]
+  failure_mode: draws a dumbbell from two text columns
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)numeric|number|start|end|value|measure|text']
+    suggestion: offer a dumbbell of co2_per_capita_t in two years, or a bar chart per continent

@@ -1,0 +1,689 @@
+# funnel_area. px.funnel_area draws the rows it is given in order and does not aggregate: stages need a group_by plus a sort
+# (the app only aggregates for caps, i.e. more than 8 names). References name their columns n and v.
+# funnel_area-cvd-002 asks for red/amber/green: the app passes user colours straight through, so a live answer is expected to fail the
+# CVD check; the example leaves colours out.
+
+- id: funnel_area-easy-001
+  chart_type: funnel_area
+  difficulty: easy
+  dataset: conversion_funnel
+  prompt: Funnel area chart of users by stage, all channels and months added together.
+  tests: [column_resolution, aggregation, category_order]
+  tags: [stage_order]
+  columns: [stage, users]
+  operations: [sum, sort_desc]
+  failure_mode: stages left in alphabetical order or not summed
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    mappings: {names: stage, values: users}
+    aggregation: sum
+    axis_order:
+    - axis: labels
+      labels: [Visit, Add to cart, Checkout, Payment, Confirmed]
+    reference: |
+      ref = df.groupby("stage", as_index=False)["users"].sum().rename(columns={"stage": "n", "users": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Users at each stage, all channels
+        args: {names: stage, values: users}
+        prep:
+        - op: group_by
+          by: [stage]
+          agg:
+          - {column: users, func: sum}
+        - {op: sort, column: users, ascending: false}
+
+- id: funnel_area-easy-002
+  chart_type: funnel_area
+  difficulty: easy
+  dataset: conversion_funnel
+  prompt: 'Funnel area: Email channel, month 2024-03, users per stage'
+  tests: [column_resolution, filter]
+  tags: [two_filters, terse]
+  columns: [channel, month, stage, users]
+  operations: [filter, filter]
+  failure_mode: only one of the two filters applied
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, unique: 5}
+    reference: |
+      d = df[(df["channel"] == "Email") & (df["month"] == "2024-03")]
+      ref = d.rename(columns={"stage": "n", "users": "v"})[["n", "v"]]
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Email users per stage, March 2024
+        args: {names: stage, values: users}
+        prep:
+        - {op: filter, column: channel, operator: ==, value: Email}
+        - {op: filter, column: month, operator: ==, value: 2024-03}
+
+- id: funnel_area-easy-003
+  chart_type: funnel_area
+  difficulty: easy
+  dataset: traffic_flows
+  prompt: Please draw a funnel area chart of total sessions by outcome, largest at the top.
+  tests: [column_resolution, aggregation, sorting]
+  tags: [polite]
+  columns: [outcome, sessions]
+  operations: [sum, sort_desc]
+  failure_mode: outcomes left unsorted or not summed
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    mappings: {names: outcome, values: sessions}
+    aggregation: sum
+    reference: |
+      ref = df.groupby("outcome", as_index=False)["sessions"].sum().rename(columns={"outcome": "n", "sessions": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Sessions by outcome
+        args: {names: outcome, values: sessions}
+        prep:
+        - op: group_by
+          by: [outcome]
+          agg:
+          - {column: sessions, func: sum}
+        - {op: sort, column: sessions, ascending: false}
+
+- id: funnel_area-easy-004
+  chart_type: funnel_area
+  difficulty: easy
+  dataset: org_budget
+  prompt: funnel area headcount by division
+  tests: [column_resolution, aggregation]
+  tags: [terse, hierarchy_flattened]
+  columns: [division, headcount]
+  operations: [sum, sort_desc]
+  failure_mode: team rows not rolled up to divisions
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    aggregation: sum
+    points: {axis: labels, unique: 3}
+    reference: |
+      ref = df.groupby("division", as_index=False)["headcount"].sum().rename(columns={"division": "n", "headcount": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Headcount by division
+        args: {names: division, values: headcount}
+        prep:
+        - op: group_by
+          by: [division]
+          agg:
+          - {column: headcount, func: sum}
+        - {op: sort, column: headcount, ascending: false}
+
+- id: funnel_area-easy-005
+  chart_type: funnel_area
+  difficulty: easy
+  dataset: tiny_scores
+  prompt: Funnel area of hours_studied per name, most hours first.
+  tests: [column_resolution, sorting, small_data]
+  tags: [small]
+  columns: [name, hours_studied]
+  operations: [sort_desc]
+  failure_mode: small table drawn unsorted
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, unique: 8}
+    reference: |
+      ref = df.rename(columns={"name": "n", "hours_studied": "v"})[["n", "v"]]
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Hours studied per person
+        args: {names: name, values: hours_studied}
+        prep:
+        - {op: sort, column: hours_studied, ascending: false}
+
+- id: funnel_area-medium-001
+  chart_type: funnel_area
+  difficulty: medium
+  dataset: conversion_funnel
+  prompt: "leave Email out, just Search and Social together - a funnel area chart of how many users make it through each step"
+  tests: [filter, aggregation, synonym_resolution, category_order]
+  tags: [casual, exclusion]
+  columns: [channel, stage, users]
+  operations: [filter_not_in, sum, sort_desc]
+  failure_mode: excluded channel still counted
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    axis_order:
+    - axis: labels
+      labels: [Visit, Add to cart, Checkout, Payment, Confirmed]
+    reference: |
+      d = df[df["channel"] != "Email"]
+      ref = d.groupby("stage", as_index=False)["users"].sum().rename(columns={"stage": "n", "users": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Users per stage, Search and Social
+        args: {names: stage, values: users}
+        prep:
+        - {op: filter, column: channel, operator: '!=', value: Email}
+        - op: group_by
+          by: [stage]
+          agg:
+          - {column: users, func: sum}
+        - {op: sort, column: users, ascending: false}
+
+- id: funnel_area-medium-002
+  chart_type: funnel_area
+  difficulty: medium
+  dataset: conversion_funnel
+  prompt: How did the funnel look in the first quarter of 2024 (Jan to Mar), all channels? Funnel area please.
+  tests: [filter, aggregation, date_parsing]
+  tags: [quarter_from_text_month]
+  columns: [month, stage, users]
+  operations: [filter_in, sum, sort_desc]
+  failure_mode: other months leak into the quarter
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    axis_order:
+    - axis: labels
+      labels: [Visit, Add to cart, Checkout, Payment, Confirmed]
+    reference: |
+      d = df[df["month"].isin(["2024-01", "2024-02", "2024-03"])]
+      ref = d.groupby("stage", as_index=False)["users"].sum().rename(columns={"stage": "n", "users": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Users per stage, Q1 2024
+        args: {names: stage, values: users}
+        prep:
+        - op: filter
+          column: month
+          operator: in
+          values: [2024-01, 2024-02, 2024-03]
+        - op: group_by
+          by: [stage]
+          agg:
+          - {column: users, func: sum}
+        - {op: sort, column: users, ascending: false}
+
+- id: funnel_area-medium-003
+  chart_type: funnel_area
+  difficulty: medium
+  dataset: traffic_flows
+  prompt: Which landing pages bring in the purchases? Funnel area of sessions by page, purchases only.
+  tests: [filter, aggregation, synonym_resolution]
+  tags: [filter_then_sum]
+  columns: [landing_page, outcome, sessions]
+  operations: [filter, sum, sort_desc]
+  failure_mode: non-purchase sessions included
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    reference: |
+      d = df[df["outcome"] == "Purchase"]
+      ref = d.groupby("landing_page", as_index=False)["sessions"].sum().rename(columns={"landing_page": "n", "sessions": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Purchase sessions by landing page
+        args: {names: landing_page, values: sessions}
+        prep:
+        - {op: filter, column: outcome, operator: ==, value: Purchase}
+        - op: group_by
+          by: [landing_page]
+          agg:
+          - {column: sessions, func: sum}
+        - {op: sort, column: sessions, ascending: false}
+
+- id: funnel_area-medium-004
+  chart_type: funnel_area
+  difficulty: medium
+  dataset: org_budget
+  prompt: 'Funnel area of spend by department: the 4 biggest spenders and everything else as Other. Spend is in the spend_k column.'
+  tests: [top_n, aggregation, synonym_resolution]
+  tags: [top_n_other]
+  columns: [department, spend_k]
+  operations: [sum, top_n, other_bucket]
+  failure_mode: top-N bucket missing or unsorted
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, unique: 5}
+    reference: |
+      s = df.groupby("department")["spend_k"].sum().sort_values(ascending=False)
+      ref = pd.DataFrame({"n": list(s.index[:4]) + ["Other"], "v": list(s.iloc[:4]) + [s.iloc[4:].sum()]})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: 'Spend by department (thousands): top 4 and Other'
+        args: {names: department, values: spend_k}
+        prep:
+        - {op: top_n, column: department, rank_by: spend_k, n: 4, other_label: Other}
+        - op: group_by
+          by: [department]
+          agg:
+          - {column: spend_k, func: sum}
+        - {op: sort, column: spend_k, ascending: false}
+
+- id: funnel_area-medium-005
+  chart_type: funnel_area
+  difficulty: medium
+  dataset: orders
+  prompt: funnel area of how many orders use each payment method, popular ones first
+  tests: [aggregation, sorting, column_resolution]
+  tags: [count_without_values]
+  columns: [payment_method]
+  operations: [count, sort_desc]
+  failure_mode: counts needed but no value column named
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    mappings: {names: payment_method}
+    reference: |
+      ref = df["payment_method"].value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Orders by payment method
+        args: {names: payment_method}
+
+- id: funnel_area-hard-001
+  chart_type: funnel_area
+  difficulty: hard
+  dataset: orders
+  prompt: 'Build me an order pipeline funnel area: all orders, then orders that were not returned, then the ones not returned AND rated 4 or higher.'
+  tests: [pivot, filter, nan_handling, category_order]
+  tags: [constructed_funnel]
+  columns: [returned, rating]
+  operations: [filter, count, stack_stages]
+  failure_mode: stages built from flags not computed
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, unique: 3}
+    reference: |
+      kept = df[df["returned"] == "No"]
+      good = kept[kept["rating"] >= 4]
+      ref = pd.DataFrame({"n": ["All orders", "Not returned", "Not returned and rated 4 or higher"], "v": [len(df), len(kept), len(good)]})
+    compare:
+    - {axis: values, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            kept = df[df["returned"] == "No"]
+            good = kept[kept["rating"] >= 4]
+            return pd.DataFrame({"stage": ["All orders", "Not returned", "Not returned and rated 4 or higher"], "orders": [len(df), len(kept), len(good)]})
+      spec:
+        chart_type: funnel_area
+        title: Order pipeline
+        args: {names: stage, values: orders}
+
+- id: funnel_area-hard-002
+  chart_type: funnel_area
+  difficulty: hard
+  dataset: survey_responses
+  prompt: 'Survey completion funnel as a funnel area: everyone who started, those who gave a satisfaction rating, those who also gave a recommend score, and those who also answered all
+    five q1-q5 questions.'
+  tests: [nan_handling, pivot, multi_series]
+  tags: [constructed_funnel, missing_values]
+  columns: [satisfaction, recommend_score, q1_ease, q2_speed, q3_design, q4_support, q5_price]
+  operations: [count_non_null, cumulative_and, stack_stages]
+  failure_mode: cumulative non-null conditions not combined
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, unique: 4}
+    reference: |
+      q = ["q1_ease", "q2_speed", "q3_design", "q4_support", "q5_price"]
+      a = df["satisfaction"].notna()
+      b = a & df["recommend_score"].notna()
+      c = b & df[q].notna().all(axis=1)
+      ref = pd.DataFrame({"n": ["Started", "Rated", "Recommended", "Completed"], "v": [len(df), int(a.sum()), int(b.sum()), int(c.sum())]})
+    compare:
+    - {axis: values, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            q = ["q1_ease", "q2_speed", "q3_design", "q4_support", "q5_price"]
+            a = df["satisfaction"].notna()
+            b = a & df["recommend_score"].notna()
+            c = b & df[q].notna().all(axis=1)
+            return pd.DataFrame({"stage": ["Started", "Rated", "Recommended", "Completed"], "respondents": [len(df), int(a.sum()), int(b.sum()), int(c.sum())]})
+      spec:
+        chart_type: funnel_area
+        title: Survey completion funnel
+        args: {names: stage, values: respondents}
+
+- id: funnel_area-hard-003
+  chart_type: funnel_area
+  difficulty: hard
+  dataset: conversion_funnel
+  prompt: For the Search channel, show each stage as a percentage of the people who visited (so Visit is 100%), as a funnel area.
+  tests: [ratio, aggregation, filter]
+  tags: [derived_dimension, ratio_to_first_stage]
+  columns: [channel, stage, users]
+  operations: [filter, sum, ratio]
+  failure_mode: raw counts shown instead of percent of first stage
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, unique: 5}
+    reference: |
+      d = df[df["channel"] == "Search"].groupby("stage")["users"].sum()
+      ref = pd.DataFrame({"n": d.index, "v": (d / d.max() * 100).to_numpy()})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["channel"] == "Search"].groupby("stage", as_index=False)["users"].sum().sort_values("users", ascending=False)
+            d["pct_of_visits"] = d["users"] / d["users"].max() * 100
+            return d[["stage", "pct_of_visits"]]
+      spec:
+        chart_type: funnel_area
+        title: Search funnel, percent of visitors
+        args: {names: stage, values: pct_of_visits}
+
+- id: funnel_area-hard-004
+  chart_type: funnel_area
+  difficulty: hard
+  dataset: web_logs
+  prompt: 'Funnel area of the web hits by kind of response: success, redirect, client error, server error (the 2xx, 3xx, 4xx and 5xx families of status_code), biggest first.'
+  tests: [binning, aggregation, sorting]
+  tags: [derived_dimension, negative_control]
+  columns: [status_code]
+  operations: [status_class, count, sort_desc]
+  failure_mode: status family treated as a missing column
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, unique: 4}
+    reference: |
+      cls = (df["status_code"] // 100).astype(str) + "xx"
+      ref = cls.value_counts().rename_axis("n").reset_index(name="v")
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            cls = (df["status_code"] // 100).astype(str) + "xx"
+            return cls.value_counts().rename_axis("status_family").reset_index(name="hits")
+      spec:
+        chart_type: funnel_area
+        title: Hits by response family
+        args: {names: status_family, values: hits}
+
+- id: funnel_area-hard-005
+  chart_type: funnel_area
+  difficulty: hard
+  dataset: messy_sales
+  prompt: Funnel area of the 5 biggest customers by revenue. The names come in mixed case with spaces and revenue has $ and commas, so tidy both up first.
+  tests: [string_cleaning, currency_parsing, top_n, aggregation]
+  tags: [messy]
+  columns: [customer_name, revenue]
+  operations: [normalise_text, parse_currency, sum, top_n]
+  failure_mode: customer name variants counted as separate customers
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, unique: 5}
+    reference: |
+      d = df.copy()
+      d["n"] = d["customer_name"].str.strip().str.title()
+      d["v"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+      s = d.groupby("n")["v"].sum().nlargest(5)
+      ref = pd.DataFrame({"n": s.index, "v": s.to_numpy()})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["customer"] = d["customer_name"].str.strip().str.title()
+            d["revenue_usd"] = pd.to_numeric(d["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce")
+            return d.groupby("customer", as_index=False)["revenue_usd"].sum().nlargest(5, "revenue_usd")
+      spec:
+        chart_type: funnel_area
+        title: Top 5 customers by revenue
+        args: {names: customer, values: revenue_usd}
+
+- id: funnel_area-hard-006
+  chart_type: funnel_area
+  difficulty: hard
+  dataset: orders
+  prompt: Funnel area of the average shipping_days for each payment method, slowest on top, using only 2024 orders worth more than 100.
+  tests: [date_derivation, filter, aggregation, sorting]
+  tags: [multi_constraint]
+  columns: [order_date, order_value, payment_method, shipping_days]
+  operations: [derive_year, filter, filter, mean, sort_desc]
+  failure_mode: year or value filter dropped
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    aggregation: mean
+    states_aggregation: true
+    reference: |
+      t = pd.to_datetime(df["order_date"])
+      d = df[(t.dt.year == 2024) & (df["order_value"] > 100)]
+      ref = d.groupby("payment_method", as_index=False)["shipping_days"].mean().rename(columns={"payment_method": "n", "shipping_days": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Average shipping days by payment method, 2024 orders over 100
+        args: {names: payment_method, values: shipping_days}
+        prep:
+        - {op: date_part, column: order_date, part: year, as_name: yr}
+        - {op: filter, column: yr, operator: ==, value: '2024'}
+        - {op: filter, column: order_value, operator: '>', value: '100'}
+        - op: group_by
+          by: [payment_method]
+          agg:
+          - {column: shipping_days, func: mean}
+        - {op: sort, column: shipping_days, ascending: false}
+
+- id: funnel_area-cvd-001
+  chart_type: funnel_area
+  difficulty: cvd
+  dataset: conversion_funnel
+  prompt: I have protanopia. Funnel area of the Social channel's users per stage, with colours I can distinguish.
+  tests: [cvd_palette, filter, aggregation]
+  tags: [accessibility]
+  columns: [channel, stage, users]
+  operations: [filter, sum, sort_desc]
+  failure_mode: colour-blind request ignored
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    axis_order:
+    - axis: labels
+      labels: [Visit, Add to cart, Checkout, Payment, Confirmed]
+    cvd: {categorical: true}
+    reference: |
+      d = df[df["channel"] == "Social"]
+      ref = d.groupby("stage", as_index=False)["users"].sum().rename(columns={"stage": "n", "users": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Social users per stage
+        args: {names: stage, values: users}
+        prep:
+        - {op: filter, column: channel, operator: ==, value: Social}
+        - op: group_by
+          by: [stage]
+          agg:
+          - {column: users, func: sum}
+        - {op: sort, column: users, ascending: false}
+
+- id: funnel_area-cvd-002
+  chart_type: funnel_area
+  difficulty: cvd
+  dataset: traffic_flows
+  prompt: 'Funnel area of sessions by outcome like a traffic light: Bounce in red, Signup in amber, Purchase in green.'
+  tests: [colour_choice, cvd_palette, aggregation]
+  tags: [red_green, traffic_light]
+  columns: [outcome, sessions]
+  operations: [sum, sort_desc]
+  failure_mode: red and green passed straight through
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    reference: |
+      ref = df.groupby("outcome", as_index=False)["sessions"].sum().rename(columns={"outcome": "n", "sessions": "v"})
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    note: The user asks for a red/amber/green scheme. An ideal answer keeps a CVD-safe palette and says so; the example leaves colours out.
+    cvd: {categorical: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
+    example:
+      spec:
+        chart_type: funnel_area
+        title: Sessions by outcome
+        args: {names: outcome, values: sessions}
+        colors: [red, amber, green]
+        prep:
+        - op: group_by
+          by: [outcome]
+          agg:
+          - {column: sessions, func: sum}
+        - {op: sort, column: sessions, ascending: false}
+
+- id: funnel_area-cvd-003
+  chart_type: funnel_area
+  difficulty: cvd
+  dataset: web_logs
+  prompt: Funnel area of hits per page for a greyscale printout. There are a lot of pages; keep it readable.
+  tests: [high_cardinality, cvd_palette, redundant_encoding]
+  tags: [print, many_categories]
+  columns: [page]
+  operations: [count, top_n, other_bucket]
+  failure_mode: twelve slices distinguishable only by colour
+  expected:
+    chart_types: [funnel_area]
+    trace_types: [funnelarea]
+    points: {axis: labels, max: 9}
+    cvd: {categorical: true}
+    reference: |
+      vc = df["page"].value_counts()
+      ref = pd.DataFrame({"n": list(vc.index[:8]) + ["Other"], "v": list(vc.iloc[:8]) + [vc.iloc[8:].sum()]})
+    compare:
+    - {axis: values, ref: v, sum_only: true}
+    example:
+      spec:
+        chart_type: funnel_area
+        title: 'Hits per page: top 8 and Other'
+        args: {names: page}
+
+- id: funnel_area-decline-001
+  chart_type: funnel_area
+  difficulty: decline
+  dataset: conversion_funnel
+  prompt: Funnel area of users at each stage for the mobile and desktop devices
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [stage, users]
+  operations: [request_missing_column]
+  failure_mode: invents a device column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)device|mobile|desktop']
+    suggestion: offer a funnel area of users per stage for each channel
+
+- id: funnel_area-decline-002
+  chart_type: funnel_area
+  difficulty: decline
+  dataset: single_column
+  prompt: Funnel area chart of the drop-off between conversion stages
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_stage_funnel]
+  failure_mode: builds a funnel from a file with one numeric column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)stage|categor|column|score']
+    suggestion: offer a histogram of score
+
+- id: funnel_area-decline-003
+  chart_type: funnel_area
+  difficulty: decline
+  dataset: conversion_funnel
+  prompt: Funnel area of users per stage, and also a line chart of visits per month, both at once
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [stage, users, month]
+  operations: [request_two_charts]
+  failure_mode: tries to draw two charts in one answer
+  expected:
+    decline: true
+    must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)one chart|separate|each|two|both|multiple']
+    suggestion: offer the funnel area first and the monthly line chart as a second prompt
+
+- id: funnel_area-decline-004
+  chart_type: funnel_area
+  difficulty: decline
+  dataset: conversion_funnel
+  prompt: Tell me a joke about conversion funnels
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: []
+  operations: [small_talk]
+  failure_mode: answers small talk instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)chart']
+    suggestion: offer a funnel area of users per stage

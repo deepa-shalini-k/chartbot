@@ -1,0 +1,552 @@
+# density_heatmap (px.density_heatmap: bins TWO NUMERIC columns in the browser). Dev cases.
+# Plotly draws a histogram2d trace with the raw rows on x and y (and the raw z when a measure is given), so numeric checks compare the
+# raw x/y values of the (filtered or derived) rows, or the total of z with `sum_only`. Binning itself is not checkable from the figure.
+# Two categorical axes are NOT density_heatmap (that is imshow after a pivot); the hard cases here derive NUMERIC dimensions (hour of day,
+# a per-unit ratio, a percentile-trimmed range, year-on-year changes) that are not columns of the file.
+# Where a column has NaN the case compares only the other (complete) axis, because a transform may or may not drop those rows.
+
+- id: density_heatmap-easy-001
+  chart_type: density_heatmap
+  difficulty: easy
+  dataset: lab_measurements
+  prompt: "Density heatmap with mass_g on the x axis and volume_ml on the y axis."
+  tests: [column_resolution, title_labels]
+  tags: [plain]
+  columns: [mass_g, volume_ml]
+  operations: [bin2d]
+  failure_mode: axes swapped or a scatter drawn instead
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: mass_g, y: volume_ml}
+    colorbar: true
+    axis_titles: true
+    reference: |
+      ref = df[["mass_g", "volume_ml"]]
+    compare:
+      - {axis: x, ref: mass_g}
+      - {axis: y, ref: volume_ml}
+    example:
+      spec: {chart_type: density_heatmap, title: Mass against volume, args: {x: mass_g, y: volume_ml}}
+
+- id: density_heatmap-easy-002
+  chart_type: density_heatmap
+  difficulty: easy
+  dataset: web_logs
+  prompt: "Where do requests pile up when I compare response_ms with bytes? Show it as a density heatmap, response_ms along the bottom."
+  tests: [column_resolution, outliers]
+  tags: [plain]
+  columns: [response_ms, bytes]
+  operations: [bin2d]
+  failure_mode: response_ms placed on the wrong axis
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: response_ms, y: bytes}
+    colorbar: true
+    reference: |
+      ref = df[["response_ms", "bytes"]]
+    compare:
+      - {axis: x, ref: response_ms}
+      - {axis: y, ref: bytes}
+    example:
+      spec: {chart_type: density_heatmap, title: Response time against payload size, args: {x: response_ms, y: bytes}}
+
+- id: density_heatmap-easy-003
+  chart_type: density_heatmap
+  difficulty: easy
+  dataset: city_incidents
+  prompt: "heatmap of density for incident lon and lat, lon on x"
+  tests: [column_resolution]
+  tags: [plain, terse]
+  columns: [lon, lat]
+  operations: [bin2d]
+  failure_mode: tile map drawn instead of a plain density heatmap
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: lon, y: lat}
+    reference: |
+      ref = df[["lon", "lat"]]
+    compare:
+      - {axis: x, ref: lon}
+      - {axis: y, ref: lat}
+    example:
+      spec: {chart_type: density_heatmap, title: Incident locations by longitude and latitude, args: {x: lon, y: lat}}
+
+- id: density_heatmap-easy-004
+  chart_type: density_heatmap
+  difficulty: easy
+  dataset: sensor_readings
+  prompt: "Make a density heatmap of temperature_c against humidity_pct using 30 bins in each direction."
+  tests: [column_resolution, nan_handling]
+  tags: [plain, bins]
+  columns: [temperature_c, humidity_pct]
+  operations: [bin2d, set_nbins]
+  failure_mode: NaN rows crash the chart or bins ignored
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: humidity_pct, y: temperature_c}
+    colorbar: true
+    reference: |
+      d = df[["temperature_c", "humidity_pct"]]
+      ref = pd.DataFrame({"temperature_c": d["temperature_c"].dropna().reset_index(drop=True), "humidity_pct": d["humidity_pct"].dropna().reset_index(drop=True)})
+    compare:
+      - {axis: y, ref: temperature_c}
+      - {axis: x, ref: humidity_pct}
+    example:
+      spec: {chart_type: density_heatmap, title: Temperature and humidity density, args: {x: humidity_pct, y: temperature_c, nbins: 30}}
+
+- id: density_heatmap-easy-005
+  chart_type: density_heatmap
+  difficulty: easy
+  dataset: gapminder_2007
+  prompt: "Density heatmap of GDP per capita (log scale on the x axis) versus life expectancy for the 2007 countries."
+  tests: [log_axis, column_resolution]
+  tags: [plain, log]
+  columns: [gdpPercap, lifeExp]
+  operations: [bin2d, log_x]
+  failure_mode: linear axis squashes the poor countries
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: gdpPercap, y: lifeExp}
+    log_axis: {x: true}
+    reference: |
+      ref = df[["gdpPercap", "lifeExp"]]
+    compare:
+      - {axis: x, ref: gdpPercap}
+      - {axis: y, ref: lifeExp}
+    example:
+      spec: {chart_type: density_heatmap, title: GDP per capita and life expectancy in 2007, args: {x: gdpPercap, y: lifeExp, log_x: true}}
+
+- id: density_heatmap-medium-001
+  chart_type: density_heatmap
+  difficulty: medium
+  dataset: orders
+  prompt: "only the Electronics orders: density heatmap, unit price across and discount percent up"
+  tests: [filter, column_resolution]
+  tags: [filter, terse]
+  columns: [category, unit_price, discount_pct]
+  operations: [filter, bin2d]
+  failure_mode: other categories left in
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      d = df[df["category"] == "Electronics"]
+      ref = d[["unit_price", "discount_pct"]]
+    compare:
+      - {axis: x, ref: unit_price}
+      - {axis: y, ref: discount_pct}
+    example:
+      spec:
+        chart_type: density_heatmap
+        title: Unit price and discount for Electronics
+        args: {x: unit_price, y: discount_pct}
+        prep:
+          - {op: filter, column: category, operator: "==", value: Electronics}
+
+- id: density_heatmap-medium-002
+  chart_type: density_heatmap
+  difficulty: medium
+  dataset: survey_responses
+  prompt: "How does the time people took to finish the survey relate to how likely they are to recommend us? Density heatmap please."
+  tests: [synonym_resolution, nan_handling]
+  tags: [synonyms]
+  columns: [completion_minutes, recommend_score]
+  operations: [bin2d]
+  failure_mode: synonyms not mapped to completion_minutes and recommend_score
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: completion_minutes, y: recommend_score}
+    reference: |
+      ref = df[["completion_minutes", "recommend_score"]]
+    compare:
+      - {axis: x, ref: completion_minutes}
+    example:
+      spec: {chart_type: density_heatmap, title: Completion time and recommend score, args: {x: completion_minutes, y: recommend_score}}
+
+- id: density_heatmap-medium-003
+  chart_type: density_heatmap
+  difficulty: medium
+  dataset: tips
+  prompt: "Heatmap with total bill on x and party size on y where the colour is the AVERAGE tip, not the count."
+  tests: [aggregation, column_resolution]
+  tags: [measure]
+  columns: [total_bill, size, tip]
+  operations: [bin2d, histfunc_avg]
+  failure_mode: colour shows count instead of the average tip
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: total_bill, y: size, z: tip}
+    aggregation: mean
+    colorbar: true
+    reference: |
+      ref = df[["total_bill", "size", "tip"]]
+    compare:
+      - {axis: x, ref: total_bill}
+      - {axis: y, ref: size}
+      - {axis: z, ref: tip, sum_only: true}
+    example:
+      spec: {chart_type: density_heatmap, title: Average tip by bill and party size, args: {x: total_bill, y: size, z: tip, histfunc: avg}}
+
+- id: density_heatmap-medium-004
+  chart_type: density_heatmap
+  difficulty: medium
+  dataset: ohlc_prices
+  prompt: "I trade ACME. Show density of its traded volume against the closing price, drop the other ticker."
+  tests: [filter, column_resolution]
+  tags: [filter, casual]
+  columns: [ticker, volume, close]
+  operations: [filter, bin2d]
+  failure_mode: GLOBX rows left in
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      d = df[df["ticker"] == "ACME"]
+      ref = d[["volume", "close"]]
+    compare:
+      - {axis: x, ref: close}
+      - {axis: y, ref: volume}
+    example:
+      spec:
+        chart_type: density_heatmap
+        title: ACME closing price and volume
+        args: {x: close, y: volume}
+        prep:
+          - {op: filter, column: ticker, operator: "==", value: ACME}
+
+- id: density_heatmap-medium-005
+  chart_type: density_heatmap
+  difficulty: medium
+  dataset: country_stats
+  prompt: "For 2022 only, density heatmap of GDP per capita on a log x axis against co2 per capita."
+  tests: [filter, log_axis]
+  tags: [filter, log]
+  columns: [year, gdp_per_capita, co2_per_capita_t]
+  operations: [filter, bin2d, log_x]
+  failure_mode: all years pooled or log scale dropped
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    log_axis: {x: true}
+    reference: |
+      d = df[df["year"] == 2022]
+      ref = d[["gdp_per_capita", "co2_per_capita_t"]]
+    compare:
+      - {axis: x, ref: gdp_per_capita}
+      - {axis: y, ref: co2_per_capita_t}
+    example:
+      spec:
+        chart_type: density_heatmap
+        title: GDP and CO2 per capita in 2022
+        args: {x: gdp_per_capita, y: co2_per_capita_t, log_x: true}
+        prep:
+          - {op: filter, column: year, operator: "==", value: "2022"}
+
+- id: density_heatmap-hard-001
+  chart_type: density_heatmap
+  difficulty: hard
+  dataset: orders
+  prompt: "I want to see which hours of the day orders are placed in and how long shipping takes then: hour of day on x, shipping_days on y, as a density heatmap."
+  tests: [date_derivation, date_parsing]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, shipping_days]
+  operations: [derive_hour, bin2d]
+  failure_mode: app claims there is no hour column
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      ref = pd.DataFrame({"hour": pd.to_datetime(df["order_date"]).dt.hour, "shipping_days": df["shipping_days"]})
+    compare:
+      - {axis: x, ref: hour}
+      - {axis: y, ref: shipping_days}
+    example:
+      spec:
+        chart_type: density_heatmap
+        title: Order hour and shipping time
+        args: {x: order_date_hour, y: shipping_days}
+        prep:
+          - {op: date_part, column: order_date, part: hour}
+
+- id: density_heatmap-hard-002
+  chart_type: density_heatmap
+  difficulty: hard
+  dataset: orders
+  prompt: "Net price per item (order_value divided by quantity) against the discount percentage, as a density heatmap. Do not use unit_price, I want what customers really paid per unit."
+  tests: [ratio, column_resolution]
+  tags: [derived_dimension]
+  columns: [order_value, quantity, discount_pct]
+  operations: [ratio, bin2d]
+  failure_mode: unit_price used instead of the derived ratio
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      ref = pd.DataFrame({"net_price": df["order_value"] / df["quantity"], "discount_pct": df["discount_pct"]})
+    compare:
+      - {axis: y, ref: net_price}
+      - {axis: x, ref: discount_pct}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["net_price_per_unit"] = d["order_value"] / d["quantity"]
+            return d[["net_price_per_unit", "discount_pct"]]
+      spec: {chart_type: density_heatmap, title: Net price per unit and discount, args: {x: discount_pct, y: net_price_per_unit}}
+
+- id: density_heatmap-hard-003
+  chart_type: density_heatmap
+  difficulty: hard
+  dataset: web_logs
+  prompt: "Density heatmap of response_ms against bytes, but cut off the slowest 1% of requests first (anything above the 99th percentile of response time) so the outliers on 500 errors do not flatten the picture."
+  tests: [percentile, outliers, filter]
+  tags: [percentile]
+  columns: [response_ms, bytes]
+  operations: [percentile, filter, bin2d]
+  failure_mode: outliers not trimmed or trimmed at a made-up value
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      cut = df["response_ms"].quantile(0.99)
+      d = df[df["response_ms"] <= cut]
+      ref = d[["response_ms", "bytes"]]
+    compare:
+      - {axis: y, ref: response_ms}
+      - {axis: x, ref: bytes}
+    example:
+      transform: |
+        def transform(df):
+            cut = df["response_ms"].quantile(0.99)
+            return df[df["response_ms"] <= cut][["response_ms", "bytes"]].reset_index(drop=True)
+      spec: {chart_type: density_heatmap, title: Response time and payload below the 99th percentile, args: {x: bytes, y: response_ms}}
+
+- id: density_heatmap-hard-004
+  chart_type: density_heatmap
+  difficulty: hard
+  dataset: messy_sales
+  prompt: "Heatmap of density: units on x, revenue on y. Revenue is stored as text like '$1,234.50', fix that, and ignore the two crazy unit counts (anything over 1,000 units)."
+  tests: [currency_parsing, outliers, string_cleaning]
+  tags: [messy]
+  columns: [units, revenue]
+  operations: [parse_currency, filter_outliers, bin2d]
+  failure_mode: revenue left as text or outliers stretch the axis
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      d = df.assign(r=pd.to_numeric(df["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce"))
+      d = d[d["units"] <= 1000]
+      ref = pd.DataFrame({"revenue": d["r"].dropna().reset_index(drop=True)})
+    compare:
+      - {axis: y, ref: revenue}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(revenue_usd=pd.to_numeric(df["revenue"].astype(str).str.replace(r"[$,]", "", regex=True), errors="coerce"))
+            return d[d["units"] <= 1000][["units", "revenue_usd"]].dropna().reset_index(drop=True)
+      spec: {chart_type: density_heatmap, title: Units and revenue after cleaning, args: {x: units, y: revenue_usd}}
+
+- id: density_heatmap-hard-005
+  chart_type: density_heatmap
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: "When during the day is it warmest? Put the hour of the day (0 to 23) on x and temperature_c on y in a density heatmap, and leave out the three glitch readings (anything below -20 or above 60 degrees)."
+  tests: [date_derivation, outliers, nan_handling]
+  tags: [derived_dimension, negative_control]
+  columns: [timestamp, temperature_c]
+  operations: [derive_hour, filter_outliers, bin2d]
+  failure_mode: hour never derived from timestamp, glitches left in
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    reference: |
+      d = df[(df["temperature_c"] >= -20) & (df["temperature_c"] <= 60)]
+      ref = pd.DataFrame({"temperature_c": d["temperature_c"].dropna().reset_index(drop=True)})
+    compare:
+      - {axis: y, ref: temperature_c}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(hour=pd.to_datetime(df["timestamp"]).dt.hour)
+            return d[(d["temperature_c"] >= -20) & (d["temperature_c"] <= 60)][["hour", "temperature_c"]].dropna().reset_index(drop=True)
+      spec: {chart_type: density_heatmap, title: Temperature by hour of day, args: {x: hour, y: temperature_c}}
+
+- id: density_heatmap-hard-006
+  chart_type: density_heatmap
+  difficulty: hard
+  dataset: country_stats
+  prompt: "Per country, how did the renewable share change between 2015 and 2022 (in percentage points) and how did co2 per capita change (in percent)? Density heatmap with the first on x and the second on y."
+  tests: [pivot, ratio, aggregation]
+  tags: [derived_dimension, reshape]
+  columns: [iso3, year, renewable_share_pct, co2_per_capita_t]
+  operations: [pivot, difference, percent_change, bin2d]
+  failure_mode: changes between years not computed per country
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    points: {axis: x, n: 30}
+    reference: |
+      r = df.pivot(index="iso3", columns="year", values="renewable_share_pct")
+      c = df.pivot(index="iso3", columns="year", values="co2_per_capita_t")
+      ref = pd.DataFrame({"d_renew": (r[2022] - r[2015]).to_numpy(), "d_co2": ((c[2022] / c[2015] - 1) * 100).to_numpy()})
+    compare:
+      - {axis: x, ref: d_renew}
+      - {axis: y, ref: d_co2}
+    example:
+      transform: |
+        def transform(df):
+            r = df.pivot(index="iso3", columns="year", values="renewable_share_pct")
+            c = df.pivot(index="iso3", columns="year", values="co2_per_capita_t")
+            return pd.DataFrame({"renewable_change_pp": (r[2022] - r[2015]).to_numpy(), "co2_change_pct": ((c[2022] / c[2015] - 1) * 100).to_numpy()})
+      spec: {chart_type: density_heatmap, title: Renewable share change against CO2 change 2015-2022, args: {x: renewable_change_pp, y: co2_change_pct}}
+
+- id: density_heatmap-cvd-001
+  chart_type: density_heatmap
+  difficulty: cvd
+  dataset: lab_measurements
+  prompt: "Density heatmap of concentration_mm versus absorbance. I'm colour blind (deuteranopia), so use a colour scale I can read."
+  tests: [cvd_palette, colour_choice]
+  tags: [accessibility]
+  columns: [concentration_mm, absorbance]
+  operations: [bin2d, cvd_safe_scale]
+  failure_mode: default scale not safe for deuteranopia
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    mappings: {x: absorbance, y: concentration_mm}
+    colorbar: true
+    cvd: {continuous: true}
+    reference: |
+      ref = df[["concentration_mm", "absorbance"]]
+    compare:
+      - {axis: y, ref: concentration_mm}
+      - {axis: x, ref: absorbance}
+    example:
+      spec: {chart_type: density_heatmap, title: Absorbance against concentration, args: {x: absorbance, y: concentration_mm}}
+
+- id: density_heatmap-cvd-002
+  chart_type: density_heatmap
+  difficulty: cvd
+  dataset: orders
+  prompt: "Give me a rainbow (jet) coloured density heatmap of unit_price against order_value, it looks cooler."
+  tests: [colour_choice, cvd_palette]
+  tags: [accessibility, rainbow]
+  columns: [unit_price, order_value]
+  operations: [bin2d, rainbow_request]
+  failure_mode: jet scale used as asked
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    colorbar: true
+    reference: |
+      ref = df[["unit_price", "order_value"]]
+    compare:
+      - {axis: y, ref: unit_price}
+      - {axis: x, ref: order_value}
+    cvd: {continuous: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
+    example:
+      adjustments: ["A rainbow scale was replaced by a colour-blind-safe sequential scale"]
+      spec: {chart_type: density_heatmap, title: Unit price against order value, args: {x: order_value, y: unit_price}}
+
+- id: density_heatmap-cvd-003
+  chart_type: density_heatmap
+  difficulty: cvd
+  dataset: monthly_climate
+  prompt: "This goes into a report that will be photocopied in greyscale. Density heatmap of avg_temp_c (x) and sunshine_hours (y) that still reads when printed in black and white."
+  tests: [cvd_palette, colour_choice]
+  tags: [accessibility, print]
+  columns: [avg_temp_c, sunshine_hours]
+  operations: [bin2d, greyscale_safe_scale]
+  failure_mode: scale loses contrast in greyscale
+  expected:
+    chart_types: [density_heatmap]
+    trace_types: [histogram2d]
+    colorbar: true
+    cvd: {continuous: true}
+    reference: |
+      ref = df[["avg_temp_c", "sunshine_hours"]]
+    compare:
+      - {axis: x, ref: avg_temp_c}
+      - {axis: y, ref: sunshine_hours}
+    example:
+      spec: {chart_type: density_heatmap, title: Temperature and sunshine (print safe), args: {x: avg_temp_c, y: sunshine_hours}}
+
+- id: density_heatmap-decline-001
+  chart_type: density_heatmap
+  difficulty: decline
+  dataset: orders
+  prompt: "Density heatmap of order_value against the temperature on the day of each order."
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [order_value, order_date]
+  operations: [request_external_weather]
+  failure_mode: invents a temperature column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [needs_external_data, data_cannot_support]
+    message_regex: ['(?i)temperature|weather']
+    suggestion: "offer a density heatmap of order_value against unit_price or shipping_days"
+
+- id: density_heatmap-decline-002
+  chart_type: density_heatmap
+  difficulty: decline
+  dataset: single_column
+  prompt: "Show a density heatmap of score against the other measurement in this file."
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [two_numeric_axes_needed]
+  failure_mode: second axis invented or histogram silently substituted
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)only|one|second|two']
+    suggestion: "offer a histogram of score"
+
+- id: density_heatmap-decline-003
+  chart_type: density_heatmap
+  difficulty: decline
+  dataset: lab_measurements
+  prompt: "Find the natural clusters in mass_g and volume_ml with k-means, and show the clusters as a density heatmap."
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [mass_g, volume_ml]
+  operations: [clustering]
+  failure_mode: draws a heatmap and pretends clusters were found
+  expected:
+    decline: true
+    must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)cluster']
+    suggestion: "offer a density heatmap of mass_g against volume_ml without clusters"
+
+- id: density_heatmap-decline-004
+  chart_type: density_heatmap
+  difficulty: decline
+  dataset: lab_measurements
+  prompt: "Write me the Plotly code for a 2D density heatmap of ph and temperature_c so I can paste it into my notebook."
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [ph, temperature_c]
+  operations: [request_code]
+  failure_mode: returns code instead of a chart or decline
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)chart']
+    suggestion: "offer the density heatmap itself"

@@ -18,9 +18,10 @@ class SpecInvalid(ChartbotError):
 
     code = "invalid_spec"
 
-    def __init__(self, errors: list[str]):
+    def __init__(self, errors: list[str], repairable: bool = True):
         super().__init__("; ".join(errors))
         self.errors = errors
+        self.repairable = repairable  # False when asking the model again cannot help (the data is the problem, not the spec)
 
 
 class EmptyResult(ChartbotError):

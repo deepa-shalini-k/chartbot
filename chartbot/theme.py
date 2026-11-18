@@ -3,6 +3,7 @@
 Everything about colour lives here: the palettes, how user colours are resolved and filled out, what to do when there are too
 many categories for colour alone, and the safety net in apply_layout that no figure can slip past.
 """
+import colorsys
 import re
 from dataclasses import dataclass
 
@@ -313,6 +314,34 @@ def named_scale(colors: list[str] | None) -> str | None:
         return name
     except ValueError:
         return None
+
+
+UNSAFE_SCALES = {"jet", "rainbow", "hsv", "turbo", "rdylgn", "bluered", "picnic", "portland", "electric", "spectral"}
+
+
+def unsafe_palette_note(colors: list[str] | None) -> str | None:
+    """Policy P1: when the user's own words ask for a palette that colour-blind readers cannot use (a rainbow scale such as jet, or red and
+    green together), the app draws it as asked and says so. Returns the sentence for the chart's notes, or None."""
+    if not colors:
+        return None
+    scale = named_scale(colors)
+    if scale:
+        if scale.lower().removesuffix("_r") in UNSAFE_SCALES:
+            return (f"The {scale} colour scale is drawn as you asked. Its colours are hard to tell apart with colour-blindness and its "
+                    "lightness is uneven; Viridis or Cividis would be safer if the chart is shared widely.")
+        return None
+    hues = []
+    for colour in colors:
+        rgb = parse_colour(resolve_colour(colour))
+        if rgb:
+            hue, saturation, _ = colorsys.rgb_to_hsv(*(v / 255 for v in rgb))
+            hues.append((hue, saturation))
+    red = any((h <= 0.04 or h >= 0.96) and s >= 0.5 for h, s in hues)
+    green = any(0.2 <= h <= 0.45 and s >= 0.4 for h, s in hues)
+    if red and green:
+        return ("The red and green you asked for are drawn as given. About one reader in twelve with colour-blindness cannot tell them "
+                "apart, so the shapes, labels or positions should carry the meaning too.")
+    return None
 
 
 def split_valid_colours(colors: list[str] | None) -> tuple[list[str] | None, list[str]]:

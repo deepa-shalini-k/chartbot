@@ -1,0 +1,207 @@
+# bar. Holdout cases (7). Different datasets or columns than the dev cases, and a different voice. Never used to tune prompts.
+- id: bar-holdout-easy-001
+  chart_type: bar
+  difficulty: easy
+  dataset: iris
+  prompt: "average petal_length for each species, bars"
+  tests: [aggregation, column_resolution]
+  tags: [terse]
+  columns: [species, petal_length]
+  operations: [group_by, mean]
+  failure_mode: all 150 flowers drawn as bars
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: species, y: petal_length}
+    aggregation: mean
+    points: {axis: x, unique: 3}
+    reference: |
+      ref = df.groupby("species", as_index=False)["petal_length"].mean()
+    compare:
+      - {axis: y, ref: petal_length}
+    example:
+      spec:
+        chart_type: bar
+        title: Average petal length by species
+        args: {x: species, y: petal_length}
+        prep:
+          - op: group_by
+            by: [species]
+            agg:
+              - {column: petal_length, func: mean}
+
+- id: bar-holdout-easy-002
+  chart_type: bar
+  difficulty: easy
+  dataset: conversion_funnel
+  prompt: "Plot users against stage as a bar chart, adding up all channels and months."
+  tests: [aggregation, column_resolution]
+  tags: [imperative]
+  columns: [stage, users]
+  operations: [group_by, sum]
+  failure_mode: only the first month or channel shown
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: stage, y: users}
+    aggregation: sum
+    points: {axis: x, unique: 5}
+    reference: |
+      ref = df.groupby("stage", as_index=False)["users"].sum()
+    compare:
+      - {axis: y, ref: users}
+      - {axis: x, ref: stage, kind: labels}
+    example:
+      spec:
+        chart_type: bar
+        title: Total users by stage
+        args: {x: stage, y: users}
+        prep:
+          - op: group_by
+            by: [stage]
+            agg:
+              - {column: users, func: sum}
+
+- id: bar-holdout-medium-001
+  chart_type: bar
+  difficulty: medium
+  dataset: country_stats
+  prompt: "Mean income per head across the continents in 2019, as a bar chart."
+  tests: [synonym_resolution, filter, aggregation]
+  tags: [synonym, loose_reference]
+  columns: [continent, year, gdp_per_capita]
+  operations: [filter, group_by, mean]
+  failure_mode: income per head not mapped to gdp_per_capita, or all years averaged
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {x: continent, y: gdp_per_capita}
+    aggregation: mean
+    points: {axis: x, unique: 6}
+    reference: |
+      d = df[df["year"] == 2019]
+      ref = d.groupby("continent", as_index=False)["gdp_per_capita"].mean()
+    compare:
+      - {axis: y, ref: gdp_per_capita}
+      - {axis: x, ref: continent, kind: labels}
+    example:
+      spec:
+        chart_type: bar
+        title: Mean GDP per capita by continent in 2019
+        args: {x: continent, y: gdp_per_capita}
+        prep:
+          - {op: filter, column: year, operator: "==", value: "2019"}
+          - op: group_by
+            by: [continent]
+            agg:
+              - {column: gdp_per_capita, func: mean}
+
+- id: bar-holdout-medium-002
+  chart_type: bar
+  difficulty: medium
+  dataset: lab_measurements
+  prompt: "Only the group C samples, please: what is the average ph in every batch?"
+  tests: [filter, aggregation, column_resolution]
+  tags: [polite]
+  columns: [group, batch, ph]
+  operations: [filter, group_by, mean]
+  failure_mode: other groups included
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    mappings: {y: ph}
+    aggregation: mean
+    reference: |
+      d = df[df["group"] == "C"]
+      ref = d.groupby("batch", as_index=False)["ph"].mean()
+    compare:
+      - {axis: y, ref: ph}
+    example:
+      spec:
+        chart_type: bar
+        title: Average pH per batch for group C
+        args: {x: batch, y: ph}
+        prep:
+          - {op: filter, column: group, operator: "==", value: C}
+          - op: group_by
+            by: [batch]
+            agg:
+              - {column: ph, func: mean}
+
+- id: bar-holdout-hard-001
+  chart_type: bar
+  difficulty: hard
+  dataset: web_logs
+  prompt: "Ops wants to know which weekday is busiest. Hits per weekday from the server log, Monday through Sunday."
+  tests: [date_derivation, aggregation, category_order]
+  tags: [derived_dimension, audience]
+  columns: [timestamp, user_id]
+  operations: [derive_weekday, count, group_by]
+  failure_mode: claims there is no weekday column
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    derived: [[weekday, weekday_name]]
+    aggregation: count
+    axis_order:
+      - {axis: x, labels: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]}
+    reference: |
+      d = df.copy()
+      d["dow"] = pd.to_datetime(d["timestamp"]).dt.dayofweek
+      ref = d.groupby("dow", as_index=False).size().rename(columns={"size": "hits"})
+    compare:
+      - {axis: y, ref: hits}
+    example:
+      spec:
+        chart_type: bar
+        title: Hits by weekday
+        args: {x: timestamp_weekday_name, y: user_id}
+        prep:
+          - {op: date_part, column: timestamp, part: weekday_name}
+          - op: group_by
+            by: [timestamp_weekday_name]
+            agg:
+              - {column: user_id, func: count}
+
+- id: bar-holdout-hard-002
+  chart_type: bar
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: "fault rate per sensor = % of its readings whose status is WARN or FAULT"
+  tests: [ratio, aggregation]
+  tags: [derived_dimension, jargon]
+  columns: [sensor_id, status]
+  operations: [ratio, group_by]
+  failure_mode: says there is no fault rate column
+  expected:
+    chart_types: [bar]
+    trace_types: [bar]
+    points: {axis: x, unique: 3}
+    reference: |
+      ref = df.groupby("sensor_id", as_index=False).agg(rate=("status", lambda s: (s != "OK").mean() * 100))
+    compare:
+      - {axis: y, ref: rate}
+      - {axis: x, ref: sensor_id, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            return df.groupby("sensor_id", as_index=False).agg(fault_rate_pct=("status", lambda s: (s != "OK").mean() * 100))
+      spec: {chart_type: bar, title: Share of WARN or FAULT readings by sensor, args: {x: sensor_id, y: fault_rate_pct}}
+
+- id: bar-holdout-decline-001
+  chart_type: bar
+  difficulty: decline
+  dataset: empty_file
+  prompt: "bar chart of value by id"
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [id, value]
+  operations: [request_chart_of_empty_file]
+  failure_mode: crashes or draws an empty chart
+  expected:
+    decline: true
+    must_not_render_chart: true
+    allow_error: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)empty|no data rows|header']
+    suggestion: "ask the user to upload a file with data rows"

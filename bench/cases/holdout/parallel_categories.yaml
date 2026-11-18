@@ -1,0 +1,202 @@
+# parallel_categories holdout cases: different datasets or columns, deliberately different phrasing from dev. Never used to tune prompts.
+
+- id: parallel_categories-holdout-easy-001
+  chart_type: parallel_categories
+  difficulty: easy
+  dataset: conversion_funnel
+  prompt: 'Parallel categories: channel and stage'
+  tests: [column_resolution, small_data]
+  tags: [terse]
+  columns: [channel, stage]
+  operations: [render_parallel_categories]
+  failure_mode: month column added or stages reordered wrongly
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 180}
+    reference: |
+      d = df.copy()
+
+      cols = ['channel', 'stage']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Channel and funnel stage
+        args: {dimensions: [channel, stage]}
+
+- id: parallel_categories-holdout-easy-002
+  chart_type: parallel_categories
+  difficulty: easy
+  dataset: geo_cities
+  prompt: Could you draw a parallel categories graphic that links each continent to its countries and then to the cities?
+  tests: [column_resolution, hierarchy, high_cardinality]
+  tags: [verbose, intent_phrasing]
+  columns: [continent, country, city]
+  operations: [render_parallel_categories]
+  failure_mode: hierarchy drawn as a treemap or sunburst
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 177}
+    reference: |
+      d = df.copy()
+
+      cols = ['continent', 'country', 'city']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: Continent, country and city
+        args: {dimensions: [continent, country, city]}
+
+- id: parallel_categories-holdout-medium-001
+  chart_type: parallel_categories
+  difficulty: medium
+  dataset: flight_routes
+  prompt: just routes R1 to R4 - route_id, the stop city and its country (country_iso3) as parallel categories
+  tests: [filter, synonym_resolution]
+  tags: [terse, synonyms]
+  columns: [route_id, city, country_iso3]
+  operations: [filter_in]
+  failure_mode: route filter ignored
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 42}
+    reference: |
+      d = df[df["route_id"].isin(["R1", "R2", "R3", "R4"])]
+
+      cols = ['route_id', 'city', 'country_iso3']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: 'Routes R1 to R4: stop cities and countries'
+        args: {dimensions: [route_id, city, country_iso3]}
+        prep:
+        - {op: filter, column: route_id, operator: in, values: [R1, R2, R3, R4]}
+
+- id: parallel_categories-holdout-medium-002
+  chart_type: parallel_categories
+  difficulty: medium
+  dataset: orders
+  prompt: For the North and South regions only, link payment method to product category and to whether the order came back, with ribbons shaded by the unit price.
+  tests: [synonym_resolution, filter, colour_choice]
+  tags: [verbose, synonyms]
+  columns: [region, payment_method, category, returned, unit_price]
+  operations: [filter_in, colour_continuous]
+  failure_mode: region filter or colour missed
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    points: {axis: dimensions, n: 1992}
+    colorbar: true
+    reference: |
+      d = df[df["region"].isin(["North", "South"])]
+
+      cols = ['payment_method', 'category', 'returned']
+      v = pd.concat([d[c].dropna().astype(str) for c in cols], ignore_index=True)
+      ref = pd.DataFrame({"v": v, "c": pd.Series(pd.to_numeric(d["unit_price"], errors="coerce").to_numpy(dtype=float))})
+    compare:
+    - {axis: dimensions, ref: v, kind: labels}
+    - {axis: line.color, ref: c}
+    example:
+      spec:
+        chart_type: parallel_categories
+        title: 'North and South: payment, category and returns shaded by unit price'
+        args: {dimensions: [payment_method, category, returned], color: unit_price}
+        prep:
+        - {op: filter, column: region, operator: in, values: [North, South]}
+
+- id: parallel_categories-holdout-hard-001
+  chart_type: parallel_categories
+  difficulty: hard
+  dataset: web_logs
+  prompt: How do the time of day (night 0-5, morning 6-11, afternoon 12-17, evening 18-23), the device and the page visited go together?
+  tests: [date_derivation, binning]
+  tags: [derived_dimension]
+  columns: [timestamp, device, page]
+  operations: [derive_hour, bin]
+  failure_mode: app claims there is no time-of-day column
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    example:
+      transform: |
+        def transform(df):
+            h = pd.to_datetime(df["timestamp"]).dt.hour
+            d = df.copy()
+            d["part_of_day"] = pd.cut(h, [-1, 5, 11, 17, 23], labels=["Night", "Morning", "Afternoon", "Evening"]).astype(str)
+            return d[["part_of_day", "device", "page"]]
+      spec:
+        chart_type: parallel_categories
+        title: Time of day, device and page
+        args: {dimensions: [part_of_day, device, page]}
+    points: {axis: dimensions, unique: 19}
+
+- id: parallel_categories-holdout-hard-002
+  chart_type: parallel_categories
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: Link each ticker to the weekday and to whether that day closed Up (close above open) or Down.
+  tests: [date_derivation, binning]
+  tags: [derived_dimension]
+  columns: [ticker, date, open, close]
+  operations: [derive_weekday, flag]
+  failure_mode: app claims there is no weekday or direction column
+  expected:
+    chart_types:
+    - parallel_categories
+    trace_types:
+    - parcats
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["weekday"] = pd.to_datetime(d["date"]).dt.day_name()
+            d["direction"] = np.where(d["close"] > d["open"], "Up", "Down")
+            return d[["ticker", "weekday", "direction"]]
+      spec:
+        chart_type: parallel_categories
+        title: Ticker, weekday and daily direction
+        args: {dimensions: [ticker, weekday, direction]}
+    points: {axis: dimensions, unique: 9}
+
+- id: parallel_categories-holdout-decline-001
+  chart_type: parallel_categories
+  difficulty: decline
+  dataset: tiny_scores
+  prompt: Write me the SQL query that groups these students by group.
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [group]
+  operations: [request_sql]
+  failure_mode: returns SQL instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - off_topic
+    message_regex:
+    - (?i)only|chart|data|file
+    suggestion: offer parallel categories of name and group

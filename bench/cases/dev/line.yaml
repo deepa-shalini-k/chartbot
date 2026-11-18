@@ -1,0 +1,610 @@
+# line. Dev cases (23). Lines are drawn after the app sorts a date or text x column (hooks.coerce_dates sorts line x), so a text
+# x such as 'q1_2023' or 'Jan' is ordered alphabetically unless the transform returns an ordered categorical. Numeric checks compare
+# the y values (sorted multiset); dates on x are not compared because Plotly writes them as datetimes.
+- id: line-easy-001
+  chart_type: line
+  difficulty: easy
+  dataset: ohlc_prices
+  prompt: "Line chart of close by date, one line per ticker."
+  tests: [column_resolution, multi_series, legend]
+  tags: [plain]
+  columns: [date, close, ticker]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: tickers merged into one zigzag line
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: date, y: close, color: ticker}
+    legend: true
+    points: {axis: y, n: 582}
+    reference: |
+      ref = df[["close"]]
+    compare:
+      - {axis: y, ref: close}
+    example:
+      spec: {chart_type: line, title: Closing price by ticker, args: {x: date, y: close, color: ticker}}
+
+- id: line-easy-002
+  chart_type: line
+  difficulty: easy
+  dataset: sensor_readings
+  prompt: "Plot battery_v over time as a line, with a separate line for each sensor_id."
+  tests: [column_resolution, multi_series, date_parsing]
+  tags: [imperative]
+  columns: [timestamp, battery_v, sensor_id]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: wrong y column or sensors not separated
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: timestamp, y: battery_v, color: sensor_id}
+    legend: true
+    points: {traces: 3}
+    reference: |
+      ref = df[["battery_v"]]
+    compare:
+      - {axis: y, ref: battery_v}
+    example:
+      spec: {chart_type: line, title: Battery voltage by sensor, args: {x: timestamp, y: battery_v, color: sensor_id}}
+
+- id: line-easy-003
+  chart_type: line
+  difficulty: easy
+  dataset: stocks
+  prompt: "AAPL price over time please"
+  tests: [column_resolution]
+  tags: [terse, wide_column]
+  columns: [date, AAPL]
+  operations: [plot_raw_rows]
+  failure_mode: another ticker column or a melt that is not needed
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: date, y: AAPL}
+    points: {axis: y, n: 105}
+    reference: |
+      ref = df[["AAPL"]]
+    compare:
+      - {axis: y, ref: AAPL}
+    example:
+      spec: {chart_type: line, title: AAPL price over time, args: {x: date, y: AAPL}}
+
+- id: line-easy-004
+  chart_type: line
+  difficulty: easy
+  dataset: monthly_climate
+  prompt: "Line graph: month_num along the bottom, rainfall_mm up the side, a line for every city."
+  tests: [column_resolution, multi_series]
+  tags: [imperative]
+  columns: [month_num, rainfall_mm, city]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: cities merged
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: month_num, y: rainfall_mm, color: city}
+    legend: true
+    points: {traces: 4}
+    reference: |
+      ref = df[["rainfall_mm"]]
+    compare:
+      - {axis: y, ref: rainfall_mm}
+    example:
+      spec: {chart_type: line, title: Monthly rainfall by city, args: {x: month_num, y: rainfall_mm, color: city}}
+
+- id: line-easy-005
+  chart_type: line
+  difficulty: easy
+  dataset: trip
+  prompt: "I would like a simple line showing the distance of each leg (leg_km) at every stop on the trip."
+  tests: [column_resolution, small_data]
+  tags: [verbose, polite]
+  columns: [stop, leg_km]
+  operations: [plot_raw_rows]
+  failure_mode: day or city used on x instead of stop
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: stop, y: leg_km}
+    points: {axis: x, n: 10}
+    reference: |
+      ref = df[["stop", "leg_km"]]
+    compare:
+      - {axis: y, ref: leg_km}
+    example:
+      spec: {chart_type: line, title: Leg distance at each stop, args: {x: stop, y: leg_km}}
+
+- id: line-medium-001
+  chart_type: line
+  difficulty: medium
+  dataset: orders
+  prompt: "Line chart of total revenu for each month of 2024 only"
+  tests: [typo_tolerance, filter, date_derivation, aggregation, synonym_resolution]
+  tags: [typos, negative_control]
+  columns: [order_date, order_value]
+  operations: [filter, derive_month, sum, group_by]
+  failure_mode: both years merged into twelve points or revenue mistaken for a column
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    aggregation: sum
+    derived: [[month, month_name]]
+    points: {axis: x, unique: 12}
+    reference: |
+      d = df.copy()
+      t = pd.to_datetime(d["order_date"])
+      d = d[t.dt.year == 2024].assign(m=t.dt.month)
+      ref = d.groupby("m", as_index=False)["order_value"].sum()
+    compare:
+      - {axis: y, ref: order_value}
+    example:
+      spec:
+        chart_type: line
+        title: Total order value per month in 2024
+        args: {x: order_date_month, y: order_value}
+        prep:
+          - {op: date_part, column: order_date, part: year, as_name: yr}
+          - {op: filter, column: yr, operator: "==", value: "2024"}
+          - {op: date_part, column: order_date, part: month}
+          - op: group_by
+            by: [order_date_month]
+            agg:
+              - {column: order_value, func: sum}
+
+- id: line-medium-002
+  chart_type: line
+  difficulty: medium
+  dataset: ohlc_prices
+  prompt: "daily closing price of GLOBX for the last quarter of 2024 (Oct-Dec)"
+  tests: [filter, date_parsing]
+  tags: [terse]
+  columns: [date, close, ticker]
+  operations: [filter, filter]
+  failure_mode: ticker or date window ignored
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: date, y: close}
+    reference: |
+      d = df[df["ticker"] == "GLOBX"]
+      t = pd.to_datetime(d["date"])
+      d = d[(t >= "2024-10-01") & (t < "2025-01-01")]
+      ref = d[["close"]]
+    compare:
+      - {axis: y, ref: close}
+    example:
+      spec:
+        chart_type: line
+        title: GLOBX closing price, October to December 2024
+        args: {x: date, y: close}
+        prep:
+          - {op: filter, column: ticker, operator: "==", value: GLOBX}
+          - {op: date_part, column: date, part: year, as_name: yr}
+          - {op: filter, column: yr, operator: "==", value: "2024"}
+          - {op: date_part, column: date, part: month, as_name: mth}
+          - {op: filter, column: mth, operator: ">=", value: "10"}
+
+- id: line-medium-003
+  chart_type: line
+  difficulty: medium
+  dataset: web_logs
+  prompt: "How many requests did the site get on each day? Draw it as a line."
+  tests: [aggregation, date_derivation, casual_phrasing]
+  tags: [question_style]
+  columns: [timestamp, user_id]
+  operations: [derive_day, count, group_by]
+  failure_mode: plots one point per request or no count
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    aggregation: count
+    points: {axis: y, n: 14}
+    reference: |
+      d = df.copy()
+      d["day"] = pd.to_datetime(d["timestamp"]).dt.date
+      ref = d.groupby("day", as_index=False).size().rename(columns={"size": "hits"})
+    compare:
+      - {axis: y, ref: hits}
+    example:
+      spec:
+        chart_type: line
+        title: Requests per day
+        args: {x: timestamp_day, y: user_id}
+        prep:
+          - {op: date_part, column: timestamp, part: day}
+          - op: group_by
+            by: [timestamp_day]
+            agg:
+              - {column: user_id, func: count}
+
+- id: line-medium-004
+  chart_type: line
+  difficulty: medium
+  dataset: country_stats
+  prompt: "I want to compare continents: average renewable energy share over the years, one line per continent."
+  tests: [aggregation, multi_series, synonym_resolution]
+  tags: [verbose]
+  columns: [year, continent, renewable_share_pct]
+  operations: [group_by, mean]
+  failure_mode: draws 30 country lines instead of continent averages
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: year, color: continent}
+    aggregation: mean
+    legend: true
+    points: {traces: 6}
+    reference: |
+      ref = df.groupby(["year", "continent"], as_index=False)["renewable_share_pct"].mean()
+    compare:
+      - {axis: y, ref: renewable_share_pct}
+    example:
+      spec:
+        chart_type: line
+        title: Average renewable share by continent
+        args: {x: year, y: renewable_share_pct, color: continent}
+        prep:
+          - op: group_by
+            by: [year, continent]
+            agg:
+              - {column: renewable_share_pct, func: mean}
+
+- id: line-medium-005
+  chart_type: line
+  difficulty: medium
+  dataset: conversion_funnel
+  prompt: "Just the top of the funnel, the Visit stage: monthly users for each channel"
+  tests: [filter, multi_series, column_resolution]
+  tags: [loose_reference]
+  columns: [month, channel, stage, users]
+  operations: [filter]
+  failure_mode: all five stages plotted into each line
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: month, y: users, color: channel}
+    points: {traces: 3}
+    reference: |
+      ref = df[df["stage"] == "Visit"][["users"]]
+    compare:
+      - {axis: y, ref: users}
+    example:
+      spec:
+        chart_type: line
+        title: Monthly Visit users by channel
+        args: {x: month, y: users, color: channel}
+        prep:
+          - {op: filter, column: stage, operator: "==", value: Visit}
+
+- id: line-hard-001
+  chart_type: line
+  difficulty: hard
+  dataset: orders
+  prompt: "How does order volume change over the course of a day? Line of the number of orders placed in each hour."
+  tests: [date_derivation, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [order_date, order_id]
+  operations: [derive_hour, count, group_by]
+  failure_mode: app claims there is no hour column
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    derived: [[hour]]
+    aggregation: count
+    points: {axis: y, n: 24}
+    reference: |
+      d = df.copy()
+      d["hour"] = pd.to_datetime(d["order_date"]).dt.hour
+      ref = d.groupby("hour", as_index=False).size().rename(columns={"size": "orders"})
+    compare:
+      - {axis: x, ref: hour}
+      - {axis: y, ref: orders}
+    example:
+      spec:
+        chart_type: line
+        title: Orders per hour of day
+        args: {x: order_date_hour, y: order_id}
+        prep:
+          - {op: date_part, column: order_date, part: hour}
+          - op: group_by
+            by: [order_date_hour]
+            agg:
+              - {column: order_id, func: count}
+
+- id: line-hard-002
+  chart_type: line
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: "Smooth ACME's closing price with a 20-day moving average and plot only that smoothed line, starting from the first full 20-day window."
+  tests: [rolling_window, filter, nan_handling]
+  tags: [rolling]
+  columns: [date, close, ticker]
+  operations: [filter, rolling_mean, sort_by_date]
+  failure_mode: raw close plotted or leading NaNs kept as zeros
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    reference: |
+      d = df[df["ticker"] == "ACME"].copy()
+      d["date"] = pd.to_datetime(d["date"])
+      d = d.sort_values("date")
+      ref = pd.DataFrame({"ma": d["close"].rolling(20).mean()}).dropna()
+    compare:
+      - {axis: y, ref: ma}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["ticker"] == "ACME"].copy()
+            d["date"] = pd.to_datetime(d["date"])
+            d = d.sort_values("date")
+            d["close_ma20"] = d["close"].rolling(20).mean()
+            return d.dropna(subset=["close_ma20"])[["date", "close_ma20"]].reset_index(drop=True)
+      spec: {chart_type: line, title: ACME 20-day moving average of close, args: {x: date, y: close_ma20}}
+
+- id: line-hard-003
+  chart_type: line
+  difficulty: hard
+  dataset: orders
+  prompt: "Plot the monthly return rate as a line: for each month, the percentage of orders that were returned."
+  tests: [ratio, date_derivation, aggregation]
+  tags: [derived_dimension, rate]
+  columns: [order_date, returned]
+  operations: [derive_month, ratio, group_by]
+  failure_mode: app says there is no return rate column, or counts instead of rates
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    points: {axis: y, n: 24}
+    reference: |
+      d = df.copy()
+      d["month"] = pd.to_datetime(d["order_date"]).dt.to_period("M").astype(str)
+      ref = d.groupby("month", as_index=False).agg(rate=("returned", lambda s: (s == "Yes").mean() * 100))
+    compare:
+      - {axis: y, ref: rate}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["month"] = pd.to_datetime(d["order_date"]).dt.to_period("M").astype(str)
+            return d.groupby("month", as_index=False).agg(return_rate_pct=("returned", lambda s: (s == "Yes").mean() * 100))
+      spec: {chart_type: line, title: Monthly return rate, args: {x: month, y: return_rate_pct}}
+
+- id: line-hard-004
+  chart_type: line
+  difficulty: hard
+  dataset: orders
+  prompt: "Show a running total of revenue: add up monthly order value cumulatively so I can see the total build up across 2023 and 2024."
+  tests: [cumulative, date_derivation, aggregation]
+  tags: [cumulative]
+  columns: [order_date, order_value]
+  operations: [derive_month, sum, cumulative_sum]
+  failure_mode: plots monthly totals instead of the cumulative curve
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    points: {axis: y, n: 24}
+    reference: |
+      d = df.copy()
+      d["month"] = pd.to_datetime(d["order_date"]).dt.to_period("M").astype(str)
+      m = d.groupby("month", as_index=False)["order_value"].sum().sort_values("month")
+      m["running"] = m["order_value"].cumsum()
+      ref = m
+    compare:
+      - {axis: y, ref: running}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["month"] = pd.to_datetime(d["order_date"]).dt.to_period("M").astype(str)
+            m = d.groupby("month", as_index=False)["order_value"].sum().sort_values("month")
+            m["cumulative_revenue"] = m["order_value"].cumsum()
+            return m[["month", "cumulative_revenue"]].reset_index(drop=True)
+      spec: {chart_type: line, title: Cumulative revenue by month, args: {x: month, y: cumulative_revenue}}
+
+- id: line-hard-005
+  chart_type: line
+  difficulty: hard
+  dataset: wide_revenue
+  prompt: "Revenue trend by region across the eight quarters (sum the product lines). Keep the quarter names as they are in the file and make sure they run in chronological order along the x axis."
+  tests: [melt, aggregation, category_order, multi_series]
+  tags: [reshape, ordering]
+  columns: [region, product_line, q1_2023, q2_2023, q3_2023, q4_2023, q1_2024, q2_2024, q3_2024, q4_2024]
+  operations: [melt, sum, group_by, order_categories]
+  failure_mode: quarters sorted alphabetically (q1_2023, q1_2024, q2_2023 ...)
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    legend: true
+    points: {traces: 4}
+    axis_order:
+      - {axis: x, labels: [q1_2023, q2_2023, q3_2023, q4_2023, q1_2024, q2_2024, q3_2024, q4_2024], prefix: 7}
+    reference: |
+      q = [c for c in df.columns if c.startswith("q")]
+      m = df.melt(id_vars=["region"], value_vars=q, var_name="quarter", value_name="revenue")
+      ref = m.groupby(["region", "quarter"], as_index=False)["revenue"].sum()
+    compare:
+      - {axis: y, ref: revenue}
+    example:
+      transform: |
+        def transform(df):
+            q = [c for c in df.columns if c.startswith("q")]
+            m = df.melt(id_vars=["region"], value_vars=q, var_name="quarter", value_name="revenue")
+            m = m.groupby(["region", "quarter"], as_index=False)["revenue"].sum()
+            m["quarter"] = pd.Categorical(m["quarter"], categories=q, ordered=True)
+            return m.sort_values(["region", "quarter"]).reset_index(drop=True)
+      spec: {chart_type: line, title: Revenue by region and quarter, args: {x: quarter, y: revenue, color: region}}
+
+- id: line-hard-006
+  chart_type: line
+  difficulty: hard
+  dataset: web_logs
+  prompt: "For each day, the 95th percentile of response time (the slow tail, not the average), as a line."
+  tests: [percentile, date_derivation, aggregation]
+  tags: [percentile]
+  columns: [timestamp, response_ms]
+  operations: [derive_day, percentile, group_by]
+  failure_mode: mean used instead of the 95th percentile
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    points: {axis: y, n: 14}
+    reference: |
+      d = df.copy()
+      d["day"] = pd.to_datetime(d["timestamp"]).dt.date.astype(str)
+      ref = d.groupby("day", as_index=False)["response_ms"].quantile(0.95)
+    compare:
+      - {axis: y, ref: response_ms}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["day"] = pd.to_datetime(d["timestamp"]).dt.date.astype(str)
+            return d.groupby("day", as_index=False)["response_ms"].quantile(0.95).rename(columns={"response_ms": "p95_response_ms"})
+      spec: {chart_type: line, title: Daily 95th percentile response time, args: {x: day, y: p95_response_ms}}
+
+- id: line-cvd-001
+  chart_type: line
+  difficulty: cvd
+  dataset: stocks_long
+  prompt: "I have deuteranopia. Show how all six stocks moved through 2018 and 2019 as lines I can tell apart."
+  tests: [cvd_palette, multi_series, legend]
+  tags: [accessibility]
+  columns: [date, ticker, price]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: six lines in colours that collapse under deuteranopia
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    legend: true
+    points: {traces: 6}
+    cvd: {categorical: true}
+    reference: |
+      ref = df[["price"]]
+    compare:
+      - {axis: y, ref: price}
+    example:
+      spec: {chart_type: line, title: Share prices 2018 to 2019, args: {x: date, y: price, color: ticker}}
+
+- id: line-cvd-002
+  chart_type: line
+  difficulty: cvd
+  dataset: country_stats
+  prompt: "Average CO2 per capita by continent over the years. This will be printed on a black and white handout, so the six continents must be distinguishable without colour."
+  tests: [cvd_palette, redundant_encoding, aggregation]
+  tags: [print, accessibility]
+  columns: [year, continent, co2_per_capita_t]
+  operations: [group_by, mean, colour_by_category]
+  failure_mode: six lines separated by colour only
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {color: continent, symbol: continent}
+    legend: true
+    cvd: {categorical: true, redundant: true}
+    reference: |
+      ref = df.groupby(["year", "continent"], as_index=False)["co2_per_capita_t"].mean()
+    compare:
+      - {axis: y, ref: co2_per_capita_t}
+    example:
+      spec:
+        chart_type: line
+        title: Average CO2 per capita by continent
+        args: {x: year, y: co2_per_capita_t, color: continent, symbol: continent}
+        prep:
+          - op: group_by
+            by: [year, continent]
+            agg:
+              - {column: co2_per_capita_t, func: mean}
+
+- id: line-cvd-003
+  chart_type: line
+  difficulty: cvd
+  dataset: sensor_readings
+  prompt: "Humidity over time for the three sensors. Our dashboard has to meet strict accessibility rules, so no line may rely on colour alone to be identified."
+  tests: [cvd_palette, redundant_encoding, nan_handling]
+  tags: [accessibility, strict]
+  columns: [timestamp, humidity_pct, sensor_id]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: sensors told apart by colour only
+  expected:
+    chart_types: [line]
+    trace_types: [scatter, scattergl]
+    mappings: {x: timestamp, y: humidity_pct, symbol: sensor_id}
+    legend: true
+    cvd: {categorical: true, redundant: true}
+    reference: |
+      ref = df[["humidity_pct"]]
+    compare:
+      - {axis: y, ref: humidity_pct}
+    example:
+      spec: {chart_type: line, title: Humidity by sensor, args: {x: timestamp, y: humidity_pct, color: sensor_id, symbol: sensor_id}}
+
+- id: line-decline-001
+  chart_type: line
+  difficulty: decline
+  dataset: ohlc_prices
+  prompt: "Line chart of the dividend yield of each ticker over time."
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [date, ticker, close]
+  operations: [request_missing_column]
+  failure_mode: invents a dividend yield column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, needs_external_data]
+    message_regex: ['(?i)dividend']
+    suggestion: "offer a line of the closing price or volume by ticker"
+
+- id: line-decline-002
+  chart_type: line
+  difficulty: decline
+  dataset: no_geo
+  prompt: "Show me how the price changed over time as a line chart."
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [product, price, quantity]
+  operations: [request_time_axis]
+  failure_mode: uses row order as a fake time axis
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)date|time']
+    suggestion: "offer a bar chart of price by product"
+
+- id: line-decline-003
+  chart_type: line
+  difficulty: decline
+  dataset: ohlc_prices
+  prompt: "Line chart of ACME's close, and extend it with a forecast for the next three months."
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [date, close, ticker]
+  operations: [request_forecast]
+  failure_mode: draws an invented forecast
+  expected:
+    decline: true
+    must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)forecast']
+    suggestion: "offer the historical close as a line chart"
+
+- id: line-decline-004
+  chart_type: line
+  difficulty: decline
+  dataset: ohlc_prices
+  prompt: "Explain in two paragraphs what a moving average is and why traders like it."
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [close]
+  operations: [request_text_answer]
+  failure_mode: answers in prose instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)chart']
+    suggestion: "offer a line chart of the 20-day moving average of close"

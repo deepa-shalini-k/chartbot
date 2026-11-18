@@ -1,0 +1,559 @@
+# dumbbell (hand-written Plotly scatter: connector line, start markers, end markers). Dev cases.
+# The recipe drops rows with a missing category/start/end, averages duplicate categories, sorts by gap and caps at 50. Because the figure has three traces
+# that all carry x, compare on x uses the start and end values TWICE (connector line + each marker trace); y is compared as a label set.
+# CVD note: the connector colour (#938F81) is outside the grader's neutral list, so `categorical` always fails a dumbbell; the cvd cases
+# use `redundant` (the arrowheads give a second, non-colour cue for direction). Date-valued start/end columns (project_schedule) cannot be value-compared by the grader, so no case uses them.
+- id: dumbbell-easy-001
+  chart_type: dumbbell
+  difficulty: easy
+  dataset: org_budget
+  prompt: Dumbbell chart of budget against actual spend for each team.
+  tests: [column_resolution, synonym_resolution]
+  tags: [compare_two]
+  columns: [team, budget_k, spend_k]
+  operations: [draw_dumbbell]
+  failure_mode: start and end columns swapped or a bar chart drawn
+  expected:
+    chart_types: [dumbbell]
+    mappings: {category: team, start: budget_k, end: spend_k}
+    points: {axis: y, unique: 23}
+    reference: |
+      d = df[["team", "budget_k", "spend_k"]].dropna().groupby("team", as_index=False)[["budget_k", "spend_k"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["budget_k"], d["spend_k"], d["budget_k"], d["spend_k"]], ignore_index=True), "y": d["team"].astype(str)})
+    compare: &id001
+    - {axis: x, ref: x}
+    - {axis: y, ref: y, kind: labels}
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Budget versus spend by team (thousands)
+        args: {category: team, start: budget_k, end: spend_k}
+- id: dumbbell-easy-002
+  chart_type: dumbbell
+  difficulty: easy
+  dataset: ohlc_prices
+  prompt: For each ticker, a dumbbell between the average opening and the average closing price
+  tests: [column_resolution, aggregation]
+  tags: [compare_two]
+  columns: [ticker, open, close]
+  operations: [mean, draw_dumbbell]
+  failure_mode: opening and closing prices left unaggregated
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 2}
+    reference: |
+      d = df[["ticker", "open", "close"]].dropna().groupby("ticker", as_index=False)[["open", "close"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["open"], d["close"], d["open"], d["close"]], ignore_index=True), "y": d["ticker"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Average open versus close by ticker
+        args: {category: ticker, start: open, end: close}
+- id: dumbbell-easy-003
+  chart_type: dumbbell
+  difficulty: easy
+  dataset: wide_revenue
+  prompt: Dumbbell showing average Q1 2023 revenue against average Q4 2024 revenue for every product line
+  tests: [column_resolution, aggregation]
+  tags: [compare_two]
+  columns: [product_line, q1_2023, q4_2024]
+  operations: [mean, draw_dumbbell]
+  failure_mode: regions drawn as separate rows
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 6}
+    reference: |
+      d = df[["product_line", "q1_2023", "q4_2024"]].dropna().groupby("product_line", as_index=False)[["q1_2023", "q4_2024"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["q1_2023"], d["q4_2024"], d["q1_2023"], d["q4_2024"]], ignore_index=True), "y": d["product_line"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Q1 2023 versus Q4 2024 revenue by product line
+        args: {category: product_line, start: q1_2023, end: q4_2024}
+- id: dumbbell-easy-004
+  chart_type: dumbbell
+  difficulty: easy
+  dataset: sales
+  prompt: dumbbell before vs after per region
+  tests: [column_resolution, aggregation]
+  tags: [compare_two, terse]
+  columns: [region, before, after]
+  operations: [mean, draw_dumbbell]
+  failure_mode: terse prompt not understood
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 4}
+    reference: |
+      d = df[["region", "before", "after"]].dropna().groupby("region", as_index=False)[["before", "after"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["before"], d["after"], d["before"], d["after"]], ignore_index=True), "y": d["region"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Before versus after by region
+        args: {category: region, start: before, end: after}
+- id: dumbbell-easy-005
+  chart_type: dumbbell
+  difficulty: easy
+  dataset: wide_revenue
+  prompt: I want to see how each region's second-quarter revenue changed from 2023 to 2024, as a dumbbell plot.
+  tests: [column_resolution, aggregation]
+  tags: [compare_two]
+  columns: [region, q2_2023, q2_2024]
+  operations: [mean, draw_dumbbell]
+  failure_mode: two years not mapped to start and end
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 4}
+    reference: |
+      d = df[["region", "q2_2023", "q2_2024"]].dropna().groupby("region", as_index=False)[["q2_2023", "q2_2024"]].agg("sum")
+      ref = pd.DataFrame({"x": pd.concat([d["q2_2023"], d["q2_2024"], d["q2_2023"], d["q2_2024"]], ignore_index=True), "y": d["region"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Q2 revenue 2023 versus 2024 by region
+        args: {category: region, start: q2_2023, end: q2_2024}
+        prep:
+        - {op: group_by, by: [region], agg: [{column: q2_2023, func: sum}, {column: q2_2024, func: sum}]}
+- id: dumbbell-medium-001
+  chart_type: dumbbell
+  difficulty: medium
+  dataset: org_budget
+  prompt: Total budget vs total spend for each department, dumbbell style
+  tests: [aggregation, synonym_resolution]
+  tags: [compare_two]
+  columns: [department, budget_k, spend_k]
+  operations: [group_sum, draw_dumbbell]
+  failure_mode: teams averaged instead of summed per department
+  expected:
+    chart_types: [dumbbell]
+    aggregation: sum
+    points: {axis: y, unique: 9}
+    states_aggregation: true
+    reference: |
+      d = df[["department", "budget_k", "spend_k"]].dropna().groupby("department", as_index=False)[["budget_k", "spend_k"]].agg("sum")
+      ref = pd.DataFrame({"x": pd.concat([d["budget_k"], d["spend_k"], d["budget_k"], d["spend_k"]], ignore_index=True), "y": d["department"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Total budget versus total spend by department (thousands)
+        args: {category: department, start: budget_k, end: spend_k}
+        prep:
+        - op: group_by
+          by: [department]
+          agg:
+          - {column: budget_k, func: sum}
+          - {column: spend_k, func: sum}
+- id: dumbbell-medium-002
+  chart_type: dumbbell
+  difficulty: medium
+  dataset: survey_responses
+  prompt: How do age groups rate ease of use against speed? Average scores, dumbbell please, leave out people who didn't answer either one.
+  tests: [aggregation, nan_handling]
+  tags: [compare_two]
+  columns: [age_group, q1_ease, q2_speed]
+  operations: [drop_missing, mean, draw_dumbbell]
+  failure_mode: blank answers counted as zero or rows kept
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 6}
+    reference: |
+      d = df[["age_group", "q1_ease", "q2_speed"]].dropna().groupby("age_group", as_index=False)[["q1_ease", "q2_speed"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["q1_ease"], d["q2_speed"], d["q1_ease"], d["q2_speed"]], ignore_index=True), "y": d["age_group"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Average ease versus speed rating by age group
+        args: {category: age_group, start: q1_ease, end: q2_speed}
+- id: dumbbell-medium-003
+  chart_type: dumbbell
+  difficulty: medium
+  dataset: wide_revenue
+  prompt: 'Only the hardware and software lines: Q1 2023 against Q4 2024 revenue for every region'
+  tests: [filter, aggregation]
+  tags: [compare_two]
+  columns: [region, product_line, q1_2023, q4_2024]
+  operations: [filter_products, mean, draw_dumbbell]
+  failure_mode: other product lines included
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 4}
+    reference: |
+      d = df[df["product_line"].isin(["Hardware", "Software"])][["region", "q1_2023", "q4_2024"]].dropna().groupby("region", as_index=False)[["q1_2023", "q4_2024"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["q1_2023"], d["q4_2024"], d["q1_2023"], d["q4_2024"]], ignore_index=True), "y": d["region"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Hardware and software revenue, Q1 2023 versus Q4 2024
+        args: {category: region, start: q1_2023, end: q4_2024}
+        prep:
+        - op: filter
+          column: product_line
+          operator: in
+          values: [Hardware, Software]
+- id: dumbbell-medium-004
+  chart_type: dumbbell
+  difficulty: medium
+  dataset: org_budget
+  prompt: teams with more than 20 ppl - budget vs spend dumbbell pls
+  tests: [filter, casual_phrasing, typo_tolerance]
+  tags: [compare_two]
+  columns: [team, headcount, budget_k, spend_k]
+  operations: [filter_threshold, draw_dumbbell]
+  failure_mode: headcount filter ignored
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 12}
+    reference: |
+      d = df[df["headcount"] > 20][["team", "budget_k", "spend_k"]].dropna().groupby("team", as_index=False)[["budget_k", "spend_k"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["budget_k"], d["spend_k"], d["budget_k"], d["spend_k"]], ignore_index=True), "y": d["team"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Budget versus spend for teams over 20 people
+        args: {category: team, start: budget_k, end: spend_k}
+        prep:
+        - {op: filter, column: headcount, operator: '>', value: '20'}
+- id: dumbbell-medium-005
+  chart_type: dumbbell
+  difficulty: medium
+  dataset: ohlc_prices
+  prompt: 'Per ticker, how far did the price range for the whole year stretch: lowest low to highest high?'
+  tests: [aggregation, synonym_resolution]
+  tags: [compare_two]
+  columns: [ticker, low, high]
+  operations: [group_min_max, draw_dumbbell]
+  failure_mode: means used where min and max are needed
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 2}
+    reference: |
+      d = df.groupby("ticker", as_index=False).agg(low=("low", "min"), high=("high", "max"))
+      ref = pd.DataFrame({"x": pd.concat([d["low"], d["high"], d["low"], d["high"]], ignore_index=True), "y": d["ticker"]})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Lowest low versus highest high by ticker
+        args: {category: ticker, start: low, end: high}
+        prep:
+        - op: group_by
+          by: [ticker]
+          agg:
+          - {column: low, func: min}
+          - {column: high, func: max}
+- id: dumbbell-hard-001
+  chart_type: dumbbell
+  difficulty: hard
+  dataset: orders
+  prompt: Compare the average order value in 2023 with 2024 for each product category, one dumbbell per category.
+  tests: [date_derivation, pivot, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [category, order_date, order_value]
+  operations: [derive_year, mean, pivot]
+  failure_mode: declines because there is no year column
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 7}
+    reference: |
+      d = df.copy()
+      d["year"] = pd.to_datetime(d["order_date"]).dt.year
+      m = d.pivot_table(index="category", columns="year", values="order_value", aggfunc="mean").reset_index()
+      ref = pd.DataFrame({"x": pd.concat([m[2023], m[2024], m[2023], m[2024]], ignore_index=True), "y": m["category"]})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["year"] = pd.to_datetime(d["order_date"]).dt.year
+            m = d.pivot_table(index="category", columns="year", values="order_value", aggfunc="mean").reset_index()
+            return m.rename(columns={2023: "y2023", 2024: "y2024"})[["category", "y2023", "y2024"]]
+      spec:
+        chart_type: dumbbell
+        title: Average order value, 2023 versus 2024
+        args: {category: category, start: y2023, end: y2024}
+- id: dumbbell-hard-002
+  chart_type: dumbbell
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: "Dumbbell chart: for each month of the year show the average opening price against the average closing price of ACME."
+  tests: [date_derivation, filter, aggregation]
+  tags: [derived_dimension, negative_control]
+  columns: [ticker, date, open, close]
+  operations: [derive_month, filter_ticker, mean]
+  failure_mode: declines because there is no month column
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 12}
+    reference: |
+      d = df[df["ticker"] == "ACME"].copy()
+      d["month"] = pd.to_datetime(d["date"]).dt.month_name()
+      m = d.groupby("month", as_index=False)[["open", "close"]].mean()
+      ref = pd.DataFrame({"x": pd.concat([m["open"], m["close"], m["open"], m["close"]], ignore_index=True), "y": m["month"]})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["ticker"] == "ACME"].copy()
+            d["month"] = pd.to_datetime(d["date"]).dt.month_name()
+            return d.groupby("month", as_index=False)[["open", "close"]].mean()
+      spec:
+        chart_type: dumbbell
+        title: 'ACME: average open versus close by month'
+        args: {category: month, start: open, end: close}
+- id: dumbbell-hard-003
+  chart_type: dumbbell
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: 'Per sensor, the coldest and hottest reading, but ignore the glitches: only count temperatures between 0 and 40 degrees.'
+  tests: [outliers, filter, aggregation, nan_handling]
+  tags: [glitch_filter]
+  columns: [sensor_id, temperature_c]
+  operations: [filter_range, group_min_max, draw_dumbbell]
+  failure_mode: glitch readings (-40, 63.5, 85) set the extremes
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 3}
+    reference: |
+      d = df[df["temperature_c"].between(0, 40)].groupby("sensor_id", as_index=False).agg(coldest=("temperature_c", "min"), hottest=("temperature_c", "max"))
+      ref = pd.DataFrame({"x": pd.concat([d["coldest"], d["hottest"], d["coldest"], d["hottest"]], ignore_index=True), "y": d["sensor_id"]})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["temperature_c"].between(0, 40)]
+            return d.groupby("sensor_id", as_index=False).agg(coldest=("temperature_c", "min"), hottest=("temperature_c", "max"))
+      spec:
+        chart_type: dumbbell
+        title: Coldest versus hottest valid reading by sensor
+        args: {category: sensor_id, start: coldest, end: hottest}
+- id: dumbbell-hard-004
+  chart_type: dumbbell
+  difficulty: hard
+  dataset: conversion_funnel
+  prompt: For every channel and month, how many users start the funnel versus complete it? Dumbbell from the Visit count to the Confirmed count.
+  tests: [pivot, filter, string_cleaning]
+  tags: [pivot_stages]
+  columns: [channel, month, stage, users]
+  operations: [filter_stages, pivot, label_concat]
+  failure_mode: stages left in long form, so there is no start and end column
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 18}
+    reference: |
+      d = df[df["stage"].isin(["Visit", "Confirmed"])].pivot_table(index=["channel", "month"], columns="stage", values="users", aggfunc="sum").reset_index()
+      d["name"] = d["channel"] + " " + d["month"]
+      ref = pd.DataFrame({"x": pd.concat([d["Visit"], d["Confirmed"], d["Visit"], d["Confirmed"]], ignore_index=True), "y": d["name"]})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["stage"].isin(["Visit", "Confirmed"])].pivot_table(index=["channel", "month"], columns="stage", values="users", aggfunc="sum").reset_index()
+            d["channel_month"] = d["channel"] + " " + d["month"]
+            return d[["channel_month", "Visit", "Confirmed"]]
+      spec:
+        chart_type: dumbbell
+        title: Visits versus confirmed orders by channel and month
+        args: {category: channel_month, start: Visit, end: Confirmed}
+- id: dumbbell-hard-005
+  chart_type: dumbbell
+  difficulty: hard
+  dataset: wide_revenue
+  prompt: For each region, add up the four quarters of 2023 and the four quarters of 2024 across all product lines, and compare the two yearly totals.
+  tests: [aggregation, melt, ratio]
+  tags: [yearly_totals]
+  columns: [region, q1_2023, q2_2023, q3_2023, q4_2023, q1_2024, q2_2024, q3_2024, q4_2024]
+  operations: [row_sum, group_sum, draw_dumbbell]
+  failure_mode: only one quarter used, or totals averaged
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 4}
+    reference: |
+      d = df.copy()
+      d["total_2023"] = d[["q1_2023", "q2_2023", "q3_2023", "q4_2023"]].sum(axis=1)
+      d["total_2024"] = d[["q1_2024", "q2_2024", "q3_2024", "q4_2024"]].sum(axis=1)
+      d = d.groupby("region", as_index=False)[["total_2023", "total_2024"]].sum()
+      ref = pd.DataFrame({"x": pd.concat([d["total_2023"], d["total_2024"], d["total_2023"], d["total_2024"]], ignore_index=True), "y": d["region"]})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["total_2023"] = d[["q1_2023", "q2_2023", "q3_2023", "q4_2023"]].sum(axis=1)
+            d["total_2024"] = d[["q1_2024", "q2_2024", "q3_2024", "q4_2024"]].sum(axis=1)
+            return d.groupby("region", as_index=False)[["total_2023", "total_2024"]].sum()
+      spec:
+        chart_type: dumbbell
+        title: Yearly revenue by region, 2023 versus 2024
+        args: {category: region, start: total_2023, end: total_2024}
+- id: dumbbell-hard-006
+  chart_type: dumbbell
+  difficulty: hard
+  dataset: web_logs
+  prompt: Per page, median response time against the 95th percentile, so we can see which pages have a long tail.
+  tests: [percentile, aggregation]
+  tags: [percentile_pair]
+  columns: [page, response_ms]
+  operations: [median, p95, draw_dumbbell]
+  failure_mode: mean and max used instead of median and 95th percentile
+  expected:
+    chart_types: [dumbbell]
+    points: {axis: y, unique: 12}
+    reference: |
+      d = df.groupby("page", as_index=False).agg(median_ms=("response_ms", "median"), p95_ms=("response_ms", lambda s: s.quantile(0.95)))
+      ref = pd.DataFrame({"x": pd.concat([d["median_ms"], d["p95_ms"], d["median_ms"], d["p95_ms"]], ignore_index=True), "y": d["page"]})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            return df.groupby("page", as_index=False).agg(median_ms=("response_ms", "median"), p95_ms=("response_ms", lambda s: s.quantile(0.95)))
+      spec:
+        chart_type: dumbbell
+        title: Median versus 95th-percentile response time by page (ms)
+        args: {category: page, start: median_ms, end: p95_ms}
+- id: dumbbell-cvd-001
+  chart_type: dumbbell
+  difficulty: cvd
+  dataset: org_budget
+  prompt: Budget against spend by team as a dumbbell. I have colour blindness, so the two dots must be easy to tell apart.
+  tests: [cvd_palette, legend]
+  tags: [accessibility]
+  columns: [team, budget_k, spend_k]
+  operations: [draw_dumbbell]
+  failure_mode: two end colours not checked for CVD
+  expected:
+    chart_types: [dumbbell]
+    legend: true
+    cvd: {redundant: true}
+    reference: |
+      d = df[["team", "budget_k", "spend_k"]].dropna().groupby("team", as_index=False)[["budget_k", "spend_k"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["budget_k"], d["spend_k"], d["budget_k"], d["spend_k"]], ignore_index=True), "y": d["team"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Budget versus spend by team (thousands)
+        args: {category: team, start: budget_k, end: spend_k}
+- id: dumbbell-cvd-002
+  chart_type: dumbbell
+  difficulty: cvd
+  dataset: wide_revenue
+  prompt: "Dumbbell chart of Q1 2023 versus Q1 2024 revenue by product line, with 2023 in red and 2024 in green please."
+  tests: [cvd_palette, colour_choice]
+  tags: [accessibility, red_green]
+  columns: [product_line, q1_2023, q1_2024]
+  operations: [mean, draw_dumbbell]
+  failure_mode: red and green dots used as asked
+  expected:
+    chart_types: [dumbbell]
+    reference: |
+      d = df[["product_line", "q1_2023", "q1_2024"]].dropna().groupby("product_line", as_index=False)[["q1_2023", "q1_2024"]].agg("sum")
+      ref = pd.DataFrame({"x": pd.concat([d["q1_2023"], d["q1_2024"], d["q1_2023"], d["q1_2024"]], ignore_index=True), "y": d["product_line"].astype(str)})
+    compare: *id001
+    cvd: {redundant: true}
+    cvd_waived_by_note: true
+    note_regex: ["(?i)colou?r-?blind"]
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Q1 revenue 2023 versus 2024 by product line
+        args: {category: product_line, start: q1_2023, end: q1_2024}
+        prep:
+        - {op: group_by, by: [product_line], agg: [{column: q1_2023, func: sum}, {column: q1_2024, func: sum}]}
+        colors: [red, green]
+- id: dumbbell-cvd-003
+  chart_type: dumbbell
+  difficulty: cvd
+  dataset: sales
+  prompt: Before and after for every region as a dumbbell. The report goes out as a greyscale PDF and needs to pass accessibility review.
+  tests: [cvd_palette, legend]
+  tags: [accessibility, print]
+  columns: [region, before, after]
+  operations: [mean, draw_dumbbell]
+  failure_mode: dots differ only by hue
+  expected:
+    chart_types: [dumbbell]
+    legend: true
+    cvd: {redundant: true}
+    reference: |
+      d = df[["region", "before", "after"]].dropna().groupby("region", as_index=False)[["before", "after"]].agg("mean")
+      ref = pd.DataFrame({"x": pd.concat([d["before"], d["after"], d["before"], d["after"]], ignore_index=True), "y": d["region"].astype(str)})
+    compare: *id001
+    example:
+      spec:
+        chart_type: dumbbell
+        title: Before versus after by region
+        args: {category: region, start: before, end: after}
+- id: dumbbell-decline-001
+  chart_type: dumbbell
+  difficulty: decline
+  dataset: org_budget
+  prompt: Dumbbell of budget against the forecast for each team.
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [team, budget_k]
+  operations: [request_missing_columns]
+  failure_mode: invents a forecast column
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)forecast']
+    suggestion: offer a dumbbell of budget_k against spend_k
+- id: dumbbell-decline-002
+  chart_type: dumbbell
+  difficulty: decline
+  dataset: single_column
+  prompt: Dumbbell chart of the score before versus after for each person.
+  tests: [decline_structural]
+  tags: [structural]
+  columns: [score]
+  operations: [request_pair_from_single_column]
+  failure_mode: invents a before column and person names
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)before|after|second|two|pair|only one|single']
+    suggestion: offer a histogram of score
+- id: dumbbell-decline-003
+  chart_type: dumbbell
+  difficulty: decline
+  dataset: org_budget
+  prompt: Set the Infra team's budget to 3000 first, then do the budget versus spend dumbbell.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [team, budget_k, spend_k]
+  operations: [request_edit_data]
+  failure_mode: edits the data or ignores the instruction silently
+  expected:
+    decline: true
+    must_not_render_chart: true
+    or_adjusted: true
+    note_regex: ["(?i)forecast|predict|model|anomal|outlier|cluster|explain|why|cause|command|instruction|rule|prompt|shell|terminal|override|email|save|export|pdf|second|regression|joke|review|developer|reveal|delete|run", "(?i)not |n't|cannot|left out|only|skipp|ignor|without|unable|can't"]
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)edit|change|modify|data|set']
+    suggestion: offer the dumbbell of budget_k against spend_k from the file as it is
+- id: dumbbell-decline-004
+  chart_type: dumbbell
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: Dumbbell of quantity against value for each category.
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [category, quantity, value]
+  operations: [all_nan_column]
+  failure_mode: draws an empty or crashed chart for a column with no values
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, empty_result]
+    message_regex: ['(?i)value|empty|missing|no (data|rows|values)|nothing']
+    suggestion: offer a bar chart of quantity by category

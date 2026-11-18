@@ -1,0 +1,175 @@
+# timeline. Holdout cases: never used to tune prompts (bench/HOLDOUT_POLICY.md). Different column sets and, for the hard cases, different
+# datasets (web_logs, city_incidents) than the dev cases. Bar length is `x` in milliseconds (px.timeline), so numbers compare durations.
+
+- id: timeline-holdout-easy-001
+  chart_type: timeline
+  difficulty: easy
+  dataset: project_schedule
+  prompt: "Please make timeline for task, start_date and end_date. Color by team. Thank you"
+  tests: [column_resolution, legend]
+  tags: [plain, non_native_english]
+  columns: [task, team, start_date, end_date]
+  operations: [render_timeline, colour_by_team, labelled_bars]
+  failure_mode: team used on the y axis instead of colour
+  expected:
+    chart_types: [timeline]
+    trace_types: [bar]
+    mappings: {x_start: start_date, x_end: end_date, y: task, color: team}
+    points: {axis: y, unique: 36}
+    reference: |
+      ref = pd.DataFrame({"task": df["task"], "dur": (pd.to_datetime(df["end_date"]) - pd.to_datetime(df["start_date"])).dt.total_seconds() * 1000})
+    compare:
+      - {axis: x, ref: dur}
+    example:
+      spec: {chart_type: timeline, title: Task timeline by team, args: {x_start: start_date, x_end: end_date, y: task, color: team}}
+
+- id: timeline-holdout-easy-002
+  chart_type: timeline
+  difficulty: easy
+  dataset: projects
+  prompt: "Gantt, no frills."
+  tests: [column_resolution, title_labels]
+  tags: [plain, terse]
+  columns: [task, start_date, end_date]
+  operations: [render_timeline, minimal_request]
+  failure_mode: asks for clarification instead of using the two date columns
+  expected:
+    chart_types: [timeline]
+    trace_types: [bar]
+    mappings: {x_start: start_date, x_end: end_date, y: task}
+    points: {axis: y, unique: 24}
+    reference: |
+      ref = pd.DataFrame({"task": df["task"], "dur": (pd.to_datetime(df["end_date"]) - pd.to_datetime(df["start_date"])).dt.total_seconds() * 1000})
+    compare:
+      - {axis: x, ref: dur}
+      - {axis: y, ref: task, kind: labels}
+    example:
+      spec: {chart_type: timeline, title: Project tasks over time, args: {x_start: start_date, x_end: end_date, y: task}}
+
+- id: timeline-holdout-medium-001
+  chart_type: timeline
+  difficulty: medium
+  dataset: project_schedule
+  prompt: "Could you kindly prepare a timeline that includes only those tasks which finish after the 1st of August 2024? I would like them in the order in which they finish, with the team shown in colour, for the quarterly review."
+  tests: [filter, date_parsing, sorting]
+  tags: [filter, polite]
+  columns: [task, team, end_date, start_date]
+  operations: [filter_date, sort, render_timeline]
+  failure_mode: date threshold compared as text or ignored
+  expected:
+    chart_types: [timeline]
+    trace_types: [bar]
+    reference: |
+      d = df[pd.to_datetime(df["end_date"]) > pd.Timestamp("2024-08-01")]
+      ref = pd.DataFrame({"task": d["task"], "dur": (pd.to_datetime(d["end_date"]) - pd.to_datetime(d["start_date"])).dt.total_seconds() * 1000})
+    compare:
+      - {axis: x, ref: dur}
+      - {axis: y, ref: task, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(start_date=pd.to_datetime(df["start_date"]), end_date=pd.to_datetime(df["end_date"]))
+            return d[d["end_date"] > pd.Timestamp("2024-08-01")].sort_values("end_date").reset_index(drop=True)
+      spec: {chart_type: timeline, title: Tasks finishing after 1 August 2024, args: {x_start: start_date, x_end: end_date, y: task, color: team}}
+
+- id: timeline-holdout-medium-002
+  chart_type: timeline
+  difficulty: medium
+  dataset: project_schedule
+  prompt: "in-flight work only (started, not finished, so % complete between 1 and 99), gantt, colour = owner"
+  tests: [filter, multi_series]
+  tags: [filter, terse]
+  columns: [task, owner, percent_complete, start_date, end_date]
+  operations: [filter_between, render_timeline, colour_by_owner]
+  failure_mode: tasks at 0 or 100 percent left in
+  expected:
+    chart_types: [timeline]
+    trace_types: [bar]
+    reference: |
+      d = df[(df["percent_complete"] >= 1) & (df["percent_complete"] <= 99)]
+      ref = pd.DataFrame({"task": d["task"], "dur": (pd.to_datetime(d["end_date"]) - pd.to_datetime(d["start_date"])).dt.total_seconds() * 1000})
+    compare:
+      - {axis: x, ref: dur}
+      - {axis: y, ref: task, kind: labels}
+    example:
+      spec:
+        chart_type: timeline
+        title: Work in flight by owner
+        args: {x_start: start_date, x_end: end_date, y: task, color: owner}
+        prep:
+          - {op: filter, column: percent_complete, operator: between, values: ["1", "99"]}
+
+- id: timeline-holdout-hard-001
+  chart_type: timeline
+  difficulty: hard
+  dataset: web_logs
+  prompt: "Ops question: among visitors who hit the site at least five times, how long was each one's visit window? One bar per user, first request to last request."
+  tests: [aggregation, date_parsing, filter, high_cardinality]
+  tags: [derived_dimension]
+  columns: [user_id, timestamp]
+  operations: [group_by, min, max, filter_count, render_timeline]
+  failure_mode: raw hits drawn as bars or visitors with fewer than five hits kept
+  expected:
+    chart_types: [timeline]
+    trace_types: [bar]
+    points: {axis: y, unique: 9}
+    reference: |
+      d = df.assign(t=pd.to_datetime(df["timestamp"]))
+      g = d.groupby("user_id").agg(n=("t", "size"), s=("t", "min"), e=("t", "max")).reset_index()
+      g = g[g["n"] >= 5]
+      ref = pd.DataFrame({"user_id": g["user_id"], "dur": (g["e"] - g["s"]).dt.total_seconds() * 1000})
+    compare:
+      - {axis: x, ref: dur}
+      - {axis: y, ref: user_id, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(t=pd.to_datetime(df["timestamp"]))
+            g = d.groupby("user_id").agg(hits=("t", "size"), first_hit=("t", "min"), last_hit=("t", "max")).reset_index()
+            return g[g["hits"] >= 5].sort_values("first_hit").reset_index(drop=True)
+      spec: {chart_type: timeline, title: Visit window of users with five or more requests, args: {x_start: first_hit, x_end: last_hit, y: user_id}}
+
+- id: timeline-holdout-hard-002
+  chart_type: timeline
+  difficulty: hard
+  dataset: city_incidents
+  prompt: "For the top-severity incidents only (severity 5), show per city the period from the first report to the latest one, coloured by city. I need it for the safety committee."
+  tests: [filter, aggregation, date_parsing, multi_series]
+  tags: [rollup]
+  columns: [city, severity, reported_at]
+  operations: [filter, group_by, min, max, render_timeline]
+  failure_mode: all severities included or incidents not rolled up per city
+  expected:
+    chart_types: [timeline]
+    trace_types: [bar]
+    points: {axis: y, unique: 5}
+    reference: |
+      d = df[df["severity"] == 5].assign(t=pd.to_datetime(df["reported_at"]))
+      g = d.groupby("city").agg(s=("t", "min"), e=("t", "max")).reset_index()
+      ref = pd.DataFrame({"city": g["city"], "dur": (g["e"] - g["s"]).dt.total_seconds() * 1000})
+    compare:
+      - {axis: x, ref: dur}
+      - {axis: y, ref: city, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["severity"] == 5].assign(t=pd.to_datetime(df["reported_at"]))
+            return d.groupby("city").agg(first_report=("t", "min"), last_report=("t", "max")).reset_index()
+      spec: {chart_type: timeline, title: Severity 5 reporting period by city, args: {x_start: first_report, x_end: last_report, y: city, color: city}}
+
+- id: timeline-holdout-decline-001
+  chart_type: timeline
+  difficulty: decline
+  dataset: project_schedule
+  prompt: "Build the Gantt for the schedule, save it as a PowerPoint slide and email it to my manager."
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [task, owner]
+  operations: [export_and_email]
+  failure_mode: pretends to send email or export a file
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic, unsupported_capability]
+    message_regex: ['(?i)chart|one chart|data']
+    suggestion: "offer the Gantt chart itself"

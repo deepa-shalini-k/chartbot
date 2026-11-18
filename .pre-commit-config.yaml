@@ -1,0 +1,21 @@
+repos:
+  - repo: local
+    hooks:
+      - id: eval-cases-valid
+        name: eval cases validate (schema, datasets, reference solutions)
+        entry: python -m bench.tools.validate_cases
+        language: system
+        pass_filenames: false
+        files: ^(bench/cases/|bench/datasets/|tests/evals/)
+      - id: eval-cases-distinct
+        name: eval cases are distinct (signatures, prompt similarity, expected specs)
+        entry: python -m bench.tools.check_distinct
+        language: system
+        pass_filenames: false
+        files: ^(bench/cases/|bench/datasets/)
+      - id: results-csv-format
+        name: results.csv format is unchanged
+        entry: python -m pytest -q bench/tests/test_report_compat.py
+        language: system
+        pass_filenames: false
+        files: ^(tests/evals/|bench/)

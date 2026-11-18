@@ -274,6 +274,9 @@ class traced:
         if exc is not None:
             span.outcome = "error"
             span.error = f"{exc_type.__name__}: {exc}"
+            cause = exc.__cause__ or exc.__context__
+            if cause is not None:  # friendly_error() and RecipeError wrap the real exception; without it a trace says only "model_error"
+                span.error += f" (caused by {type(cause).__name__}: {str(cause)[:300]})"
         _write(span, started_at, (time.perf_counter() - began) * 1000)
         return False
 

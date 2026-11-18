@@ -1,0 +1,188 @@
+# choropleth holdout. Never used to tune prompts (bench/HOLDOUT_POLICY.md). Different columns than the dev cases, different phrasing.
+# Measures are floats or have many distinct values: the app turns integer colour columns with at most 12 distinct values into categories.
+- id: choropleth-holdout-easy-001
+  chart_type: choropleth
+  difficulty: easy
+  dataset: country_stats
+  prompt: "popn per country in 2016, world map"
+  tests: [synonym_resolution, filter, geography]
+  tags: [plain, terse]
+  columns: [iso3, year, population_m]
+  operations: [filter_year, render_choropleth]
+  failure_mode: terse request with an abbreviation not resolved
+  expected:
+    chart_types: [choropleth]
+    trace_types: [choropleth]
+    mappings: {locations: [iso3, country], color: population_m}
+    reference: |
+      ref = df[df["year"] == 2016][["iso3", "population_m"]]
+    compare:
+      - {axis: locations, ref: iso3, kind: labels}
+      - {axis: z, ref: population_m}
+    example:
+      spec:
+        chart_type: choropleth
+        title: Population by country, 2016 (millions)
+        args: {locations: iso3, color: population_m}
+        prep:
+          - {op: filter, column: year, operator: "==", value: "2016"}
+
+- id: choropleth-holdout-easy-002
+  chart_type: choropleth
+  difficulty: easy
+  dataset: gapminder_2007
+  prompt: "Could you build a choropleth where the shading follows the pop column and every country is identified by iso_alpha?"
+  tests: [column_resolution, geography]
+  tags: [plain, polite]
+  columns: [iso_alpha, pop]
+  operations: [render_choropleth]
+  failure_mode: population column ignored
+  expected:
+    chart_types: [choropleth]
+    trace_types: [choropleth]
+    mappings: {locations: iso_alpha, color: pop}
+    colorbar: true
+    reference: |
+      ref = df[~df["iso_alpha"].isin(["REU", "STP"])][["iso_alpha", "pop"]]
+    compare:
+      - {axis: locations, ref: iso_alpha, kind: labels}
+      - {axis: z, ref: pop}
+    example:
+      spec: {chart_type: choropleth, title: "Population by country, 2007", args: {locations: iso_alpha, color: pop}}
+
+- id: choropleth-holdout-medium-001
+  chart_type: choropleth
+  difficulty: medium
+  dataset: sales
+  prompt: "Average value of one sale in every US state, mapped"
+  tests: [aggregation, geography]
+  tags: [aggregation, us_states]
+  columns: [state, sales]
+  operations: [group_by, mean]
+  failure_mode: totals shown where an average was asked
+  expected:
+    chart_types: [choropleth]
+    trace_types: [choropleth]
+    aggregation: mean
+    states_aggregation: true
+    points: {axis: locations, unique: 10}
+    reference: |
+      ref = df.groupby("state", as_index=False)["sales"].mean()
+    compare:
+      - {axis: z, ref: sales}
+    example:
+      headline: "Average sale per state"
+      spec:
+        chart_type: choropleth
+        title: Average sale value by US state
+        args: {locations: state, color: sales}
+        prep:
+          - op: group_by
+            by: [state]
+            agg: [{column: sales, func: mean}]
+
+- id: choropleth-holdout-medium-002
+  chart_type: choropleth
+  difficulty: medium
+  dataset: country_stats
+  prompt: "Europe only, please: each country shaded by how rich it was on average across the years in the file (GDP per head)."
+  tests: [filter, aggregation, synonym_resolution]
+  tags: [aggregation, filter]
+  columns: [continent, iso3, gdp_per_capita]
+  operations: [filter, group_by, mean]
+  failure_mode: other continents or a single year
+  expected:
+    chart_types: [choropleth]
+    trace_types: [choropleth]
+    aggregation: mean
+    states_aggregation: true
+    reference: |
+      d = df[df["continent"] == "Europe"]
+      ref = d.groupby("iso3", as_index=False)["gdp_per_capita"].mean()
+    compare:
+      - {axis: locations, ref: iso3, kind: labels}
+      - {axis: z, ref: gdp_per_capita}
+    example:
+      headline: "Average GDP per capita over 2015-2022"
+      spec:
+        chart_type: choropleth
+        title: Average GDP per capita, Europe (2015-2022)
+        args: {locations: iso3, color: gdp_per_capita}
+        prep:
+          - {op: filter, column: continent, operator: "==", value: Europe}
+          - op: group_by
+            by: [iso3]
+            agg: [{column: gdp_per_capita, func: mean}]
+
+- id: choropleth-holdout-hard-001
+  chart_type: choropleth
+  difficulty: hard
+  dataset: gapminder
+  prompt: "How many extra years do people live today compared with 1952? Shade every country by its gain in life expectancy from 1952 to 2007."
+  tests: [pivot, ratio, geography]
+  tags: [derived_dimension, difference]
+  columns: [country, iso_alpha, year, lifeExp]
+  operations: [filter_years, pivot, difference]
+  failure_mode: says there is no gain column
+  expected:
+    chart_types: [choropleth]
+    trace_types: [choropleth]
+    colorbar: true
+    reference: |
+      d = df[~df["iso_alpha"].isin(["REU", "STP"])]
+      p = d[d["year"].isin([1952, 2007])].pivot_table(index=["country", "iso_alpha"], columns="year", values="lifeExp")
+      ref = pd.DataFrame({"iso": p.index.get_level_values("iso_alpha"), "gain": (p[2007] - p[1952]).to_numpy()})
+    compare:
+      - {axis: locations, ref: iso, kind: labels}
+      - {axis: z, ref: gain}
+    example:
+      transform: |
+        def transform(df):
+            p = df[df["year"].isin([1952, 2007])].pivot_table(index=["country", "iso_alpha"], columns="year", values="lifeExp")
+            out = p.reset_index()[["country", "iso_alpha"]]
+            out["gain_years"] = (p[2007] - p[1952]).to_numpy()
+            return out
+      spec: {chart_type: choropleth, title: Gain in life expectancy 1952 to 2007 (years), args: {locations: iso_alpha, color: gain_years}}
+
+- id: choropleth-holdout-hard-002
+  chart_type: choropleth
+  difficulty: hard
+  dataset: web_logs
+  prompt: "What fraction of each country's visits come from phones? Give it as a percentage and map it."
+  tests: [ratio, percent_parsing, geography]
+  tags: [derived_dimension, rate]
+  columns: [country_iso3, device]
+  operations: [flag_rows, group_by_mean, percent]
+  failure_mode: mobile share treated as a missing column
+  expected:
+    chart_types: [choropleth]
+    trace_types: [choropleth]
+    reference: |
+      d = df.assign(mobile=(df["device"] == "mobile").astype(float) * 100)
+      ref = d.groupby("country_iso3", as_index=False)["mobile"].mean()
+    compare:
+      - {axis: locations, ref: country_iso3, kind: labels}
+      - {axis: z, ref: mobile}
+    example:
+      transform: |
+        def transform(df):
+            d = df.assign(mobile_share_pct=(df["device"] == "mobile").astype(float) * 100)
+            return d.groupby("country_iso3", as_index=False)["mobile_share_pct"].mean()
+      spec: {chart_type: choropleth, title: Share of visits from mobile devices (%), args: {locations: country_iso3, color: mobile_share_pct}}
+
+- id: choropleth-holdout-decline-001
+  chart_type: choropleth
+  difficulty: decline
+  dataset: all_nan_metric
+  prompt: "Choropleth of value by category."
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [category, value]
+  operations: [all_nan_measure]
+  failure_mode: draws an empty map or invents values
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified, empty_result]
+    message_regex: ['(?i)value|empty|missing|no data|countr|location|geograph']
+    suggestion: "offer a bar chart of quantity by category"

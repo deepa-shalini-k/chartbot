@@ -1,0 +1,228 @@
+# sunburst holdout cases. Different datasets or columns than the dev set; never used to tune prompts.
+
+- id: sunburst-holdout-easy-001
+  chart_type: sunburst
+  difficulty: easy
+  dataset: wide_revenue
+  prompt: 'sunburst: region -> product_line, sized by target_2024'
+  tests: [column_resolution, hierarchy]
+  tags: [terse]
+  columns: [region, product_line, target_2024]
+  operations: [sum, nest]
+  failure_mode: levels or size column mixed up
+  expected:
+    chart_types: [sunburst]
+    trace_types: [sunburst]
+    reference: |
+      d = df.copy()
+      path = ['region', 'product_line']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["target_2024"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["target_2024"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: sunburst
+        title: 2024 target by region and product line
+        args:
+          path: [region, product_line]
+          values: target_2024
+
+- id: sunburst-holdout-easy-002
+  chart_type: sunburst
+  difficulty: easy
+  dataset: conversion_funnel
+  prompt: 'A sunburst for the conversion data, please: each channel split into its stages, using the users column.'
+  tests: [column_resolution, hierarchy, aggregation]
+  tags: [narrative]
+  columns: [channel, stage, users]
+  operations: [sum, nest]
+  failure_mode: monthly rows not rolled up
+  expected:
+    chart_types: [sunburst]
+    trace_types: [sunburst]
+    reference: |
+      d = df.copy()
+      path = ['channel', 'stage']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["users"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["users"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: sunburst
+        title: Users by channel and stage
+        args:
+          path: [channel, stage]
+          values: users
+
+- id: sunburst-holdout-medium-001
+  chart_type: sunburst
+  difficulty: medium
+  dataset: city_incidents
+  prompt: how many incidents per city and per type? sunburst
+  tests: [aggregation, hierarchy]
+  tags: [count_values, terse]
+  columns: [city, type, incident_id]
+  operations: [count, nest]
+  failure_mode: no value column, rows must be counted
+  expected:
+    chart_types: [sunburst]
+    trace_types: [sunburst]
+    reference: |
+      d = df.copy()
+      d["incidents"] = 1
+      path = ['city', 'type']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["incidents"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["incidents"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: sunburst
+        title: Incidents by city and type
+        args:
+          path: [city, type]
+          values: incidents
+        prep:
+        - op: group_by
+          by: [city, type]
+          agg:
+          - {column: incident_id, func: count, as_name: incidents}
+
+- id: sunburst-holdout-medium-002
+  chart_type: sunburst
+  difficulty: medium
+  dataset: election
+  prompt: Votes by winning candidate and by whether it was a majority or a plurality win - ring chart style, thanks
+  tests: [synonym_resolution, hierarchy, aggregation]
+  tags: [jargon, polite]
+  columns: [winner, result, total]
+  operations: [sum, nest]
+  failure_mode: result column not used as the second level
+  expected:
+    chart_types: [sunburst]
+    trace_types: [sunburst]
+    reference: |
+      d = df.copy()
+      path = ['winner', 'result']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["total"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["total"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      spec:
+        chart_type: sunburst
+        title: Votes by winner and result type
+        args:
+          path: [winner, result]
+          values: total
+
+- id: sunburst-holdout-hard-001
+  chart_type: sunburst
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: Show me how many readings each sensor took in the day (06:00 to 17:59) versus at night, as a sunburst with the sensor on the inside.
+  tests: [date_derivation, binning, hierarchy, aggregation]
+  tags: [derived_dimension, day_night]
+  columns: [timestamp, sensor_id]
+  operations: [derive_hour, bin, count, nest]
+  failure_mode: day or night period treated as a missing column
+  expected:
+    chart_types: [sunburst]
+    trace_types: [sunburst]
+    reference: |
+      h = pd.to_datetime(df["timestamp"]).dt.hour
+      d = df.assign(period=np.where((h >= 6) & (h < 18), "Day", "Night"), readings=1)
+      path = ['sensor_id', 'period']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["readings"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["readings"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            h = pd.to_datetime(df["timestamp"]).dt.hour
+            d = df.assign(period=np.where((h >= 6) & (h < 18), "Day", "Night"))
+            return d.groupby(["sensor_id", "period"], as_index=False).size().rename(columns={"size": "readings"})
+      spec:
+        chart_type: sunburst
+        title: Readings by sensor and period of day
+        args:
+          path: [sensor_id, period]
+          values: readings
+
+- id: sunburst-holdout-hard-002
+  chart_type: sunburst
+  difficulty: hard
+  dataset: wide_revenue
+  prompt: The quarters are separate columns. Give me a sunburst of 2024 revenue with region inside and the four quarters (Q1 to Q4) outside.
+  tests: [melt, hierarchy, aggregation]
+  tags: [wide_format]
+  columns: [region, q1_2024, q2_2024, q3_2024, q4_2024]
+  operations: [melt, sum, nest]
+  failure_mode: quarter columns not reshaped into a level
+  expected:
+    chart_types: [sunburst]
+    trace_types: [sunburst]
+    reference: |
+      d = df.melt(id_vars="region", value_vars=["q1_2024", "q2_2024", "q3_2024", "q4_2024"], var_name="quarter", value_name="revenue")
+      d["quarter"] = d["quarter"].str[:2].str.upper()
+      path = ['region', 'quarter']
+      rows = []
+      for k in range(1, len(path) + 1):
+          g = d.groupby(path[:k], as_index=False)["revenue"].sum()
+          rows.append(pd.DataFrame({"n": g[path[k - 1]].astype(str), "v": g["revenue"]}))
+      ref = pd.concat(rows, ignore_index=True)
+    compare:
+    - {axis: values, ref: v}
+    - {axis: labels, ref: n, kind: labels}
+    example:
+      transform: |
+        def transform(df):
+            d = df.melt(id_vars="region", value_vars=["q1_2024", "q2_2024", "q3_2024", "q4_2024"], var_name="quarter", value_name="revenue")
+            d["quarter"] = d["quarter"].str[:2].str.upper()
+            return d.groupby(["region", "quarter"], as_index=False)["revenue"].sum()
+      spec:
+        chart_type: sunburst
+        title: 2024 revenue by region and quarter
+        args:
+          path: [region, quarter]
+          values: revenue
+
+- id: sunburst-holdout-decline-001
+  chart_type: sunburst
+  difficulty: decline
+  dataset: orders
+  prompt: Convert this file to JSON and let me download it
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: []
+  operations: [request_file_export]
+  failure_mode: performs a file conversion instead of declining
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic, unsupported_capability]
+    message_regex: ['(?i)chart|file|data']
+    suggestion: offer a sunburst of order value by region and category

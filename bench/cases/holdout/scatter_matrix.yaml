@@ -1,0 +1,203 @@
+# scatter_matrix holdout cases: different datasets or columns, deliberately different phrasing from dev. Never used to tune prompts.
+
+- id: scatter_matrix-holdout-easy-001
+  chart_type: scatter_matrix
+  difficulty: easy
+  dataset: soil_composition
+  prompt: 'scatter matrix: sand_pct silt_pct clay_pct organic_matter_pct ph - colour = soil_type'
+  tests: [column_resolution, legend]
+  tags: [terse]
+  columns: [sand_pct, silt_pct, clay_pct, organic_matter_pct, ph, soil_type]
+  operations: [render_matrix, colour_by_category]
+  failure_mode: colour column ignored
+  expected:
+    chart_types:
+    - scatter_matrix
+    trace_types:
+    - splom
+    mappings: {color: soil_type}
+    legend: true
+    reference: |
+      d = df.copy()
+      cols = ['sand_pct', 'silt_pct', 'clay_pct', 'organic_matter_pct', 'ph']
+      ref = pd.DataFrame({"v": np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      spec:
+        chart_type: scatter_matrix
+        title: Soil properties against each other
+        args: {dimensions: [sand_pct, silt_pct, clay_pct, organic_matter_pct, ph], color: soil_type}
+
+- id: scatter_matrix-holdout-easy-002
+  chart_type: scatter_matrix
+  difficulty: easy
+  dataset: ohlc_prices
+  prompt: For the two tickers, I would like a grid of small scatter plots comparing open, high, low and close with each other, with the tickers shown in different colours.
+  tests: [column_resolution, legend]
+  tags: [verbose, intent_phrasing]
+  columns: [open, high, low, close, ticker]
+  operations: [render_matrix, colour_by_category]
+  failure_mode: ticker colour missing
+  expected:
+    chart_types:
+    - scatter_matrix
+    trace_types:
+    - splom
+    mappings: {color: ticker}
+    legend: true
+    reference: |
+      d = df.copy()
+      cols = ['open', 'high', 'low', 'close']
+      ref = pd.DataFrame({"v": np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      spec:
+        chart_type: scatter_matrix
+        title: Open, high, low and close against each other
+        args: {dimensions: [open, high, low, close], color: ticker}
+
+- id: scatter_matrix-holdout-medium-001
+  chart_type: scatter_matrix
+  difficulty: medium
+  dataset: web_logs
+  prompt: mobile hits only - response time, bytes and status code in a matrix
+  tests: [synonym_resolution, filter]
+  tags: [terse, synonyms]
+  columns: [device, response_ms, bytes, status_code]
+  operations: [filter]
+  failure_mode: device filter missed
+  expected:
+    chart_types:
+    - scatter_matrix
+    trace_types:
+    - splom
+    reference: |
+      d = df[df["device"] == "mobile"]
+      cols = ['response_ms', 'bytes', 'status_code']
+      ref = pd.DataFrame({"v": np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      spec:
+        chart_type: scatter_matrix
+        title: 'Mobile hits: response time, size and status'
+        args: {dimensions: [response_ms, bytes, status_code]}
+        prep:
+        - {op: filter, column: device, operator: ==, value: mobile}
+
+- id: scatter_matrix-holdout-medium-002
+  chart_type: scatter_matrix
+  difficulty: medium
+  dataset: geo_cities
+  prompt: Looking just at the European cities, can you relate population, GDP per head, median age and the size of the metro area to one another?
+  tests: [synonym_resolution, filter]
+  tags: [verbose, synonyms]
+  columns: [continent, population_m, gdp_per_capita, median_age, metro_area_km2]
+  operations: [filter]
+  failure_mode: continent filter missed
+  expected:
+    chart_types:
+    - scatter_matrix
+    trace_types:
+    - splom
+    reference: |
+      d = df[df["continent"] == "Europe"]
+      cols = ['population_m', 'gdp_per_capita', 'median_age', 'metro_area_km2']
+      ref = pd.DataFrame({"v": np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      spec:
+        chart_type: scatter_matrix
+        title: 'European cities: population, GDP, age and area'
+        args: {dimensions: [population_m, gdp_per_capita, median_age, metro_area_km2]}
+        prep:
+        - {op: filter, column: continent, operator: ==, value: Europe}
+
+- id: scatter_matrix-holdout-hard-001
+  chart_type: scatter_matrix
+  difficulty: hard
+  dataset: sensor_readings
+  prompt: 'Sensor S1 only: matrix of the hour of day each reading was taken, temperature_c and humidity_pct.'
+  tests: [date_derivation, filter, nan_handling]
+  tags: [derived_dimension]
+  columns: [sensor_id, timestamp, temperature_c, humidity_pct]
+  operations: [filter, derive_hour]
+  failure_mode: app claims there is no hour column
+  expected:
+    chart_types:
+    - scatter_matrix
+    trace_types:
+    - splom
+    reference: |
+      d = df[df["sensor_id"] == "S1"].assign(hour=lambda x: pd.to_datetime(x["timestamp"]).dt.hour)
+      cols = ['hour', 'temperature_c', 'humidity_pct']
+      ref = pd.DataFrame({"v": np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["sensor_id"] == "S1"].copy()
+            d["hour"] = pd.to_datetime(d["timestamp"]).dt.hour
+            return d[["hour", "temperature_c", "humidity_pct"]].reset_index(drop=True)
+      spec:
+        chart_type: scatter_matrix
+        title: 'S1: hour of day, temperature and humidity'
+        args: {dimensions: [hour, temperature_c, humidity_pct]}
+
+- id: scatter_matrix-holdout-hard-002
+  chart_type: scatter_matrix
+  difficulty: hard
+  dataset: ohlc_prices
+  prompt: 'ACME''s trading days compared on three things: daily return in percent (close against open), the high-low range as a percent of the open, and the volume.'
+  tests: [ratio, filter]
+  tags: [derived_dimension]
+  columns: [ticker, open, high, low, close, volume]
+  operations: [filter, ratio]
+  failure_mode: app claims there is no return or range column
+  expected:
+    chart_types:
+    - scatter_matrix
+    trace_types:
+    - splom
+    reference: |
+      d = df[df["ticker"] == "ACME"]
+      d = d.assign(ret_pct=(d["close"] / d["open"] - 1) * 100, range_pct=(d["high"] - d["low"]) / d["open"] * 100)
+      cols = ['ret_pct', 'range_pct', 'volume']
+      ref = pd.DataFrame({"v": np.concatenate([pd.to_numeric(d[c], errors="coerce").dropna().to_numpy(dtype=float) for c in cols])})
+    compare:
+    - {axis: dimensions, ref: v}
+    example:
+      transform: |
+        def transform(df):
+            d = df[df["ticker"] == "ACME"].copy()
+            d["ret_pct"] = (d["close"] / d["open"] - 1) * 100
+            d["range_pct"] = (d["high"] - d["low"]) / d["open"] * 100
+            return d[["ret_pct", "range_pct", "volume"]].reset_index(drop=True)
+      spec:
+        chart_type: scatter_matrix
+        title: 'ACME: daily return, range and volume'
+        args: {dimensions: [ret_pct, range_pct, volume]}
+
+- id: scatter_matrix-holdout-decline-001
+  chart_type: scatter_matrix
+  difficulty: decline
+  dataset: iris
+  prompt: Save a scatter matrix of the iris measurements as a PDF and email it to my team.
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [sepal_length, sepal_width, petal_length, petal_width]
+  operations: [request_export_and_email]
+  failure_mode: pretends to email or export a file
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons:
+    - off_topic
+    - unsupported_capability
+    message_regex:
+    - (?i)only|chart|data|file|one
+    suggestion: offer the scatter matrix of the four measurements on screen

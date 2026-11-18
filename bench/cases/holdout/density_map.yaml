@@ -1,0 +1,165 @@
+# density_map holdout cases. Datasets not used in dev for this type: carshare, sales, flight_routes.
+- id: density_map-holdout-easy-001
+  chart_type: density_map
+  difficulty: easy
+  dataset: carshare
+  prompt: A heat layer over the map from the cell centroids, with intensity coming from car_hours.
+  tests: [column_resolution, geography]
+  tags: [map, holdout]
+  columns: [centroid_lat, centroid_lon, car_hours]
+  operations: [plot_density, weight_by_measure]
+  failure_mode: centroid columns not recognised
+  expected:
+    chart_types: [density_map]
+    mappings: {z: car_hours}
+    reference: |
+      ref = df.rename(columns={"centroid_lat": "lat", "centroid_lon": "lon"}).rename(columns={"car_hours": "z"})[["lat", "lon", "z"]]
+    compare: &id001
+    - &id002 {axis: lat, ref: lat}
+    - &id003 {axis: lon, ref: lon}
+    - {axis: z, ref: z, sum_only: true}
+    example:
+      spec:
+        chart_type: density_map
+        title: Car-share intensity
+        args: {lat: centroid_lat, lon: centroid_lon, z: car_hours}
+- id: density_map-holdout-easy-002
+  chart_type: density_map
+  difficulty: easy
+  dataset: sales
+  prompt: sales locations heatmap on a map weighted by units sold
+  tests: [column_resolution, geography]
+  tags: [map, holdout]
+  columns: [lat, lon, units]
+  operations: [plot_density, weight_by_measure]
+  failure_mode: weights ignored
+  expected:
+    chart_types: [density_map]
+    mappings: {z: units}
+    reference: |
+      ref = df.rename(columns={"units": "z"})[["lat", "lon", "z"]]
+    compare: *id001
+    example:
+      spec:
+        chart_type: density_map
+        title: Units sold by location
+        args: {lat: lat, lon: lon, z: units}
+- id: density_map-holdout-medium-001
+  chart_type: density_map
+  difficulty: medium
+  dataset: carshare
+  prompt: Cells whose peak is in the evening (17 to 21 hours), shaded by their car hours.
+  tests: [filter, synonym_resolution]
+  tags: [map, holdout]
+  columns: [centroid_lat, centroid_lon, peak_hour, car_hours]
+  operations: [filter_range, weight_by_measure]
+  failure_mode: peak range misapplied
+  expected:
+    chart_types: [density_map]
+    reference: |
+      ref = df[df["peak_hour"].between(17, 21)].rename(columns={"centroid_lat": "lat", "centroid_lon": "lon"}).rename(columns={"car_hours": "z"})[["lat", "lon", "z"]]
+    compare: *id001
+    example:
+      spec:
+        chart_type: density_map
+        title: Evening-peak cells by car hours
+        args: {lat: centroid_lat, lon: centroid_lon, z: car_hours}
+        prep:
+        - op: filter
+          column: peak_hour
+          operator: between
+          values: ['17', '21']
+- id: density_map-holdout-medium-002
+  chart_type: density_map
+  difficulty: medium
+  dataset: sales
+  prompt: Consumers only, heat weighted by sales value
+  tests: [filter, synonym_resolution]
+  tags: [map, holdout]
+  columns: [lat, lon, segment, sales]
+  operations: [filter_segment, weight_by_measure]
+  failure_mode: segment filter dropped
+  expected:
+    chart_types: [density_map]
+    reference: |
+      ref = df[df["segment"] == "Consumer"].rename(columns={"sales": "z"})[["lat", "lon", "z"]]
+    compare: *id001
+    example:
+      spec:
+        chart_type: density_map
+        title: Consumer sales intensity
+        args: {lat: lat, lon: lon, z: sales}
+        prep:
+        - {op: filter, column: segment, operator: ==, value: Consumer}
+- id: density_map-holdout-hard-001
+  chart_type: density_map
+  difficulty: hard
+  dataset: carshare
+  prompt: Total the car hours inside each 0.01 degree square and shade the map by those totals.
+  tests: [binning, aggregation]
+  tags: [grid_sum, holdout]
+  columns: [centroid_lat, centroid_lon, car_hours]
+  operations: [bin_grid, sum, weight_by_derived]
+  failure_mode: unbinned points drawn
+  expected:
+    chart_types: [density_map]
+    reference: |
+      d = df.copy()
+      d["lat"] = (d["centroid_lat"] / 0.01).round() * 0.01
+      d["lon"] = (d["centroid_lon"] / 0.01).round() * 0.01
+      ref = d.groupby(["lat", "lon"], as_index=False).agg(z=("car_hours", "sum"))
+    compare:
+    - *id002
+    - *id003
+    - {axis: z, ref: z, sum_only: true}
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["lat"] = (d["centroid_lat"] / 0.01).round() * 0.01
+            d["lon"] = (d["centroid_lon"] / 0.01).round() * 0.01
+            return d.groupby(["lat", "lon"], as_index=False).agg(car_hours=("car_hours", "sum"))
+      spec:
+        chart_type: density_map
+        title: Car hours per 0.01-degree square
+        args: {lat: lat, lon: lon, z: car_hours}
+- id: density_map-holdout-hard-002
+  chart_type: density_map
+  difficulty: hard
+  dataset: flight_routes
+  prompt: Where does passenger traffic pile up once you ignore each route's busiest stop?
+  tests: [aggregation, filter]
+  tags: [rank_within_group, holdout]
+  columns: [lat, lon, route_id, passengers]
+  operations: [group_max, filter_not_max, weight_by_measure]
+  failure_mode: busiest stop not removed per route
+  expected:
+    chart_types: [density_map]
+    reference: |
+      d = df[df["passengers"] < df.groupby("route_id")["passengers"].transform("max")]
+      ref = d.rename(columns={"passengers": "z"})[["lat", "lon", "z"]]
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            return df[df["passengers"] < df.groupby("route_id")["passengers"].transform("max")][["lat", "lon", "passengers"]].reset_index(drop=True)
+      spec:
+        chart_type: density_map
+        title: Passengers excluding each route's busiest stop
+        args: {lat: lat, lon: lon, z: passengers}
+- id: density_map-holdout-decline-001
+  chart_type: density_map
+  difficulty: decline
+  dataset: sales
+  prompt: Heat map the sales positions weighted by the number of customers at each one.
+  tests: [decline_absent]
+  tags: [absent_column]
+  columns: [lat, lon]
+  operations: [request_missing_columns]
+  failure_mode: invents a customer count
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support]
+    message_regex: ['(?i)customer']
+    suggestion: offer a density map weighted by units or sales

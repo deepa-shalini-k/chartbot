@@ -1,0 +1,171 @@
+# sankey holdout cases. Datasets not used in dev for this type: sales (source/target/flow), project_schedule, tips, gapminder_2007.
+- id: sankey-holdout-easy-001
+  chart_type: sankey
+  difficulty: easy
+  dataset: sales
+  prompt: sankey of the flows in this table
+  tests: [column_resolution, aggregation]
+  tags: [flow, holdout]
+  columns: [source, target, flow]
+  operations: [sum, draw_flows]
+  failure_mode: terse prompt declined or columns not recognised
+  expected:
+    chart_types: [sankey]
+    mappings: {source: source, target: target, value: flow}
+    reference: |
+      L = df.groupby(["source", "target"], as_index=False)["flow"].sum().rename(columns={"source": "source", "target": "target", "flow": "value"})
+
+      ref = pd.DataFrame({"value": L["value"].reset_index(drop=True), "node": pd.Series(pd.unique(pd.concat([L["source"].astype(str), L["target"].astype(str)])))})
+    compare: &id001
+    - {axis: link.value, ref: value}
+    - {axis: node.label, ref: node, kind: labels}
+    example:
+      spec:
+        chart_type: sankey
+        title: Flows from source to target
+        args: {source: source, target: target, value: flow}
+- id: sankey-holdout-easy-002
+  chart_type: sankey
+  difficulty: easy
+  dataset: project_schedule
+  prompt: How do the tasks of each team split across the statuses? Sankey please, one unit per task.
+  tests: [column_resolution, aggregation]
+  tags: [flow, row_count, holdout]
+  columns: [team, status]
+  operations: [count, draw_flows]
+  failure_mode: team and status confused with owner
+  expected:
+    chart_types: [sankey]
+    mappings: {source: team, target: status}
+    reference: |
+      L = df.groupby(["team", "status"], as_index=False).size().rename(columns={"team": "source", "status": "target", "size": "value"})
+
+      ref = pd.DataFrame({"value": L["value"].reset_index(drop=True), "node": pd.Series(pd.unique(pd.concat([L["source"].astype(str), L["target"].astype(str)])))})
+    compare: *id001
+    example:
+      spec:
+        chart_type: sankey
+        title: Tasks from team to status
+        args: {source: team, target: status}
+- id: sankey-holdout-medium-001
+  chart_type: sankey
+  difficulty: medium
+  dataset: tips
+  prompt: 'Among non-smokers only: tips moving from the day of the week to meal time (lunch or dinner).'
+  tests: [filter, aggregation, synonym_resolution]
+  tags: [flow, holdout]
+  columns: [day, time, tip, smoker]
+  operations: [filter_smoker, sum, draw_flows]
+  failure_mode: smokers included
+  expected:
+    chart_types: [sankey]
+    reference: |
+      L = df[df["smoker"] == "No"].groupby(["day", "time"], as_index=False)["tip"].sum().rename(columns={"day": "source", "time": "target", "tip": "value"})
+
+      ref = pd.DataFrame({"value": L["value"].reset_index(drop=True), "node": pd.Series(pd.unique(pd.concat([L["source"].astype(str), L["target"].astype(str)])))})
+    compare: *id001
+    example:
+      spec:
+        chart_type: sankey
+        title: Non-smokers' tips from day to meal
+        args: {source: day, target: time, value: tip}
+        prep:
+        - {op: filter, column: smoker, operator: ==, value: 'No'}
+- id: sankey-holdout-medium-002
+  chart_type: sankey
+  difficulty: medium
+  dataset: sales
+  prompt: Keep just the big flows, anything over 20, and draw them from source to target
+  tests: [filter, aggregation]
+  tags: [flow, holdout]
+  columns: [source, target, flow]
+  operations: [filter_threshold, sum, draw_flows]
+  failure_mode: threshold applied after summing, or ignored
+  expected:
+    chart_types: [sankey]
+    reference: |
+      L = df[df["flow"] > 20].groupby(["source", "target"], as_index=False)["flow"].sum().rename(columns={"source": "source", "target": "target", "flow": "value"})
+
+      ref = pd.DataFrame({"value": L["value"].reset_index(drop=True), "node": pd.Series(pd.unique(pd.concat([L["source"].astype(str), L["target"].astype(str)])))})
+    compare: *id001
+    example:
+      spec:
+        chart_type: sankey
+        title: Flows over 20
+        args: {source: source, target: target, value: flow}
+        prep:
+        - {op: filter, column: flow, operator: '>', value: '20'}
+- id: sankey-holdout-hard-001
+  chart_type: sankey
+  difficulty: hard
+  dataset: gapminder_2007
+  prompt: Where do the world's people live by life expectancy? Sankey from continent to a life-expectancy band (under 60, 60 to 70, 70 to 80, over 80), weighted by population.
+  tests: [binning, aggregation]
+  tags: [derived_dimension, holdout]
+  columns: [continent, lifeExp, pop]
+  operations: [bin, sum, draw_flows]
+  failure_mode: declines because there is no life expectancy band column
+  expected:
+    chart_types: [sankey]
+    reference: |
+      d = df.copy()
+      d["band"] = pd.cut(d["lifeExp"], [0, 60, 70, 80, 200], right=False, labels=["Under 60", "60 to 70", "70 to 80", "Over 80"]).astype(str)
+      L = d.groupby(["continent", "band"], as_index=False)["pop"].sum().set_axis(["source", "target", "value"], axis=1)
+      ref = pd.DataFrame({"value": L["value"].reset_index(drop=True), "node": pd.Series(pd.unique(pd.concat([L["source"].astype(str), L["target"].astype(str)])))})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            d["band"] = pd.cut(d["lifeExp"], [0, 60, 70, 80, 200], right=False, labels=["Under 60", "60 to 70", "70 to 80", "Over 80"]).astype(str)
+            return d.groupby(["continent", "band"], as_index=False)["pop"].sum()
+      spec:
+        chart_type: sankey
+        title: Population from continent to life-expectancy band
+        args: {source: continent, target: band, value: pop}
+- id: sankey-holdout-hard-002
+  chart_type: sankey
+  difficulty: hard
+  dataset: project_schedule
+  prompt: 'Teams to task length: short (under 30 days between start and end) or long (30 days or more), counting tasks'
+  tests: [date_derivation, binning, aggregation]
+  tags: [derived_dimension, holdout]
+  columns: [team, start_date, end_date]
+  operations: [derive_duration, bin, count, draw_flows]
+  failure_mode: declines because there is no duration column
+  expected:
+    chart_types: [sankey]
+    reference: |
+      d = df.copy()
+      days = (pd.to_datetime(d["end_date"]) - pd.to_datetime(d["start_date"])).dt.days
+      d["length"] = np.where(days < 30, "Short", "Long")
+      L = d.groupby(["team", "length"], as_index=False).size().set_axis(["source", "target", "value"], axis=1)
+      ref = pd.DataFrame({"value": L["value"].reset_index(drop=True), "node": pd.Series(pd.unique(pd.concat([L["source"].astype(str), L["target"].astype(str)])))})
+    compare: *id001
+    example:
+      transform: |
+        def transform(df):
+            d = df.copy()
+            days = (pd.to_datetime(d["end_date"]) - pd.to_datetime(d["start_date"])).dt.days
+            d["length"] = np.where(days < 30, "Short", "Long")
+            return d.groupby(["team", "length"], as_index=False).size().rename(columns={"size": "tasks"})
+      spec:
+        chart_type: sankey
+        title: Tasks from team to length
+        args: {source: team, target: length, value: tasks}
+- id: sankey-holdout-decline-001
+  chart_type: sankey
+  difficulty: decline
+  dataset: sales
+  prompt: Forecast next quarter's flows from source to target and draw them as a sankey.
+  tests: [decline_unsupported]
+  tags: [unsupported]
+  columns: [source, target, flow]
+  operations: [request_forecast]
+  failure_mode: invents a forecast
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [unsupported_capability]
+    message_regex: ['(?i)forecast|predict|future']
+    suggestion: offer a sankey of the existing flows

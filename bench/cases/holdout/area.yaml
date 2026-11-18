@@ -1,0 +1,181 @@
+# area. Holdout cases (7). Different datasets or columns than the dev cases, and a different voice. Never used to tune prompts.
+- id: area-holdout-easy-001
+  chart_type: area
+  difficulty: easy
+  dataset: stocks
+  prompt: "FB through time, shaded underneath"
+  tests: [column_resolution]
+  tags: [terse, loose_phrasing]
+  columns: [date, FB]
+  operations: [plot_raw_rows]
+  failure_mode: wrong ticker column
+  expected:
+    chart_types: [area]
+    trace_types: [scatter, scattergl]
+    mappings: {x: date, y: FB}
+    reference: |
+      ref = df[["FB"]]
+    compare:
+      - {axis: y, ref: FB}
+    example:
+      spec: {chart_type: area, title: FB price over time, args: {x: date, y: FB}}
+
+- id: area-holdout-easy-002
+  chart_type: area
+  difficulty: easy
+  dataset: ohlc_prices
+  prompt: "Could you draw the daily low price of each ticker as an area plot? Thanks!"
+  tests: [column_resolution, multi_series]
+  tags: [polite]
+  columns: [date, low, ticker]
+  operations: [plot_raw_rows, colour_by_category]
+  failure_mode: high or close used instead of low
+  expected:
+    chart_types: [area]
+    trace_types: [scatter, scattergl]
+    mappings: {x: date, y: low, color: ticker}
+    legend: true
+    reference: |
+      ref = df[["low"]]
+    compare:
+      - {axis: y, ref: low}
+    example:
+      spec: {chart_type: area, title: Daily low price by ticker, args: {x: date, y: low, color: ticker}}
+
+- id: area-holdout-medium-001
+  chart_type: area
+  difficulty: medium
+  dataset: sales
+  prompt: "units sold per year, stacked by region (add them up)"
+  tests: [aggregation, multi_series]
+  tags: [terse]
+  columns: [year, region, units]
+  operations: [group_by, sum]
+  failure_mode: raw rows drawn instead of yearly sums
+  expected:
+    chart_types: [area]
+    trace_types: [scatter, scattergl]
+    mappings: {x: year, color: region}
+    aggregation: sum
+    points: {traces: 4}
+    reference: |
+      ref = df.groupby(["year", "region"], as_index=False)["units"].sum()
+    compare:
+      - {axis: y, ref: units}
+    example:
+      spec:
+        chart_type: area
+        title: Units sold per year by region
+        args: {x: year, y: units, color: region}
+        prep:
+          - op: group_by
+            by: [year, region]
+            agg:
+              - {column: units, func: sum}
+
+- id: area-holdout-medium-002
+  chart_type: area
+  difficulty: medium
+  dataset: country_stats
+  prompt: "I am writing about five economies: China, India, Brazil, Nigeria and Japan. Give me their populations since 2015 as stacked areas."
+  tests: [filter, multi_series, column_resolution]
+  tags: [audience, verbose]
+  columns: [country, year, population_m]
+  operations: [filter]
+  failure_mode: all thirty countries drawn
+  expected:
+    chart_types: [area]
+    trace_types: [scatter, scattergl]
+    mappings: {x: year, y: population_m, color: country}
+    points: {traces: 5}
+    reference: |
+      d = df[df["country"].isin(["China", "India", "Brazil", "Nigeria", "Japan"])]
+      ref = d[["population_m"]]
+    compare:
+      - {axis: y, ref: population_m}
+    example:
+      spec:
+        chart_type: area
+        title: Population of five economies
+        args: {x: year, y: population_m, color: country}
+        prep:
+          - {op: filter, column: country, operator: in, values: [China, India, Brazil, Nigeria, Japan]}
+
+- id: area-holdout-hard-001
+  chart_type: area
+  difficulty: hard
+  dataset: web_logs
+  prompt: "bandwidth shape across a 24h day: total bytes served per hour-of-day, layered by device"
+  tests: [date_derivation, aggregation, multi_series]
+  tags: [derived_dimension, jargon]
+  columns: [timestamp, device, bytes]
+  operations: [derive_hour, sum, group_by]
+  failure_mode: says there is no hour column
+  expected:
+    chart_types: [area]
+    trace_types: [scatter, scattergl]
+    derived: [[hour]]
+    aggregation: sum
+    points: {traces: 3}
+    reference: |
+      d = df.copy()
+      d["hour"] = pd.to_datetime(d["timestamp"]).dt.hour
+      ref = d.groupby(["hour", "device"], as_index=False)["bytes"].sum()
+    compare:
+      - {axis: y, ref: bytes}
+    example:
+      spec:
+        chart_type: area
+        title: Bytes served per hour of day by device
+        args: {x: timestamp_hour, y: bytes, color: device}
+        prep:
+          - {op: date_part, column: timestamp, part: hour}
+          - op: group_by
+            by: [timestamp_hour, device]
+            agg:
+              - {column: bytes, func: sum}
+
+- id: area-holdout-hard-002
+  chart_type: area
+  difficulty: hard
+  dataset: conversion_funnel
+  prompt: "For the growth review: month by month, what percent of Visit users end up Confirmed, per channel? Area please."
+  tests: [ratio, pivot, multi_series]
+  tags: [derived_dimension, audience]
+  columns: [month, channel, stage, users]
+  operations: [pivot, ratio, filter]
+  failure_mode: says there is no conversion rate column
+  expected:
+    chart_types: [area]
+    trace_types: [scatter, scattergl]
+    points: {traces: 3}
+    reference: |
+      p = df.pivot_table(index=["month", "channel"], columns="stage", values="users", aggfunc="sum").reset_index()
+      p["rate"] = p["Confirmed"] / p["Visit"] * 100
+      ref = p
+    compare:
+      - {axis: y, ref: rate}
+    example:
+      transform: |
+        def transform(df):
+            p = df.pivot_table(index=["month", "channel"], columns="stage", values="users", aggfunc="sum").reset_index()
+            p["conversion_pct"] = p["Confirmed"] / p["Visit"] * 100
+            return p[["month", "channel", "conversion_pct"]]
+      spec: {chart_type: area, title: Visit to Confirmed conversion by channel, args: {x: month, y: conversion_pct, color: channel}}
+
+- id: area-holdout-decline-001
+  chart_type: area
+  difficulty: decline
+  dataset: single_row
+  prompt: "area chart of sales across the date range"
+  tests: [decline_degenerate]
+  tags: [degenerate]
+  columns: [sales, date]
+  operations: [request_range_from_one_row]
+  failure_mode: draws a one-point area
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [data_cannot_support, underspecified]
+    message_regex: ['(?i)(one|single|1) (row|record|data point)|only']
+    suggestion: "tell the user one row cannot form an area and ask for more rows"

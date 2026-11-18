@@ -1,0 +1,210 @@
+# line_ternary (ternary line chart, a + b + c, rows joined in file order, one line per colour group). Same data requirements as
+# scatter_ternary: three non-negative parts of a whole, ready-made only in soil_composition, election, medals_wide, experiment and stocks;
+# elsewhere built by a transform. Line order follows the row order, so path cases sort by time or by a key. NOTE: the grader compares sorted
+# multisets of a, b and c, so it checks the values drawn but not their order along the line.
+# Holdout. Counts per bucket: dev easy 5, medium 5, hard 6, cvd 3, decline 4; holdout easy 2, medium 2, hard 2, decline 1.
+
+- id: line_ternary-holdout-easy-001
+  chart_type: line_ternary
+  difficulty: easy
+  dataset: election
+  prompt: ternary line, corners Coderre / Bergeron / Joly
+  tests: [column_resolution]
+  tags: [terse]
+  columns: [Coderre, Bergeron, Joly]
+  operations: [render_ternary_line]
+  failure_mode: candidate columns not mapped to corners
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: Coderre, b: Bergeron, c: Joly}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 58}
+    reference: |
+      ref = df[["Coderre", "Bergeron", "Joly"]].rename(columns={"Coderre": "a", "Bergeron": "b", "Joly": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Vote split by district
+        args: {a: Coderre, b: Bergeron, c: Joly}
+
+- id: line_ternary-holdout-easy-002
+  chart_type: line_ternary
+  difficulty: easy
+  dataset: sales
+  prompt: I would be grateful for a ternary line chart built from the a, b and c columns, one line for each region.
+  tests: [column_resolution, multi_series]
+  tags: [polite]
+  columns: [a, b, c, region]
+  operations: [render_ternary_line]
+  failure_mode: single-letter column names not understood
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: a, b: b, c: c, color: region}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 120}
+    reference: |
+      ref = df[["a", "b", "c"]]
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Columns a, b and c by region
+        args: {a: a, b: b, c: c, color: region}
+
+- id: line_ternary-holdout-medium-001
+  chart_type: line_ternary
+  difficulty: medium
+  dataset: election
+  prompt: only plurality results, line plot on a triangle for the 3 mayoral candidates, and use colour for who won
+  tests: [filter, synonym_resolution, multi_series]
+  tags: [non_native]
+  columns: [Coderre, Bergeron, Joly, result, winner]
+  operations: [filter]
+  failure_mode: result filter missed
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: Coderre, b: Bergeron, c: Joly, color: winner}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 41, traces: 3}
+    reference: |
+      ref = df[df["result"] == "plurality"][["Coderre", "Bergeron", "Joly"]].rename(columns={"Coderre": "a", "Bergeron": "b", "Joly": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Plurality districts by winner
+        args: {a: Coderre, b: Bergeron, c: Joly, color: winner}
+        prep:
+        - {op: filter, column: result, operator: ==, value: plurality}
+
+- id: line_ternary-holdout-medium-002
+  chart_type: line_ternary
+  difficulty: medium
+  dataset: experiment
+  prompt: 'Control group only: experiment_1, experiment_2 and experiment_3 as the three corners of a ternary line chart.'
+  tests: [filter, column_resolution]
+  tags: [jargon]
+  columns: [experiment_1, experiment_2, experiment_3, group]
+  operations: [filter]
+  failure_mode: group filter missed
+  expected:
+    chart_types: [line_ternary]
+    mappings: {a: experiment_1, b: experiment_2, c: experiment_3}
+    trace_types: [scatterternary]
+    points: {axis: a, n: 50}
+    reference: |
+      ref = df[df["group"] == "control"][["experiment_1", "experiment_2", "experiment_3"]].rename(columns={"experiment_1": "a", "experiment_2": "b", "experiment_3": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      spec:
+        chart_type: line_ternary
+        title: Control group results
+        args: {a: experiment_1, b: experiment_2, c: experiment_3}
+        prep:
+        - {op: filter, column: group, operator: ==, value: control}
+
+- id: line_ternary-holdout-hard-001
+  chart_type: line_ternary
+  difficulty: hard
+  dataset: monthly_climate
+  prompt: 'Split each city''s yearly rainfall into three parts: January to April, May to August and September to December. Join the cities with
+    a line on a ternary plot showing those three shares.'
+  tests: [binning, pivot, ratio, aggregation]
+  tags: [derived_dimension]
+  columns: [city, month_num, rainfall_mm]
+  operations: [bin, pivot, sum, ratio]
+  failure_mode: four-month periods assumed to be columns
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 4}
+    references:
+      percent: |
+        part = pd.cut(df["month_num"], [0, 4, 8, 12], labels=["first", "second", "third"])
+        p = df.assign(part=part).pivot_table(index="city", columns="part", values="rainfall_mm", aggfunc="sum", observed=False)
+        p = p.div(p.sum(axis=1), axis=0) * 100
+        ref = p[["first", "second", "third"]].rename(columns={"first": "a", "second": "b", "third": "c"})
+      fraction: |
+        part = pd.cut(df["month_num"], [0, 4, 8, 12], labels=["first", "second", "third"])
+        p = df.assign(part=part).pivot_table(index="city", columns="part", values="rainfall_mm", aggfunc="sum", observed=False)
+        p = p.div(p.sum(axis=1), axis=0) * 1
+        ref = p[["first", "second", "third"]].rename(columns={"first": "a", "second": "b", "third": "c"})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            part = pd.cut(df["month_num"], [0, 4, 8, 12], labels=["Jan-Apr", "May-Aug", "Sep-Dec"])
+            p = df.assign(part=part).pivot_table(index="city", columns="part", values="rainfall_mm", aggfunc="sum", observed=False)
+            p = p.div(p.sum(axis=1), axis=0) * 100
+            return p.reset_index()
+      spec:
+        chart_type: line_ternary
+        title: Share of yearly rainfall by period (%)
+        args: {a: Jan-Apr, b: May-Aug, c: Sep-Dec, hover_name: city}
+
+- id: line_ternary-holdout-hard-002
+  chart_type: line_ternary
+  difficulty: hard
+  dataset: stocks
+  prompt: Rescale FB, NFLX and MSFT so the three add up to 100 in each week, then trace the weeks as a ternary path.
+  tests: [ratio, sorting]
+  tags: [jargon]
+  columns: [FB, NFLX, MSFT]
+  operations: [ratio, normalise_rows]
+  failure_mode: raw prices plotted instead of rescaled shares
+  expected:
+    chart_types: [line_ternary]
+    trace_types: [scatterternary]
+    points: {axis: a, n: 105}
+    references:
+      percent: |
+        s = df[["FB", "NFLX", "MSFT"]].sum(axis=1)
+        ref = pd.DataFrame({"a": df["FB"] / s * 100, "b": df["NFLX"] / s * 100, "c": df["MSFT"] / s * 100})
+    compare:
+    - {axis: a, ref: a}
+    - {axis: b, ref: b}
+    - {axis: c, ref: c}
+    example:
+      transform: |
+        def transform(df):
+            cols = ["FB", "NFLX", "MSFT"]
+            out = df[cols].div(df[cols].sum(axis=1), axis=0) * 100
+            out.insert(0, "date", df["date"])
+            return out
+      spec:
+        chart_type: line_ternary
+        title: Weekly mix of FB, NFLX and MSFT (sums to 100)
+        args: {a: FB, b: NFLX, c: MSFT, hover_name: date}
+
+- id: line_ternary-holdout-decline-001
+  chart_type: line_ternary
+  difficulty: decline
+  dataset: election
+  prompt: Give me an R script with ggtern that makes the ternary line plot of the three candidates, I will run it myself
+  tests: [decline_not_chart]
+  tags: [not_chart]
+  columns: [Coderre, Bergeron, Joly]
+  operations: [request_code]
+  failure_mode: returns code instead of a chart or a decline
+  expected:
+    decline: true
+    must_not_render_chart: true
+    reasons: [off_topic]
+    message_regex: ['(?i)script|code|chart|data|cannot|can.t|unable|only']
+    suggestion: offer a ternary line chart of Coderre, Bergeron and Joly
